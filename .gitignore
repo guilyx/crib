@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.vite/
+*.log
+__pycache__/
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.env
+
+# raw upload + reconstruction workdirs (large)
+data/houses/*/media/
+data/houses/*/work/
+data/houses/*/scenes/*/colmap/
+data/houses/*/scenes/*/ckpt/
+data/houses/*/scenes/*/*.ply
+data/houses/*/scenes/*/*.splat
+data/houses/*/scenes/*/*.ksplat
+data/uploads/
+house_lrsy.zip

@@ -1,0 +1,1166 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "i01",
+   "catalog": "sofa_3",
+   "level": "etg",
+   "position": [
+    10.7,
+    2.65,
+    6.3
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#2f2f33",
+   "name": "Canapé cuir"
+  },
+  {
+   "id": "i02",
+   "catalog": "armchair",
+   "level": "etg",
+   "position": [
+    9.3,
+    2.65,
+    7.6
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#2f2f33"
+  },
+  {
+   "id": "i03",
+   "catalog": "coffee_table",
+   "level": "etg",
+   "position": [
+    10.7,
+    2.65,
+    7.4
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i04",
+   "catalog": "tv_unit",
+   "level": "etg",
+   "position": [
+    10.7,
+    2.65,
+    8.6
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i05",
+   "catalog": "dining_table",
+   "level": "etg",
+   "position": [
+    10.7,
+    2.65,
+    4.4
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i06",
+   "catalog": "dining_chair",
+   "level": "etg",
+   "position": [
+    10.1,
+    2.65,
+    3.75
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i07",
+   "catalog": "dining_chair",
+   "level": "etg",
+   "position": [
+    11.3,
+    2.65,
+    3.75
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i08",
+   "catalog": "dining_chair",
+   "level": "etg",
+   "position": [
+    10.1,
+    2.65,
+    5.05
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i09",
+   "catalog": "dining_chair",
+   "level": "etg",
+   "position": [
+    11.3,
+    2.65,
+    5.05
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i10",
+   "catalog": "vitrine",
+   "level": "etg",
+   "position": [
+    9.0,
+    2.65,
+    5.6
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i11",
+   "catalog": "plant",
+   "level": "etg",
+   "position": [
+    12.3,
+    2.65,
+    8.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i12",
+   "catalog": "rug",
+   "level": "etg",
+   "position": [
+    10.7,
+    2.65,
+    6.9
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#8a5a4a"
+  },
+  {
+   "id": "i13",
+   "catalog": "kitchen_base_120",
+   "level": "etg",
+   "position": [
+    9.4,
+    2.65,
+    0.62
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i14",
+   "catalog": "stove",
+   "level": "etg",
+   "position": [
+    10.4,
+    2.65,
+    0.62
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i15",
+   "catalog": "sink_unit",
+   "level": "etg",
+   "position": [
+    11.2,
+    2.65,
+    0.62
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i16",
+   "catalog": "fridge",
+   "level": "etg",
+   "position": [
+    12.3,
+    2.65,
+    0.65
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i17",
+   "catalog": "kitchen_wall_120",
+   "level": "etg",
+   "position": [
+    9.4,
+    2.65,
+    0.5
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i18",
+   "catalog": "kitchen_wall",
+   "level": "etg",
+   "position": [
+    10.4,
+    2.65,
+    0.5
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i19",
+   "catalog": "dining_table_round",
+   "level": "etg",
+   "position": [
+    10.6,
+    2.65,
+    2.4
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#6b4a2e",
+   "name": "Table de cuisine"
+  },
+  {
+   "id": "i20",
+   "catalog": "dining_chair",
+   "level": "etg",
+   "position": [
+    10.6,
+    2.65,
+    1.7
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i21",
+   "catalog": "dining_chair",
+   "level": "etg",
+   "position": [
+    10.6,
+    2.65,
+    3.05
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i22",
+   "catalog": "bed_double",
+   "level": "etg",
+   "position": [
+    6.96,
+    2.65,
+    6.6
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#8fb0d8"
+  },
+  {
+   "id": "i23",
+   "catalog": "nightstand",
+   "level": "etg",
+   "position": [
+    5.7,
+    2.65,
+    5.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i24",
+   "catalog": "nightstand",
+   "level": "etg",
+   "position": [
+    8.2,
+    2.65,
+    5.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i25",
+   "catalog": "wardrobe_3",
+   "level": "etg",
+   "position": [
+    6.96,
+    2.65,
+    8.86
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i26",
+   "catalog": "tv_unit",
+   "level": "etg",
+   "position": [
+    5.72,
+    2.65,
+    8.0
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#3a2a1a",
+   "name": "Meuble TV"
+  },
+  {
+   "id": "i27",
+   "catalog": "bed_queen",
+   "level": "etg",
+   "position": [
+    2.1,
+    2.65,
+    6.6
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#e8e2d5"
+  },
+  {
+   "id": "i28",
+   "catalog": "nightstand",
+   "level": "etg",
+   "position": [
+    0.6,
+    2.65,
+    5.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i29",
+   "catalog": "nightstand",
+   "level": "etg",
+   "position": [
+    3.6,
+    2.65,
+    5.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i30",
+   "catalog": "dresser",
+   "level": "etg",
+   "position": [
+    1.2,
+    2.65,
+    8.9
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i31",
+   "catalog": "mirror",
+   "level": "etg",
+   "position": [
+    3.6,
+    2.65,
+    8.9
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i32",
+   "catalog": "bed_single",
+   "level": "etg",
+   "position": [
+    0.9,
+    2.65,
+    1.4
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#d8c8e8"
+  },
+  {
+   "id": "i33",
+   "catalog": "desk",
+   "level": "etg",
+   "position": [
+    2.9,
+    2.65,
+    0.72
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i34",
+   "catalog": "office_chair",
+   "level": "etg",
+   "position": [
+    2.9,
+    2.65,
+    1.3
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i35",
+   "catalog": "wardrobe_2",
+   "level": "etg",
+   "position": [
+    3.2,
+    2.65,
+    3.0
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i36",
+   "catalog": "bed_single",
+   "level": "etg",
+   "position": [
+    4.7,
+    2.65,
+    1.4
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#c8d8e8"
+  },
+  {
+   "id": "i37",
+   "catalog": "bookshelf",
+   "level": "etg",
+   "position": [
+    6.9,
+    2.65,
+    0.5
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i38",
+   "catalog": "desk",
+   "level": "etg",
+   "position": [
+    6.6,
+    2.65,
+    3.0
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i39",
+   "catalog": "shelving",
+   "level": "etg",
+   "position": [
+    8.0,
+    2.65,
+    1.0
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i40",
+   "catalog": "toilet",
+   "level": "etg",
+   "position": [
+    8.05,
+    2.65,
+    2.55
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i41",
+   "catalog": "bathtub",
+   "level": "etg",
+   "position": [
+    0.72,
+    2.65,
+    4.43
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#fafafa"
+  },
+  {
+   "id": "i42",
+   "catalog": "vanity",
+   "level": "etg",
+   "position": [
+    2.2,
+    2.65,
+    3.75
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#f0e6dc",
+   "name": "Double vasque"
+  },
+  {
+   "id": "i43",
+   "catalog": "toilet",
+   "level": "etg",
+   "position": [
+    3.4,
+    2.65,
+    5.05
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i44",
+   "catalog": "towel_rad",
+   "level": "etg",
+   "position": [
+    2.82,
+    2.65,
+    4.8
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i45",
+   "catalog": "radiator",
+   "level": "etg",
+   "position": [
+    7.0,
+    2.65,
+    9.1
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i46",
+   "catalog": "radiator",
+   "level": "etg",
+   "position": [
+    2.1,
+    2.65,
+    9.1
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i47",
+   "catalog": "radiator",
+   "level": "etg",
+   "position": [
+    11.0,
+    2.65,
+    9.1
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i48",
+   "catalog": "garden_table",
+   "level": "etg",
+   "position": [
+    11.0,
+    2.65,
+    10.0
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i49",
+   "catalog": "planter",
+   "level": "etg",
+   "position": [
+    7.5,
+    2.65,
+    10.1
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i50",
+   "catalog": "garden_table",
+   "level": "etg",
+   "position": [
+    10.7,
+    2.65,
+    -1.4
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i51",
+   "catalog": "bed_double",
+   "level": "rdc",
+   "position": [
+    6.3,
+    0.0,
+    6.6
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#9fb8a8"
+  },
+  {
+   "id": "i52",
+   "catalog": "wardrobe_3",
+   "level": "rdc",
+   "position": [
+    7.6,
+    0.0,
+    8.86
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i53",
+   "catalog": "nightstand",
+   "level": "rdc",
+   "position": [
+    4.5,
+    0.0,
+    5.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i54",
+   "catalog": "bed_single",
+   "level": "rdc",
+   "position": [
+    1.3,
+    0.0,
+    6.6
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#c8c8d8"
+  },
+  {
+   "id": "i55",
+   "catalog": "bookshelf",
+   "level": "rdc",
+   "position": [
+    3.5,
+    0.0,
+    8.9
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i56",
+   "catalog": "desk",
+   "level": "rdc",
+   "position": [
+    2.5,
+    0.0,
+    6.0
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i57",
+   "catalog": "bed_single",
+   "level": "rdc",
+   "position": [
+    1.2,
+    0.0,
+    1.4
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#d8d0c0"
+  },
+  {
+   "id": "i58",
+   "catalog": "shelving",
+   "level": "rdc",
+   "position": [
+    3.4,
+    0.0,
+    1.2
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i59",
+   "catalog": "shower",
+   "level": "rdc",
+   "position": [
+    0.8,
+    0.0,
+    3.92
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#dfe9f0"
+  },
+  {
+   "id": "i60",
+   "catalog": "toilet",
+   "level": "rdc",
+   "position": [
+    0.55,
+    0.0,
+    5.05
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i61",
+   "catalog": "vanity",
+   "level": "rdc",
+   "position": [
+    2.0,
+    0.0,
+    5.16
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#b12a2a",
+   "name": "Meuble vasque rouge"
+  },
+  {
+   "id": "i62",
+   "catalog": "towel_rad",
+   "level": "rdc",
+   "position": [
+    2.83,
+    0.0,
+    4.4
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i63",
+   "catalog": "washer",
+   "level": "rdc",
+   "position": [
+    8.2,
+    0.0,
+    0.62
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i64",
+   "catalog": "shelving",
+   "level": "rdc",
+   "position": [
+    6.4,
+    0.0,
+    0.55
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i65",
+   "catalog": "kitchen_base_120",
+   "level": "rdc",
+   "position": [
+    6.4,
+    0.0,
+    3.1
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i66",
+   "catalog": "shelving",
+   "level": "rdc",
+   "position": [
+    7.5,
+    0.0,
+    3.7
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i67",
+   "catalog": "shelving",
+   "level": "rdc",
+   "position": [
+    7.5,
+    0.0,
+    5.15
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i68",
+   "catalog": "car",
+   "level": "rdc",
+   "position": [
+    10.7,
+    0.0,
+    5.4
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#b8bcc2",
+   "name": "Renault"
+  },
+  {
+   "id": "i69",
+   "catalog": "shelving",
+   "level": "rdc",
+   "position": [
+    12.42,
+    0.0,
+    2.0
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i70",
+   "catalog": "shelving",
+   "level": "rdc",
+   "position": [
+    12.42,
+    0.0,
+    3.0
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i71",
+   "catalog": "boiler",
+   "level": "rdc",
+   "position": [
+    8.95,
+    0.0,
+    1.6
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  }
+ ],
+ "rooms": {},
+ "scenes": {}
+}

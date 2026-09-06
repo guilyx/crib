@@ -1,0 +1,141 @@
+// Parametric furniture catalog. Every item is built from boxes/cylinders so it renders instantly
+// with no downloads; sizes are real-world metres. Origin: floor level, centre of footprint.
+export type Part = {
+  kind: 'box' | 'cyl'
+  pos: [number, number, number] // centre, relative to origin (x right, y up, z towards viewer)
+  size: [number, number, number] // box: w,h,d ; cyl: radiusX, height, radiusZ
+  color?: string
+  tint?: boolean // takes the item colour
+  rough?: number
+}
+export type Category = 'Chambre' | 'Salon' | 'Salle à manger' | 'Cuisine' | 'Salle de bain' | 'Rangement' | 'Bureau' | 'Déco' | 'Extérieur' | 'Technique'
+export interface CatalogEntry {
+  id: string
+  name: string
+  category: Category
+  size: [number, number, number] // w,h,d footprint for placement/snapping
+  color: string
+  parts: Part[]
+}
+
+const box = (pos: Part['pos'], size: Part['size'], opts: Partial<Part> = {}): Part => ({ kind: 'box', pos, size, ...opts })
+const cyl = (pos: Part['pos'], size: Part['size'], opts: Partial<Part> = {}): Part => ({ kind: 'cyl', pos, size, ...opts })
+const legs = (w: number, d: number, h: number, r = 0.03, color = '#3a2a1a'): Part[] =>
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => cyl([sx * (w / 2 - r * 1.5), h / 2, sz * (d / 2 - r * 1.5)], [r, h, r], { color }))
+
+function bed(id: string, name: string, w: number, l: number): CatalogEntry {
+  return {
+    id, name, category: 'Chambre', size: [w, 0.95, l], color: '#c9d3e3',
+    parts: [
+      box([0, 0.15, 0], [w, 0.3, l], { color: '#5b4633' }),                 // frame
+      box([0, 0.4, 0.05], [w - 0.06, 0.2, l - 0.1], { tint: true, rough: 1 }),  // mattress/duvet
+      box([0, 0.6, -l / 2 + 0.05], [w, 0.7, 0.08], { color: '#5b4633' }),   // headboard
+      ...(w > 1.2
+        ? [box([-w / 4, 0.55, -l / 2 + 0.35], [w / 2 - 0.15, 0.12, 0.45], { color: '#f4f4f4' }), box([w / 4, 0.55, -l / 2 + 0.35], [w / 2 - 0.15, 0.12, 0.45], { color: '#f4f4f4' })]
+        : [box([0, 0.55, -l / 2 + 0.35], [w - 0.3, 0.12, 0.45], { color: '#f4f4f4' })]),
+    ],
+  }
+}
+
+function sofa(id: string, name: string, w: number, seats: number): CatalogEntry {
+  const parts: Part[] = [
+    box([0, 0.2, 0.05], [w, 0.4, 0.85], { tint: true }),
+    box([0, 0.55, -0.35], [w, 0.5, 0.25], { tint: true }),
+    box([-w / 2 + 0.1, 0.4, 0.05], [0.2, 0.3, 0.85], { tint: true }),
+    box([w / 2 - 0.1, 0.4, 0.05], [0.2, 0.3, 0.85], { tint: true }),
+  ]
+  for (let i = 0; i < seats; i++) {
+    const sw = (w - 0.4) / seats
+    parts.push(box([-w / 2 + 0.2 + sw * (i + 0.5), 0.46, 0.12], [sw - 0.04, 0.12, 0.6], { tint: true, rough: 1 }))
+  }
+  return { id, name, category: 'Salon', size: [w, 0.8, 0.95], color: '#3e4a5c', parts }
+}
+
+function cabinet(id: string, name: string, category: Category, w: number, h: number, d: number, color: string, doors = 2): CatalogEntry {
+  const parts: Part[] = [box([0, h / 2, 0], [w, h, d], { tint: true })]
+  for (let i = 0; i < doors; i++) {
+    const dw = w / doors
+    parts.push(box([-w / 2 + dw * (i + 0.5), h / 2, d / 2 + 0.005], [dw - 0.03, h - 0.06, 0.01], { color: 'rgba(0,0,0,0.15)' }))
+    parts.push(cyl([-w / 2 + dw * (i + 0.5) + (i % 2 ? -1 : 1) * (dw / 2 - 0.06), h * 0.55, d / 2 + 0.02], [0.01, 0.1, 0.01], { color: '#c0c0c0' }))
+  }
+  return { id, name, category, size: [w, h, d], color, parts }
+}
+
+function table(id: string, name: string, category: Category, w: number, d: number, h: number, color: string, round = false): CatalogEntry {
+  const top = round ? cyl([0, h - 0.02, 0], [w / 2, 0.04, d / 2], { tint: true }) : box([0, h - 0.02, 0], [w, 0.04, d], { tint: true })
+  return { id, name, category, size: [w, h, d], color, parts: [top, ...(round ? [cyl([0, (h - 0.04) / 2, 0], [0.06, h - 0.04, 0.06], { color: '#3a2a1a' })] : legs(w, d, h - 0.04))] }
+}
+
+function chair(id: string, name: string, category: Category, color: string, w = 0.45): CatalogEntry {
+  return {
+    id, name, category, size: [w, 0.9, w], color,
+    parts: [box([0, 0.45, 0], [w, 0.04, w], { tint: true }), box([0, 0.7, -w / 2 + 0.02], [w, 0.45, 0.04], { tint: true }), ...legs(w, w, 0.43, 0.02)],
+  }
+}
+
+export const CATALOG_LIST: CatalogEntry[] = [
+  // Chambre
+  bed('bed_single', 'Lit simple 90', 0.9, 2.0),
+  bed('bed_double', 'Lit double 140', 1.4, 2.0),
+  bed('bed_queen', 'Lit queen 160', 1.6, 2.0),
+  bed('bed_king', 'Lit king 180', 1.8, 2.0),
+  cabinet('nightstand', 'Table de chevet', 'Chambre', 0.45, 0.5, 0.4, '#8a6a4a', 1),
+  cabinet('wardrobe_2', 'Armoire 2 portes', 'Rangement', 1.2, 2.2, 0.6, '#a9855e', 2),
+  cabinet('wardrobe_3', 'Armoire 3 portes', 'Rangement', 1.8, 2.2, 0.6, '#d8d3c8', 3),
+  cabinet('dresser', 'Commode', 'Chambre', 1.0, 0.85, 0.5, '#8a6a4a', 3),
+  // Salon
+  sofa('sofa_2', 'Canapé 2 places', 1.6, 2),
+  sofa('sofa_3', 'Canapé 3 places', 2.2, 3),
+  sofa('armchair', 'Fauteuil', 0.9, 1),
+  table('coffee_table', 'Table basse', 'Salon', 1.0, 0.55, 0.42, '#6b4a2e'),
+  table('side_table', 'Bout de canapé', 'Salon', 0.45, 0.45, 0.55, '#6b4a2e', true),
+  {
+    id: 'tv_unit', name: 'Meuble TV + écran 55"', category: 'Salon', size: [1.6, 1.2, 0.45], color: '#2b2b2b',
+    parts: [box([0, 0.25, 0], [1.6, 0.5, 0.45], { tint: true }), box([0, 0.9, -0.15], [1.22, 0.7, 0.03], { color: '#111111' }), box([0, 0.9, -0.17], [1.16, 0.64, 0.005], { color: '#2f4f6f' })],
+  },
+  {
+    id: 'bookshelf', name: 'Bibliothèque', category: 'Rangement', size: [0.8, 2.0, 0.3], color: '#c8b48e',
+    parts: [box([0, 1, 0], [0.8, 2.0, 0.3], { tint: true }), ...[0.4, 0.8, 1.2, 1.6].map((y) => box([0, y, 0.05], [0.72, 0.02, 0.26], { color: '#3a2a1a' })),
+      ...[0.2, 0.6, 1.0, 1.4, 1.8].map((y, i) => box([0, y, 0.02], [0.7, 0.3, 0.2], { color: ['#8b3a3a', '#3a5f8b', '#5f8b3a', '#8b6f3a', '#5a3a8b'][i] }))],
+  },
+  { id: 'rug', name: 'Tapis 2×3', category: 'Déco', size: [2.0, 0.02, 3.0], color: '#9c6b5a', parts: [box([0, 0.01, 0], [2, 0.02, 3], { tint: true, rough: 1 })] },
+  { id: 'rug_round', name: 'Tapis rond', category: 'Déco', size: [1.6, 0.02, 1.6], color: '#b8a48c', parts: [cyl([0, 0.01, 0], [0.8, 0.02, 0.8], { tint: true, rough: 1 })] },
+  { id: 'plant', name: 'Plante verte', category: 'Déco', size: [0.5, 1.4, 0.5], color: '#3f8a3f', parts: [cyl([0, 0.2, 0], [0.18, 0.4, 0.18], { color: '#b5623a' }), cyl([0, 0.9, 0], [0.32, 1.0, 0.32], { tint: true, rough: 1 })] },
+  { id: 'floor_lamp', name: 'Lampadaire', category: 'Déco', size: [0.4, 1.7, 0.4], color: '#f1e3c0', parts: [cyl([0, 0.02, 0], [0.15, 0.03, 0.15], { color: '#222' }), cyl([0, 0.8, 0], [0.015, 1.5, 0.015], { color: '#222' }), cyl([0, 1.55, 0], [0.2, 0.3, 0.2], { tint: true })] },
+  { id: 'mirror', name: 'Miroir sur pied', category: 'Déco', size: [0.5, 1.6, 0.05], color: '#c9d9e6', parts: [box([0, 0.8, 0], [0.5, 1.6, 0.03], { color: '#3a2a1a' }), box([0, 0.8, 0.017], [0.44, 1.5, 0.005], { tint: true, rough: 0.05 })] },
+  // Salle à manger
+  table('dining_table', 'Table 6 pers.', 'Salle à manger', 1.8, 0.9, 0.75, '#8a5a3a'),
+  table('dining_table_round', 'Table ronde', 'Salle à manger', 1.2, 1.2, 0.75, '#8a5a3a', true),
+  chair('dining_chair', 'Chaise', 'Salle à manger', '#5a3a2a'),
+  cabinet('sideboard', 'Buffet', 'Salle à manger', 1.6, 0.85, 0.45, '#8a5a3a', 3),
+  cabinet('vitrine', 'Vaisselier', 'Salle à manger', 1.2, 1.9, 0.45, '#a8785a', 2),
+  // Cuisine
+  cabinet('kitchen_base', 'Meuble bas 60', 'Cuisine', 0.6, 0.9, 0.6, '#e8e8e8', 1),
+  cabinet('kitchen_base_120', 'Meuble bas 120', 'Cuisine', 1.2, 0.9, 0.6, '#e8e8e8', 2),
+  { id: 'kitchen_wall', name: 'Meuble haut 60', category: 'Cuisine', size: [0.6, 0.7, 0.35], color: '#e8e8e8', parts: [box([0, 1.85, 0], [0.6, 0.7, 0.35], { tint: true })] },
+  { id: 'kitchen_wall_120', name: 'Meuble haut 120', category: 'Cuisine', size: [1.2, 0.7, 0.35], color: '#e8e8e8', parts: [box([0, 1.85, 0], [1.2, 0.7, 0.35], { tint: true })] },
+  { id: 'sink_unit', name: 'Évier', category: 'Cuisine', size: [0.8, 0.9, 0.6], color: '#e8e8e8', parts: [box([0, 0.45, 0], [0.8, 0.9, 0.6], { tint: true }), box([0, 0.9, 0], [0.5, 0.02, 0.4], { color: '#9aa0a6' }), cyl([0, 1.05, -0.2], [0.015, 0.3, 0.015], { color: '#9aa0a6' })] },
+  { id: 'stove', name: 'Cuisinière', category: 'Cuisine', size: [0.6, 0.9, 0.6], color: '#2b2b2b', parts: [box([0, 0.45, 0], [0.6, 0.9, 0.6], { tint: true }), ...[[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]].map(([x, z]) => cyl([x, 0.905, z], [0.09, 0.01, 0.09], { color: '#111' }))] },
+  { id: 'fridge', name: 'Réfrigérateur', category: 'Cuisine', size: [0.6, 1.85, 0.65], color: '#f2f2f2', parts: [box([0, 0.925, 0], [0.6, 1.85, 0.65], { tint: true }), box([0.25, 1.1, 0.33], [0.02, 0.5, 0.02], { color: '#999' })] },
+  { id: 'island', name: 'Îlot central', category: 'Cuisine', size: [1.6, 0.9, 0.9], color: '#4a4a4a', parts: [box([0, 0.44, 0], [1.6, 0.88, 0.9], { tint: true }), box([0, 0.9, 0], [1.7, 0.04, 1.0], { color: '#d9d5cd' })] },
+  { id: 'washer', name: 'Lave-linge', category: 'Technique', size: [0.6, 0.85, 0.6], color: '#f2f2f2', parts: [box([0, 0.425, 0], [0.6, 0.85, 0.6], { tint: true }), cyl([0, 0.45, 0.3], [0.2, 0.02, 0.2], { color: '#333' })] },
+  // Salle de bain
+  { id: 'bathtub', name: 'Baignoire', category: 'Salle de bain', size: [1.7, 0.6, 0.75], color: '#fafafa', parts: [box([0, 0.3, 0], [1.7, 0.6, 0.75], { tint: true }), box([0, 0.5, 0], [1.5, 0.25, 0.55], { color: '#cfe0ea' })] },
+  { id: 'shower', name: 'Douche 90', category: 'Salle de bain', size: [0.9, 2.1, 0.9], color: '#dfe9f0', parts: [box([0, 0.05, 0], [0.9, 0.1, 0.9], { color: '#fafafa' }), box([0, 1.1, -0.44], [0.9, 2.0, 0.02], { tint: true }), box([-0.44, 1.1, 0], [0.02, 2.0, 0.9], { tint: true }), cyl([-0.35, 1.9, -0.35], [0.01, 0.4, 0.01], { color: '#aaa' })] },
+  { id: 'toilet', name: 'WC', category: 'Salle de bain', size: [0.4, 0.8, 0.65], color: '#fafafa', parts: [box([0, 0.2, 0.1], [0.38, 0.4, 0.45], { tint: true }), box([0, 0.55, -0.2], [0.4, 0.5, 0.2], { tint: true })] },
+  { id: 'vanity', name: 'Meuble vasque', category: 'Salle de bain', size: [0.9, 0.85, 0.5], color: '#b12a2a', parts: [box([0, 0.4, 0], [0.9, 0.8, 0.5], { tint: true }), box([0, 0.83, 0], [0.9, 0.05, 0.52], { color: '#fafafa' }), box([0, 1.5, -0.24], [0.8, 0.7, 0.02], { color: '#cfe0ea' })] },
+  { id: 'towel_rad', name: 'Sèche-serviettes', category: 'Technique', size: [0.5, 1.2, 0.1], color: '#f2f2f2', parts: [...[0.4, 0.6, 0.8, 1.0, 1.2, 1.4].map((y) => box([0, y, 0], [0.5, 0.03, 0.03], { tint: true })), box([-0.22, 0.9, 0], [0.03, 1.1, 0.03], { tint: true }), box([0.22, 0.9, 0], [0.03, 1.1, 0.03], { tint: true })] },
+  { id: 'radiator', name: 'Radiateur', category: 'Technique', size: [0.8, 0.6, 0.1], color: '#f2f2f2', parts: [box([0, 0.45, 0], [0.8, 0.6, 0.08], { tint: true })] },
+  // Bureau
+  table('desk', 'Bureau', 'Bureau', 1.4, 0.7, 0.75, '#d8cfbf'),
+  { id: 'office_chair', name: 'Chaise de bureau', category: 'Bureau', size: [0.6, 1.0, 0.6], color: '#222', parts: [cyl([0, 0.03, 0], [0.3, 0.04, 0.3], { color: '#333' }), cyl([0, 0.25, 0], [0.03, 0.45, 0.03], { color: '#555' }), box([0, 0.5, 0], [0.5, 0.08, 0.5], { tint: true }), box([0, 0.8, -0.22], [0.48, 0.55, 0.06], { tint: true })] },
+  // Extérieur / technique
+  { id: 'car', name: 'Voiture', category: 'Extérieur', size: [1.8, 1.5, 4.3], color: '#b8bcc2', parts: [box([0, 0.55, 0], [1.8, 0.6, 4.3], { tint: true }), box([0, 1.1, -0.2], [1.6, 0.5, 2.2], { color: '#25313f' }), ...[[-0.8, -1.4], [0.8, -1.4], [-0.8, 1.4], [0.8, 1.4]].map(([x, z]) => cyl([x, 0.32, z], [0.32, 0.22, 0.32], { color: '#111' }))].map((p) => (p.kind === 'cyl' ? { ...p, kind: 'cyl' as const } : p)) },
+  { id: 'garden_table', name: 'Table de jardin', category: 'Extérieur', size: [1.4, 0.75, 0.8], color: '#6d7d8a', parts: [box([0, 0.73, 0], [1.4, 0.04, 0.8], { tint: true }), ...legs(1.4, 0.8, 0.71, 0.02, '#4a5560')] },
+  { id: 'planter', name: 'Jardinière', category: 'Extérieur', size: [0.8, 0.5, 0.35], color: '#b5623a', parts: [box([0, 0.2, 0], [0.8, 0.4, 0.35], { tint: true }), box([0, 0.5, 0], [0.7, 0.3, 0.3], { color: '#3f8a3f', rough: 1 })] },
+  { id: 'boiler', name: 'Chaudière', category: 'Technique', size: [0.6, 0.9, 0.5], color: '#e0e0e0', parts: [box([0, 1.2, 0], [0.6, 0.9, 0.5], { tint: true })] },
+  { id: 'shelving', name: 'Étagère métal', category: 'Rangement', size: [0.9, 1.8, 0.4], color: '#8c8c8c', parts: [...[0.05, 0.5, 0.95, 1.4, 1.8].map((y) => box([0, y, 0], [0.9, 0.03, 0.4], { tint: true })), ...legs(0.9, 0.4, 1.8, 0.015, '#666')] },
+]
+
+export const CATALOG: Record<string, CatalogEntry> = Object.fromEntries(CATALOG_LIST.map((e) => [e.id, e]))
+export const CATEGORIES: Category[] = [...new Set(CATALOG_LIST.map((e) => e.category))]

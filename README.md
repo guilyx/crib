@@ -1,0 +1,90 @@
+# CRIB
+
+**Your house as a digital twin.** CRIB turns a set of photos / walkthrough videos (and optionally the
+architect's floor plans) of a house into an explorable 3D model you can tour on a laptop or a phone,
+then furnish, repaint and re-floor it — an interior-design sandbox on top of a Gaussian-splat capture.
+
+```
+apps/web/      React + three.js app (tour · design · plan · capture)          pnpm dev
+backend/       FastAPI API + reconstruction pipeline (COLMAP → gsplat)       uv run crib-api
+data/houses/   one folder per house: plan.json, design.json, photos, plans, scenes
+```
+
+## What it does today
+
+| Mode | |
+|---|---|
+| **Visite** (tour) | First-person walkthrough of the parametric model + splats. WASD/ZQSD + mouse (pointer lock) on desktop, joystick + drag-look on phones. Stairs are walkable ramps, doors are passable, walls block. Mini-map bottom right. |
+| **Design** | Dollhouse view (levels above the current one are cut away). Catalog of ~50 parametric furniture pieces (beds, sofas, kitchen units, bathroom fixtures, car…), click-to-place, move/rotate/scale gizmos with snapping, per-room wall colour & floor material (parquet, tiles, retro pattern…), ceilings/roof/terrain toggles, x-ray walls, sun slider, measuring tape, undo/redo, autosave. |
+| **Plan** | 2D SVG plan of the current level with walls, doors, windows, stairs, room areas and furniture footprints; drag furniture, double-click a room to teleport into it. |
+| **Capture** | Upload photos/videos, launch the reconstruction pipeline, follow job progress, then align the resulting splat on the model (position/rotation/scale). |
+
+The house in `data/houses/lrsy` was digitised by hand from the five architect drawings
+(`digitize_plan.py` → `plan.json`): 2 levels, 27 rooms, 60+ walls/openings with the real dimensions,
+photos assigned to rooms.
+
+## Run it locally
+
+Requirements: Node ≥ 20 + pnpm, [uv](https://docs.astral.sh/uv/), ffmpeg. GPU training additionally
+needs an NVIDIA GPU with a driver ≥ CUDA 12.4.
+
+```bash
+pnpm install                      # web deps
+cd backend && uv sync             # API + COLMAP (CPU) — add `--extra gpu` for torch + gsplat (py3.10, ~3 GB)
+cd ..
+
+pnpm api                          # http://localhost:8787  (API + /data + built app if any)
+pnpm dev                          # http://localhost:5173  (dev server, proxies /api and /data)
+```
+
+Open http://localhost:5173 on the laptop, or `http://<laptop-ip>:5173` on your phone (same Wi-Fi).
+`pnpm build` produces `apps/web/dist`, which the API then serves directly on :8787 (single port).
+
+URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|etg`,
+`?spawn=x,y,z,yaw`, `&debug` (camera HUD).
+
+## Reconstruction pipeline
+
+```
+media (photos, videos) ──ingest──▶ images/ ──sfm (pycolmap)──▶ colmap/ ──train (gsplat MCMC)──▶ ckpt/ ──export──▶ splat.ply + scene.json
+```
+
+```bash
+cd backend
+uv run crib-pipeline run --house lrsy --name salon --input ../data/houses/lrsy/media/salon
+uv run crib-pipeline run --house lrsy --name salon --stages train,export --iters 15000   # resume / retrain
+```
+
+* `ingest`: frames sampled from videos at `--fps` (blurry ones dropped), photos EXIF-rotated and resized.
+* `sfm`: SIFT + exhaustive/sequential matching + incremental mapping, undistortion to pinhole.
+* `train`: compact gsplat trainer (L1 + SSIM, MCMC densification with a Gaussian budget so it fits a 4 GB GPU).
+* `export`: standard 3DGS `.ply` + `scene.json` with an "upright" pre-transform; the app loads it with
+  `@mkkellogg/gaussian-splats-3d` and lets you align it to the plan.
+
+The same thing is available from the **Capture** tab in the app (upload → run → watch the log).
+
+### How to film for a good splat
+
+One slow, steady video per room (30–60 s): turn around on the spot, then walk along the walls,
+phone at eye level, constant exposure, no zoom, overlap everything. Add photos of details. Still photos
+alone with little overlap (like the current set) register poorly — COLMAP needs consecutive views to share
+features.
+
+## Data layout
+
+```
+data/houses/<id>/
+  plan.json        levels → rooms (polygons, floor, wall colour), walls (centreline, thickness), openings, stairs
+  design.json      furniture items, room overrides, splat transforms (autosaved by the app)
+  photos/ plans/   reference imagery (served under /data)
+  media/<batch>/   raw uploads for reconstruction            (git-ignored)
+  scenes/<name>/   pipeline output, splat.ply, scene.json    (large files git-ignored)
+```
+
+## Roadmap ideas
+
+* Auto-digitise plans (wall detection on the scans) instead of the hand-made generator.
+* Splat-to-plan auto alignment (ICP between splat floor/walls and the plan).
+* GLB import in the catalog, material/texture library, lighting fixtures with real light.
+* Room-scale segmentation of splats (hide the splat of a room you are re-designing).
+* PWA / offline cache of the splats, AR preview on the phone.

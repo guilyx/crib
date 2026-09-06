@@ -1,0 +1,18 @@
+# Optional: run the API (with the built web app) in a container. GPU training is easier run natively
+# (`uv sync --extra gpu`), but the `gpu` profile below works with the NVIDIA container runtime.
+services:
+  crib:
+    build: .
+    ports: ["8787:8787"]
+    volumes: ["./data:/app/data"]
+    environment: [CRIB_DATA=/app/data]
+  crib-gpu:
+    profiles: [gpu]
+    build: { context: ., args: { EXTRA: gpu } }
+    ports: ["8787:8787"]
+    volumes: ["./data:/app/data"]
+    environment: [CRIB_DATA=/app/data]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]

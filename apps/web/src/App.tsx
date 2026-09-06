@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+import { Scene } from './three/Scene'
+import { TopBar } from './ui/TopBar'
+import { SidePanel } from './ui/SidePanel'
+import { PlanView } from './ui/PlanView'
+import { Joystick } from './ui/Joystick'
+import { useStore } from './store/useStore'
+import { CATALOG } from './lib/catalog'
+
+function DebugHud() {
+  const [txt, setTxt] = useState('')
+  useEffect(() => { const t = setInterval(() => { const w = window as unknown as { __cribDebug?: string }; const st = useStore.getState(); setTxt(`${w.__cribDebug ?? '-'} | mode ${st.mode} level ${st.levelId} items ${st.design.items.length} err ${st.error}`) }, 200); return () => clearInterval(t) }, [])
+  return <div id="debug-hud" className="absolute bottom-1 left-1 z-30 text-[10px] font-mono bg-black/70 px-1">{txt}</div>
+}
+
+export default function App() {
+  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen } = useStore()
+  const isTouch = 'ontouchstart' in window
+  useEffect(() => { void init() }, [init])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'SELECT') return
+      const s = useStore.getState()
+      if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null }); if (document.pointerLockElement) document.exitPointerLock() }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo() }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) { e.preventDefault(); duplicateItem(selectedId) }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void s.save() }
+      if (s.mode === 'design') {
+        if (e.key === 'Delete' || e.key === 'Backspace') { if (selectedId) removeItem(selectedId) }
+        if (e.key === 'g') setTool('translate')
+        if (e.key === 'r') setTool('rotate')
+        if (e.key === 's') setTool('scale')
+        if (e.key === 'v') setTool('select')
+        if (e.key === 'm') setTool('measure')
+      }
+      if (e.key === '1') s.setMode('tour'); if (e.key === '2') s.setMode('design'); if (e.key === '3') s.setMode('plan'); if (e.key === '4') s.setMode('capture')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedId, removeItem, duplicateItem, undo, redo, setTool])
+
+  return (
+    <div className="relative w-full h-full">
+      <div className="absolute inset-0 pt-[46px]">
+        {mode === 'plan' ? <div className="w-full h-full bg-[var(--bg)]"><PlanView /></div> : <Scene />}
+      </div>
+      <TopBar />
+      <SidePanel />
+      {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>ok</button></div>}
+      {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">Chargement…</div>}
+      {mode === 'tour' && plan && (
+        <>
+          {isTouch ? <Joystick /> : !pointerLocked && (
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 text-xs text-center bg-black/60 rounded-lg px-3 py-2 pointer-events-none">
+              Cliquez dans la vue pour vous déplacer · ZQSD/WASD ou flèches · Maj courir · Échap libérer la souris
+            </div>
+          )}
+          <div className={`absolute z-10 bottom-4 right-4 w-[180px] h-[140px] panel overflow-hidden opacity-80 ${panelOpen && isTouch ? 'hidden' : ''}`}><PlanView mini /></div>
+        </>
+      )}
+      {new URLSearchParams(location.search).has('debug') && <DebugHud />}
+      {placing && mode !== 'capture' && <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 text-xs bg-[var(--accent)] text-black rounded-lg px-3 py-1.5 font-medium">Placer « {CATALOG[placing]?.name} » — cliquez sur un sol (Échap pour annuler)</div>}
+    </div>
+  )
+}

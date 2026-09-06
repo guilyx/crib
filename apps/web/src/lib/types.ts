@@ -1,0 +1,144 @@
+// ---- Floor plan (data/houses/<id>/plan.json) --------------------------------------------
+// Plan coordinates are metres: x west→east, y back→front. Height z, 0 = ground-floor slab.
+// In three.js: X = plan x, Z = plan y, Y = height.
+export type Vec2 = [number, number]
+
+export type RoomType =
+  | 'bedroom' | 'bathroom' | 'wc' | 'kitchen' | 'living' | 'corridor' | 'stairs'
+  | 'storage' | 'laundry' | 'garage' | 'outdoor'
+
+export type FloorMaterialId =
+  | 'parquet' | 'laminate' | 'tile' | 'tile_dark' | 'tile_pattern' | 'concrete' | 'carpet' | 'stone'
+
+export interface Room {
+  id: string
+  name: string
+  type: RoomType
+  polygon: Vec2[]
+  floor: FloorMaterialId
+  wallColor: string
+  ceiling: boolean
+}
+
+export interface Wall {
+  id: string
+  from: Vec2
+  to: Vec2
+  thickness: number
+  exterior: boolean
+  height?: number
+}
+
+export type OpeningType = 'door' | 'window' | 'garage' | 'french' | 'glassblock' | 'hatch'
+
+export interface Opening {
+  id: string
+  wall: string
+  type: OpeningType
+  offset: number // along wall from `from`, to opening centre
+  width: number
+  height: number
+  sill: number
+  exterior?: boolean
+  arched?: boolean
+  glazed?: boolean
+}
+
+export interface Stair {
+  id: string
+  from: Vec2 // centre of the first riser
+  dir: Vec2 // unit direction of travel (going up)
+  width: number
+  steps: number
+  rise: number
+  run: number
+  z0: number
+  descending?: boolean
+}
+
+export interface Level {
+  id: string
+  name: string
+  elevation: number
+  height: number
+  slab: number
+  rooms: Room[]
+  walls: Wall[]
+  openings: Opening[]
+  stairs?: Stair[]
+  floorHoles?: Vec2[][]
+}
+
+export interface HousePlan {
+  id: string
+  name: string
+  units: 'm'
+  footprint: { width: number; depth: number }
+  site: { groundZ: number; drivewayZ: number; driveway: Vec2[]; lot: Vec2[] }
+  levels: Level[]
+  roof: { type: 'gable'; ridgeAxis: 'x' | 'y'; pitch: number; eave: number; overhang: number; chimneys?: Vec2[] }
+  photos: Record<string, string[]>
+  drawings: { id: string; name: string; file: string }[]
+}
+
+// ---- Design state (data/houses/<id>/design.json) ---------------------------------------
+export interface DesignItem {
+  id: string
+  catalog: string // catalog entry id
+  level: string
+  name?: string
+  position: [number, number, number] // three.js world coords (x, y-up, z)
+  rotationY: number
+  scale: [number, number, number]
+  color?: string
+  glb?: string // url of an imported model (optional)
+}
+
+export interface RoomOverride {
+  floor?: FloorMaterialId
+  wallColor?: string
+  ceiling?: boolean
+  name?: string
+}
+
+export interface SceneTransform {
+  position: [number, number, number]
+  rotation: [number, number, number] // euler XYZ radians
+  scale: number
+  visible?: boolean
+}
+
+export interface Design {
+  version: number
+  items: DesignItem[]
+  rooms: Record<string, RoomOverride>
+  scenes: Record<string, SceneTransform>
+  savedAt?: number
+}
+
+// ---- API shapes ------------------------------------------------------------------------
+export interface SceneMeta {
+  id: string
+  name?: string
+  file?: string
+  url?: string
+  gaussians?: number
+  shDegree?: number
+  status?: { state: string; stage?: string; progress?: number; message?: string; error?: string }
+  upright?: { quaternion: [number, number, number, number]; center: [number, number, number]; extent: number }
+  transform?: SceneTransform
+  stats?: Record<string, unknown>
+}
+
+export interface Job {
+  id: string
+  house: string
+  scene: string
+  status: 'running' | 'done' | 'failed' | 'cancelled'
+  started: number
+  error?: string
+  progress?: { stage?: string; progress?: number; message?: string; state?: string }
+  tail?: string[]
+}
+
+export interface MediaBatch { batch: string; count: number; files: string[] }

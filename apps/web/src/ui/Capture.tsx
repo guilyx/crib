@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react'
+import { Loader2, Play, Upload, XCircle } from 'lucide-react'
+import { api } from '../lib/api'
+import { useStore } from '../store/useStore'
+import type { Job, MediaBatch } from '../lib/types'
+
+/** Upload photos/videos and run the reconstruction pipeline (COLMAP → Gaussian splat). */
+export function Capture() {
+  const houseId = useStore((s) => s.houseId)
+  const refreshScenes = useStore((s) => s.refreshScenes)
+  const [batches, setBatches] = useState<MediaBatch[]>([])
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [sys, setSys] = useState<{ cuda: boolean; gpu: string | null; gsplat: boolean } | null>(null)
+  const [batch, setBatch] = useState('')
+  const [progress, setProgress] = useState<number | null>(null)
+  const [sel, setSel] = useState<string[]>([])
+  const [name, setName] = useState('')
+  const [opts, setOpts] = useState({ fps: 2, max_size: 1600, iters: 7000, sh_degree: 1 })
+  const [openJob, setOpenJob] = useState<Job | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const refresh = async () => {
+    if (!houseId) return
+    try {
+      const [b, j] = await Promise.all([api.media(houseId), api.jobs()])
+      setBatches(b); setJobs(j)
+      if (openJob) setOpenJob(await api.job(openJob.id))
+    } catch { /* ignore */ }
+  }
+  useEffect(() => { void refresh(); api.system().then(setSys).catch(() => setSys(null)) }, [houseId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const running = jobs.some((j) => j.status === 'running')
+    if (!running && !openJob) return
+    const t = setInterval(() => { void refresh(); void refreshScenes() }, 3000)
+    return () => clearInterval(t)
+  }, [jobs, openJob]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const upload = async (files: FileList | null) => {
+    if (!houseId || !files?.length) return
+    const b = (batch || `batch_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`).replace(/[^a-zA-Z0-9_-]/g, '_')
+    setProgress(0)
+    try {
+      await api.upload(houseId, b, Array.from(files), setProgress)
+      setBatch(''); setSel((s) => [...new Set([...s, b])])
+      await refresh()
+    } catch (e) { useStore.setState({ error: (e as Error).message }) } finally { setProgress(null) }
+  }
+
+  const start = async () => {
+    if (!houseId || !sel.length) return
+    const n = (name || sel[0]).replace(/[^a-zA-Z0-9_-]/g, '_')
+    try {
+      const job = await api.reconstruct(houseId, { name: n, batches: sel, ...opts })
+      setOpenJob(job); setName('')
+      await refresh()
+    } catch (e) { useStore.setState({ error: (e as Error).message }) }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="text-xs text-[var(--muted)] leading-relaxed">
+        <b className="text-[var(--text)]">Comment filmer :</b> une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent. Ajoutez des photos des détails.
+      </div>
+      {sys && <div className={`text-xs rounded-md px-2 py-1 ${sys.cuda && sys.gsplat ? 'bg-green-950 text-green-300' : 'bg-amber-950 text-amber-300'}`}>
+        {sys.cuda ? `GPU : ${sys.gpu}` : 'Pas de GPU CUDA détecté'}{sys.gsplat ? ' · gsplat prêt' : ' · gsplat non installé (uv sync --extra gpu)'}</div>}
+
+      <section className="space-y-2">
+        <div className="label">1. Envoyer des médias</div>
+        <div className="flex gap-1">
+          <input className="input" placeholder="nom du lot (ex. salon)" value={batch} onChange={(e) => setBatch(e.target.value)} />
+          <button className="btn btn-primary flex items-center gap-1 whitespace-nowrap" onClick={() => fileRef.current?.click()} disabled={progress !== null}>
+            {progress !== null ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}{progress !== null ? `${Math.round(progress * 100)}%` : 'Fichiers'}
+          </button>
+          <input ref={fileRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={(e) => void upload(e.target.files)} />
+        </div>
+        {batches.length > 0 && (
+          <div className="space-y-1">
+            {batches.map((b) => (
+              <label key={b.batch} className="flex items-center gap-2 text-xs rounded-md border border-[var(--line)] px-2 py-1 bg-[var(--panel-2)]">
+                <input type="checkbox" checked={sel.includes(b.batch)} onChange={(e) => setSel(e.target.checked ? [...sel, b.batch] : sel.filter((x) => x !== b.batch))} />
+                <span className="flex-1 font-medium">{b.batch}</span><span className="text-[var(--muted)]">{b.count} fichiers</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <div className="label">2. Reconstruire</div>
+        <input className="input" placeholder="nom de la scène (ex. salon)" value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="grid grid-cols-2 gap-1 text-xs">
+          <label className="flex flex-col"><span className="label">images/s (vidéo)</span><input className="input" type="number" step={0.5} value={opts.fps} onChange={(e) => setOpts({ ...opts, fps: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">taille max (px)</span><input className="input" type="number" step={100} value={opts.max_size} onChange={(e) => setOpts({ ...opts, max_size: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">itérations</span><input className="input" type="number" step={500} value={opts.iters} onChange={(e) => setOpts({ ...opts, iters: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">degré SH</span><input className="input" type="number" min={0} max={3} value={opts.sh_degree} onChange={(e) => setOpts({ ...opts, sh_degree: +e.target.value })} /></label>
+        </div>
+        <button className="btn btn-primary w-full flex items-center justify-center gap-1" disabled={!sel.length} onClick={() => void start()}><Play size={14} />Lancer le pipeline ({sel.length} lot{sel.length > 1 ? 's' : ''})</button>
+      </section>
+
+      <section className="space-y-2">
+        <div className="label">3. Tâches</div>
+        {jobs.length === 0 && <div className="text-xs text-[var(--muted)]">Aucune tâche.</div>}
+        {jobs.map((j) => (
+          <div key={j.id} className="rounded-md border border-[var(--line)] bg-[var(--panel-2)] px-2 py-1.5 text-xs space-y-1">
+            <div className="flex items-center gap-2">
+              {j.status === 'running' && <Loader2 size={12} className="animate-spin text-[var(--accent)]" />}
+              <span className="font-medium flex-1">{j.scene}</span>
+              <span className={j.status === 'done' ? 'text-green-400' : j.status === 'failed' ? 'text-red-400' : 'text-[var(--muted)]'}>{j.status}</span>
+              {j.status === 'running' && <button title="annuler" onClick={() => api.cancel(j.id).then(refresh)}><XCircle size={14} /></button>}
+              <button className="underline" onClick={async () => setOpenJob(openJob?.id === j.id ? null : await api.job(j.id))}>log</button>
+            </div>
+            {j.error && <div className="text-red-300">{j.error}</div>}
+            {openJob?.id === j.id && (
+              <div>
+                {openJob.progress?.stage && <div className="flex items-center gap-2"><span>{openJob.progress.stage}</span><div className="flex-1 h-1.5 bg-black/40 rounded"><div className="h-full bg-[var(--accent)] rounded" style={{ width: `${Math.round((openJob.progress.progress ?? 0) * 100)}%` }} /></div></div>}
+                <pre className="mt-1 max-h-48 overflow-auto bg-black/40 rounded p-1 text-[10px] whitespace-pre-wrap">{(openJob.tail ?? []).join('\n')}</pre>
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+    </div>
+  )
+}

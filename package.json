@@ -1,0 +1,14 @@
+{
+  "name": "crib",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --filter @crib/web dev",
+    "build": "pnpm --filter @crib/web build",
+    "typecheck": "pnpm --filter @crib/web exec tsc -p tsconfig.app.json --noEmit",
+    "api": "cd backend && uv run crib-api",
+    "api:dev": "cd backend && CRIB_RELOAD=1 uv run crib-api",
+    "pipeline": "cd backend && uv run crib-pipeline",
+    "plan:lrsy": "python3 data/houses/lrsy/digitize_plan.py"
+  }
+}

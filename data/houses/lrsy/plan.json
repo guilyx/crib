@@ -1,0 +1,1848 @@
+{
+ "id": "lrsy",
+ "name": "Maison LRSY",
+ "units": "m",
+ "footprint": {
+  "width": 13.0,
+  "depth": 9.5
+ },
+ "site": {
+  "groundZ": 1.2,
+  "drivewayZ": 0.0,
+  "driveway": [
+   [
+    8.399999999999999,
+    9.5
+   ],
+   [
+    14.5,
+    9.5
+   ],
+   [
+    14.5,
+    17.5
+   ],
+   [
+    8.399999999999999,
+    17.5
+   ]
+  ],
+  "lot": [
+   [
+    -6.0,
+    -9.0
+   ],
+   [
+    19.0,
+    -9.0
+   ],
+   [
+    19.0,
+    16.0
+   ],
+   [
+    -6.0,
+    16.0
+   ]
+  ]
+ },
+ "levels": [
+  {
+   "id": "rdc",
+   "name": "Rez-de-chaussée",
+   "elevation": 0.0,
+   "height": 2.45,
+   "slab": 0.2,
+   "rooms": [
+    {
+     "id": "rdc_ch3",
+     "name": "Chambre 3",
+     "type": "bedroom",
+     "polygon": [
+      [
+       0.32,
+       0.32
+      ],
+      [
+       3.9,
+       0.32
+      ],
+      [
+       3.9,
+       3.38
+      ],
+      [
+       0.32,
+       3.38
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_sde",
+     "name": "Salle d'eau",
+     "type": "bathroom",
+     "polygon": [
+      [
+       0.32,
+       3.4499999999999997
+      ],
+      [
+       2.9,
+       3.4499999999999997
+      ],
+      [
+       2.9,
+       5.43
+      ],
+      [
+       0.32,
+       5.43
+      ]
+     ],
+     "floor": "tile_dark",
+     "wallColor": "#f4f1ea",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_deg",
+     "name": "Dégagement",
+     "type": "corridor",
+     "polygon": [
+      [
+       2.97,
+       3.4499999999999997
+      ],
+      [
+       4.98,
+       3.4499999999999997
+      ],
+      [
+       4.98,
+       5.43
+      ],
+      [
+       2.97,
+       5.43
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#f1efe9",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_ch2",
+     "name": "Chambre 2",
+     "type": "bedroom",
+     "polygon": [
+      [
+       0.32,
+       5.5
+      ],
+      [
+       3.9,
+       5.5
+      ],
+      [
+       3.9,
+       9.18
+      ],
+      [
+       0.32,
+       9.18
+      ]
+     ],
+     "floor": "laminate",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_hall",
+     "name": "Hall",
+     "type": "corridor",
+     "polygon": [
+      [
+       4.07,
+       0.32
+      ],
+      [
+       5.6,
+       0.32
+      ],
+      [
+       5.6,
+       3.38
+      ],
+      [
+       4.07,
+       3.38
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#f1efe9",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_buand",
+     "name": "Buanderie",
+     "type": "laundry",
+     "polygon": [
+      [
+       5.67,
+       0.32
+      ],
+      [
+       8.53,
+       0.32
+      ],
+      [
+       8.53,
+       3.38
+      ],
+      [
+       5.67,
+       3.38
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#f6f2e6",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_stair",
+     "name": "Escalier",
+     "type": "stairs",
+     "polygon": [
+      [
+       5.05,
+       3.4499999999999997
+      ],
+      [
+       6.43,
+       3.4499999999999997
+      ],
+      [
+       6.43,
+       5.43
+      ],
+      [
+       5.05,
+       5.43
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#f1efe9",
+     "ceiling": false
+    },
+    {
+     "id": "rdc_cave",
+     "name": "Cave",
+     "type": "storage",
+     "polygon": [
+      [
+       6.5,
+       3.4499999999999997
+      ],
+      [
+       8.53,
+       3.4499999999999997
+      ],
+      [
+       8.53,
+       5.43
+      ],
+      [
+       6.5,
+       5.43
+      ]
+     ],
+     "floor": "concrete",
+     "wallColor": "#d9d4c8",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_ch1",
+     "name": "Chambre 1",
+     "type": "bedroom",
+     "polygon": [
+      [
+       4.07,
+       5.5
+      ],
+      [
+       8.53,
+       5.5
+      ],
+      [
+       8.53,
+       9.18
+      ],
+      [
+       4.07,
+       9.18
+      ]
+     ],
+     "floor": "parquet",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_garage",
+     "name": "Garage",
+     "type": "garage",
+     "polygon": [
+      [
+       8.7,
+       0.32
+      ],
+      [
+       12.68,
+       0.32
+      ],
+      [
+       12.68,
+       9.18
+      ],
+      [
+       8.7,
+       9.18
+      ]
+     ],
+     "floor": "concrete",
+     "wallColor": "#cfcac0",
+     "ceiling": true
+    },
+    {
+     "id": "rdc_remise",
+     "name": "Remise de bois (sous terrasse)",
+     "type": "outdoor",
+     "polygon": [
+      [
+       8.7,
+       -2.7
+      ],
+      [
+       12.68,
+       -2.7
+      ],
+      [
+       12.68,
+       0.0
+      ],
+      [
+       8.7,
+       0.0
+      ]
+     ],
+     "floor": "concrete",
+     "wallColor": "#cfcac0",
+     "ceiling": true
+    }
+   ],
+   "walls": [
+    {
+     "id": "rdc_back",
+     "from": [
+      0.16,
+      0.16
+     ],
+     "to": [
+      12.84,
+      0.16
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "rdc_east",
+     "from": [
+      12.84,
+      0.16
+     ],
+     "to": [
+      12.84,
+      9.34
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "rdc_front",
+     "from": [
+      12.84,
+      9.34
+     ],
+     "to": [
+      0.16,
+      9.34
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "rdc_west",
+     "from": [
+      0.16,
+      9.34
+     ],
+     "to": [
+      0.16,
+      0.16
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "rdc_w_ch3_hall",
+     "from": [
+      3.985,
+      0.32
+     ],
+     "to": [
+      3.985,
+      3.4499999999999997
+     ],
+     "thickness": 0.17,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_ch2_ch1",
+     "from": [
+      3.985,
+      5.43
+     ],
+     "to": [
+      3.985,
+      9.18
+     ],
+     "thickness": 0.17,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_row1",
+     "from": [
+      0.32,
+      3.415
+     ],
+     "to": [
+      8.53,
+      3.415
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_row2",
+     "from": [
+      0.32,
+      5.465
+     ],
+     "to": [
+      8.53,
+      5.465
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_sde_deg",
+     "from": [
+      2.935,
+      3.4499999999999997
+     ],
+     "to": [
+      2.935,
+      5.43
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_deg_stair",
+     "from": [
+      5.015000000000001,
+      3.4499999999999997
+     ],
+     "to": [
+      5.015000000000001,
+      5.43
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_hall_buand",
+     "from": [
+      5.635,
+      0.32
+     ],
+     "to": [
+      5.635,
+      3.38
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_stair_cave",
+     "from": [
+      6.465,
+      3.4499999999999997
+     ],
+     "to": [
+      6.465,
+      5.43
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_garage",
+     "from": [
+      8.615,
+      0.32
+     ],
+     "to": [
+      8.615,
+      9.18
+     ],
+     "thickness": 0.17,
+     "exterior": false
+    },
+    {
+     "id": "rdc_w_remise_e",
+     "from": [
+      12.84,
+      -2.7
+     ],
+     "to": [
+      12.84,
+      0.0
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "rdc_w_remise_n",
+     "from": [
+      8.7,
+      -2.54
+     ],
+     "to": [
+      13.0,
+      -2.54
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "wall": "rdc_back",
+     "type": "window",
+     "offset": 2.1,
+     "width": 1.4,
+     "height": 0.8,
+     "sill": 1.65
+    },
+    {
+     "id": "o2",
+     "wall": "rdc_back",
+     "type": "door",
+     "offset": 5.07,
+     "width": 0.8,
+     "height": 2.2,
+     "sill": 0.0,
+     "exterior": true
+    },
+    {
+     "id": "o3",
+     "wall": "rdc_front",
+     "type": "window",
+     "offset": 10.9,
+     "width": 1.4,
+     "height": 0.8,
+     "sill": 1.65
+    },
+    {
+     "id": "o4",
+     "wall": "rdc_front",
+     "type": "window",
+     "offset": 6.01,
+     "width": 1.4,
+     "height": 0.8,
+     "sill": 1.65
+    },
+    {
+     "id": "o5",
+     "wall": "rdc_front",
+     "type": "garage",
+     "offset": 2.3000000000000007,
+     "width": 3.0,
+     "height": 2.3,
+     "sill": 0.0
+    },
+    {
+     "id": "o6",
+     "wall": "rdc_west",
+     "type": "window",
+     "offset": 5.05,
+     "width": 0.6,
+     "height": 0.6,
+     "sill": 1.65
+    },
+    {
+     "id": "o7",
+     "wall": "rdc_east",
+     "type": "window",
+     "offset": 3.7,
+     "width": 1.4,
+     "height": 0.8,
+     "sill": 1.65
+    },
+    {
+     "id": "o8",
+     "wall": "rdc_east",
+     "type": "window",
+     "offset": 6.7,
+     "width": 1.4,
+     "height": 0.8,
+     "sill": 1.65
+    },
+    {
+     "id": "o9",
+     "wall": "rdc_w_row1",
+     "type": "door",
+     "offset": 3.18,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o10",
+     "wall": "rdc_w_row1",
+     "type": "door",
+     "offset": 5.08,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o11",
+     "wall": "rdc_w_row1",
+     "type": "door",
+     "offset": 7.18,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o12",
+     "wall": "rdc_w_row2",
+     "type": "door",
+     "offset": 3.18,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o13",
+     "wall": "rdc_w_row2",
+     "type": "door",
+     "offset": 5.38,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o14",
+     "wall": "rdc_w_sde_deg",
+     "type": "door",
+     "offset": 1.6,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o15",
+     "wall": "rdc_w_deg_stair",
+     "type": "door",
+     "offset": 1.2000000000000006,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o16",
+     "wall": "rdc_w_hall_buand",
+     "type": "door",
+     "offset": 0.8799999999999999,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o17",
+     "wall": "rdc_w_garage",
+     "type": "door",
+     "offset": 4.08,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o18",
+     "wall": "rdc_w_garage",
+     "type": "door",
+     "offset": 0.8799999999999999,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o19",
+     "wall": "rdc_w_row2",
+     "type": "glassblock",
+     "offset": 5.9799999999999995,
+     "width": 1.52,
+     "height": 0.42,
+     "sill": 1.6
+    }
+   ],
+   "stairs": [
+    {
+     "id": "stair_main_a",
+     "from": [
+      5.4,
+      3.4499999999999997
+     ],
+     "dir": [
+      0,
+      1
+     ],
+     "width": 0.9,
+     "steps": 3,
+     "rise": 0.1558823529411765,
+     "run": 0.25,
+     "z0": 0.0
+    },
+    {
+     "id": "stair_main_b",
+     "from": [
+      5.05,
+      4.93
+     ],
+     "dir": [
+      1,
+      0
+     ],
+     "width": 1.0,
+     "steps": 14,
+     "rise": 0.1558823529411765,
+     "run": 0.211,
+     "z0": 0.4676470588235295
+    }
+   ]
+  },
+  {
+   "id": "etg",
+   "name": "Étage",
+   "elevation": 2.6500000000000004,
+   "height": 2.4,
+   "slab": 0.2,
+   "rooms": [
+    {
+     "id": "etg_ch3",
+     "name": "Chambre 3",
+     "type": "bedroom",
+     "polygon": [
+      [
+       0.32,
+       0.32
+      ],
+      [
+       3.9,
+       0.32
+      ],
+      [
+       3.9,
+       3.38
+      ],
+      [
+       0.32,
+       3.38
+      ]
+     ],
+     "floor": "parquet",
+     "wallColor": "#f3e6e6",
+     "ceiling": true
+    },
+    {
+     "id": "etg_ch4",
+     "name": "Chambre 4",
+     "type": "bedroom",
+     "polygon": [
+      [
+       4.07,
+       0.32
+      ],
+      [
+       7.47,
+       0.32
+      ],
+      [
+       7.47,
+       3.38
+      ],
+      [
+       4.07,
+       3.38
+      ]
+     ],
+     "floor": "parquet",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "etg_placard",
+     "name": "Placard",
+     "type": "storage",
+     "polygon": [
+      [
+       7.54,
+       0.32
+      ],
+      [
+       8.53,
+       0.32
+      ],
+      [
+       8.53,
+       2.1
+      ],
+      [
+       7.54,
+       2.1
+      ]
+     ],
+     "floor": "parquet",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "etg_wc",
+     "name": "WC",
+     "type": "wc",
+     "polygon": [
+      [
+       7.54,
+       2.17
+      ],
+      [
+       8.53,
+       2.17
+      ],
+      [
+       8.53,
+       3.38
+      ],
+      [
+       7.54,
+       3.38
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#e9e2cf",
+     "ceiling": true
+    },
+    {
+     "id": "etg_cuisine",
+     "name": "Cuisine",
+     "type": "kitchen",
+     "polygon": [
+      [
+       8.7,
+       0.32
+      ],
+      [
+       12.68,
+       0.32
+      ],
+      [
+       12.68,
+       3.32
+      ],
+      [
+       8.7,
+       3.32
+      ]
+     ],
+     "floor": "tile_pattern",
+     "wallColor": "#f2e8d5",
+     "ceiling": true
+    },
+    {
+     "id": "etg_sde",
+     "name": "Salle d'eau",
+     "type": "bathroom",
+     "polygon": [
+      [
+       0.32,
+       3.4499999999999997
+      ],
+      [
+       2.9,
+       3.4499999999999997
+      ],
+      [
+       2.9,
+       5.409999999999999
+      ],
+      [
+       0.32,
+       5.409999999999999
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#f6dfe0",
+     "ceiling": true
+    },
+    {
+     "id": "etg_wc2",
+     "name": "WC 2",
+     "type": "wc",
+     "polygon": [
+      [
+       2.97,
+       4.43
+      ],
+      [
+       3.9,
+       4.43
+      ],
+      [
+       3.9,
+       5.409999999999999
+      ],
+      [
+       2.97,
+       5.409999999999999
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "etg_deg",
+     "name": "Dégagement",
+     "type": "corridor",
+     "polygon": [
+      [
+       2.97,
+       3.4499999999999997
+      ],
+      [
+       8.53,
+       3.4499999999999997
+      ],
+      [
+       8.53,
+       4.36
+      ],
+      [
+       2.97,
+       4.36
+      ]
+     ],
+     "floor": "tile_pattern",
+     "wallColor": "#e8e0c8",
+     "ceiling": true
+    },
+    {
+     "id": "etg_pass",
+     "name": "Palier",
+     "type": "corridor",
+     "polygon": [
+      [
+       4.07,
+       4.43
+      ],
+      [
+       5.15,
+       4.43
+      ],
+      [
+       5.15,
+       5.4799999999999995
+      ],
+      [
+       4.07,
+       5.4799999999999995
+      ]
+     ],
+     "floor": "tile_pattern",
+     "wallColor": "#e8e0c8",
+     "ceiling": true
+    },
+    {
+     "id": "etg_stair",
+     "name": "Trémie",
+     "type": "stairs",
+     "polygon": [
+      [
+       5.15,
+       4.43
+      ],
+      [
+       8.05,
+       4.43
+      ],
+      [
+       8.05,
+       5.409999999999999
+      ],
+      [
+       5.15,
+       5.409999999999999
+      ]
+     ],
+     "floor": "tile",
+     "wallColor": "#e8e0c8",
+     "ceiling": true
+    },
+    {
+     "id": "etg_ch2",
+     "name": "Chambre 2",
+     "type": "bedroom",
+     "polygon": [
+      [
+       0.32,
+       5.4799999999999995
+      ],
+      [
+       3.9,
+       5.4799999999999995
+      ],
+      [
+       3.9,
+       9.18
+      ],
+      [
+       0.32,
+       9.18
+      ]
+     ],
+     "floor": "parquet",
+     "wallColor": "#f4f1ea",
+     "ceiling": true
+    },
+    {
+     "id": "etg_hall",
+     "name": "Hall d'entrée",
+     "type": "corridor",
+     "polygon": [
+      [
+       4.07,
+       5.4799999999999995
+      ],
+      [
+       5.27,
+       5.4799999999999995
+      ],
+      [
+       5.27,
+       9.18
+      ],
+      [
+       4.07,
+       9.18
+      ]
+     ],
+     "floor": "tile_pattern",
+     "wallColor": "#e8e0c8",
+     "ceiling": true
+    },
+    {
+     "id": "etg_ch1",
+     "name": "Chambre 1",
+     "type": "bedroom",
+     "polygon": [
+      [
+       5.39,
+       5.4799999999999995
+      ],
+      [
+       8.53,
+       5.4799999999999995
+      ],
+      [
+       8.53,
+       9.18
+      ],
+      [
+       5.39,
+       9.18
+      ]
+     ],
+     "floor": "parquet",
+     "wallColor": "#efe9df",
+     "ceiling": true
+    },
+    {
+     "id": "etg_sejour",
+     "name": "Salle de séjour",
+     "type": "living",
+     "polygon": [
+      [
+       8.7,
+       3.3899999999999997
+      ],
+      [
+       12.68,
+       3.3899999999999997
+      ],
+      [
+       12.68,
+       9.18
+      ],
+      [
+       8.7,
+       9.18
+      ]
+     ],
+     "floor": "tile_pattern",
+     "wallColor": "#f0e3cf",
+     "ceiling": true
+    },
+    {
+     "id": "etg_balcon",
+     "name": "Balcon",
+     "type": "outdoor",
+     "polygon": [
+      [
+       5.6,
+       9.5
+      ],
+      [
+       13.0,
+       9.5
+      ],
+      [
+       13.0,
+       10.5
+      ],
+      [
+       5.6,
+       10.5
+      ]
+     ],
+     "floor": "concrete",
+     "wallColor": "#dddddd",
+     "ceiling": false
+    },
+    {
+     "id": "etg_terrasse",
+     "name": "Terrasse",
+     "type": "outdoor",
+     "polygon": [
+      [
+       8.7,
+       -2.7
+      ],
+      [
+       13.0,
+       -2.7
+      ],
+      [
+       13.0,
+       0.0
+      ],
+      [
+       8.7,
+       0.0
+      ]
+     ],
+     "floor": "concrete",
+     "wallColor": "#dddddd",
+     "ceiling": false
+    }
+   ],
+   "walls": [
+    {
+     "id": "etg_back",
+     "from": [
+      0.16,
+      0.16
+     ],
+     "to": [
+      12.84,
+      0.16
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "etg_east",
+     "from": [
+      12.84,
+      0.16
+     ],
+     "to": [
+      12.84,
+      9.34
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "etg_front",
+     "from": [
+      12.84,
+      9.34
+     ],
+     "to": [
+      0.16,
+      9.34
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "etg_west",
+     "from": [
+      0.16,
+      9.34
+     ],
+     "to": [
+      0.16,
+      0.16
+     ],
+     "thickness": 0.32,
+     "exterior": true
+    },
+    {
+     "id": "etg_w_row1",
+     "from": [
+      0.32,
+      3.415
+     ],
+     "to": [
+      8.53,
+      3.415
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_row2w",
+     "from": [
+      0.32,
+      5.444999999999999
+     ],
+     "to": [
+      3.9,
+      5.444999999999999
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_row2e",
+     "from": [
+      5.15,
+      5.444999999999999
+     ],
+     "to": [
+      8.53,
+      5.444999999999999
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_ch3_ch4",
+     "from": [
+      3.985,
+      0.32
+     ],
+     "to": [
+      3.985,
+      3.38
+     ],
+     "thickness": 0.17,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_west_col",
+     "from": [
+      3.985,
+      4.43
+     ],
+     "to": [
+      3.985,
+      9.18
+     ],
+     "thickness": 0.17,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_ch4_placard",
+     "from": [
+      7.505,
+      0.32
+     ],
+     "to": [
+      7.505,
+      3.38
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_placard_wc",
+     "from": [
+      7.54,
+      2.1350000000000002
+     ],
+     "to": [
+      8.53,
+      2.1350000000000002
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_east_col",
+     "from": [
+      8.615,
+      0.32
+     ],
+     "to": [
+      8.615,
+      9.18
+     ],
+     "thickness": 0.17,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_cuisine_sejour",
+     "from": [
+      8.7,
+      3.355
+     ],
+     "to": [
+      12.68,
+      3.355
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_sde",
+     "from": [
+      2.935,
+      3.4499999999999997
+     ],
+     "to": [
+      2.935,
+      5.409999999999999
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_wc2",
+     "from": [
+      2.97,
+      4.3950000000000005
+     ],
+     "to": [
+      3.9,
+      4.3950000000000005
+     ],
+     "thickness": 0.07,
+     "exterior": false
+    },
+    {
+     "id": "etg_w_hall_ch1",
+     "from": [
+      5.329999999999999,
+      5.4799999999999995
+     ],
+     "to": [
+      5.329999999999999,
+      9.18
+     ],
+     "thickness": 0.12,
+     "exterior": false
+    }
+   ],
+   "openings": [
+    {
+     "id": "o20",
+     "wall": "etg_front",
+     "type": "window",
+     "offset": 10.9,
+     "width": 1.4,
+     "height": 1.5,
+     "sill": 0.9
+    },
+    {
+     "id": "o21",
+     "wall": "etg_front",
+     "type": "door",
+     "offset": 8.33,
+     "width": 0.9,
+     "height": 2.2,
+     "sill": 0.0,
+     "exterior": true,
+     "arched": true
+    },
+    {
+     "id": "o22",
+     "wall": "etg_front",
+     "type": "window",
+     "offset": 6.01,
+     "width": 1.4,
+     "height": 1.5,
+     "sill": 0.9
+    },
+    {
+     "id": "o23",
+     "wall": "etg_front",
+     "type": "french",
+     "offset": 2.3000000000000007,
+     "width": 2.1,
+     "height": 2.3,
+     "sill": 0.0
+    },
+    {
+     "id": "o24",
+     "wall": "etg_back",
+     "type": "window",
+     "offset": 2.1,
+     "width": 1.4,
+     "height": 1.5,
+     "sill": 0.9
+    },
+    {
+     "id": "o25",
+     "wall": "etg_back",
+     "type": "window",
+     "offset": 5.77,
+     "width": 1.4,
+     "height": 1.5,
+     "sill": 0.9
+    },
+    {
+     "id": "o26",
+     "wall": "etg_back",
+     "type": "window",
+     "offset": 8.24,
+     "width": 0.6,
+     "height": 1.0,
+     "sill": 1.3
+    },
+    {
+     "id": "o27",
+     "wall": "etg_back",
+     "type": "door",
+     "offset": 9.56,
+     "width": 0.8,
+     "height": 2.2,
+     "sill": 0.0,
+     "exterior": true
+    },
+    {
+     "id": "o28",
+     "wall": "etg_west",
+     "type": "window",
+     "offset": 5.07,
+     "width": 1.0,
+     "height": 1.0,
+     "sill": 1.2
+    },
+    {
+     "id": "o29",
+     "wall": "etg_east",
+     "type": "window",
+     "offset": 1.95,
+     "width": 1.2,
+     "height": 1.1,
+     "sill": 1.1
+    },
+    {
+     "id": "o30",
+     "wall": "etg_east",
+     "type": "window",
+     "offset": 6.2,
+     "width": 1.4,
+     "height": 1.5,
+     "sill": 0.9
+    },
+    {
+     "id": "o31",
+     "wall": "etg_w_row1",
+     "type": "door",
+     "offset": 3.18,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o32",
+     "wall": "etg_w_row1",
+     "type": "door",
+     "offset": 4.18,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o33",
+     "wall": "etg_w_row1",
+     "type": "door",
+     "offset": 7.779999999999999,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o34",
+     "wall": "etg_w_ch4_placard",
+     "type": "door",
+     "offset": 1.28,
+     "width": 0.55,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o35",
+     "wall": "etg_w_sde",
+     "type": "door",
+     "offset": 0.40000000000000036,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o36",
+     "wall": "etg_w_wc2",
+     "type": "door",
+     "offset": 0.48,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o37",
+     "wall": "etg_w_west_col",
+     "type": "door",
+     "offset": 3.17,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o38",
+     "wall": "etg_w_hall_ch1",
+     "type": "door",
+     "offset": 0.5200000000000005,
+     "width": 0.8,
+     "height": 2.05,
+     "sill": 0.0
+    },
+    {
+     "id": "o39",
+     "wall": "etg_w_east_col",
+     "type": "door",
+     "offset": 3.58,
+     "width": 0.7,
+     "height": 2.05,
+     "sill": 0.0,
+     "glazed": true
+    },
+    {
+     "id": "o40",
+     "wall": "etg_w_cuisine_sejour",
+     "type": "door",
+     "offset": 0.6000000000000014,
+     "width": 0.9,
+     "height": 2.05,
+     "sill": 0.0,
+     "glazed": true
+    },
+    {
+     "id": "o41",
+     "wall": "etg_w_cuisine_sejour",
+     "type": "hatch",
+     "offset": 2.6000000000000014,
+     "width": 1.2,
+     "height": 1.0,
+     "sill": 1.0
+    }
+   ],
+   "stairs": [
+    {
+     "id": "stair_front",
+     "from": [
+      4.67,
+      12.5
+     ],
+     "dir": [
+      0,
+      -1
+     ],
+     "width": 2.4,
+     "steps": 8,
+     "rise": 0.18125000000000005,
+     "run": 0.25,
+     "z0": 1.2
+    },
+    {
+     "id": "stair_rear",
+     "from": [
+      8.7,
+      -1.2
+     ],
+     "dir": [
+      -1,
+      0
+     ],
+     "width": 1.0,
+     "steps": 9,
+     "rise": 0.16111111111111115,
+     "run": 0.25,
+     "z0": 1.2,
+     "descending": true
+    }
+   ],
+   "floorHoles": [
+    [
+     [
+      5.4,
+      4.43
+     ],
+     [
+      8.05,
+      4.43
+     ],
+     [
+      8.05,
+      5.409999999999999
+     ],
+     [
+      5.4,
+      5.409999999999999
+     ]
+    ]
+   ]
+  }
+ ],
+ "roof": {
+  "type": "gable",
+  "ridgeAxis": "x",
+  "pitch": 0.4,
+  "eave": 5.250000000000001,
+  "overhang": 0.35,
+  "chimneys": [
+   [
+    3.0,
+    4.75
+   ],
+   [
+    7.9,
+    4.75
+   ],
+   [
+    11.6,
+    4.75
+   ]
+  ]
+ },
+ "photos": {
+  "rdc_stair": [
+   "photos/IMG_1407.JPG",
+   "photos/IMG_1408.JPG",
+   "photos/IMG_1409.JPG",
+   "photos/IMG_1464.JPG"
+  ],
+  "rdc_buand": [
+   "photos/IMG_1410.JPG",
+   "photos/IMG_1411.JPG",
+   "photos/IMG_1412.JPG",
+   "photos/IMG_1478.JPG",
+   "photos/IMG_1479.JPG"
+  ],
+  "rdc_hall": [
+   "photos/IMG_1414.JPG",
+   "photos/IMG_1449.JPG",
+   "photos/IMG_1450.JPG",
+   "photos/IMG_1451.JPG",
+   "photos/IMG_1452.JPG",
+   "photos/IMG_1453.JPG",
+   "photos/IMG_1454.JPG",
+   "photos/IMG_1467.JPG",
+   "photos/IMG_1480.JPG",
+   "photos/IMG_1489.JPG",
+   "photos/IMG_1490.JPG",
+   "photos/IMG_1513.JPG",
+   "photos/IMG_1514.JPG"
+  ],
+  "rdc_sde": [
+   "photos/IMG_1415.JPG",
+   "photos/IMG_1416.JPG",
+   "photos/IMG_1417.JPG",
+   "photos/IMG_1418.JPG",
+   "photos/IMG_1419.JPG",
+   "photos/IMG_1420.JPG",
+   "photos/IMG_1421.JPG",
+   "photos/IMG_1422.JPG"
+  ],
+  "rdc_ch3": [
+   "photos/IMG_1423.JPG",
+   "photos/IMG_1424.JPG",
+   "photos/IMG_1425.JPG",
+   "photos/IMG_1426.JPG",
+   "photos/IMG_1427.JPG",
+   "photos/IMG_1485.JPG",
+   "photos/IMG_1486.JPG"
+  ],
+  "rdc_ch2": [
+   "photos/IMG_1428.JPG",
+   "photos/IMG_1429.JPG",
+   "photos/IMG_1430.JPG",
+   "photos/IMG_1431.JPG",
+   "photos/IMG_1432.JPG",
+   "photos/IMG_1441.JPG",
+   "photos/IMG_1442.JPG",
+   "photos/IMG_1484.JPG"
+  ],
+  "rdc_ch1": [
+   "photos/IMG_1443.JPG",
+   "photos/IMG_1444.JPG",
+   "photos/IMG_1445.JPG",
+   "photos/IMG_1446.JPG",
+   "photos/IMG_1447.JPG",
+   "photos/IMG_1448.JPG",
+   "photos/IMG_1481.JPG",
+   "photos/IMG_1482.JPG"
+  ],
+  "rdc_garage": [
+   "photos/IMG_1455.JPG",
+   "photos/IMG_1468.JPG",
+   "photos/IMG_1469.JPG",
+   "photos/IMG_1470.JPG"
+  ],
+  "rdc_cave": [
+   "photos/IMG_1456.JPG"
+  ],
+  "etg_hall": [
+   "photos/IMG_1519.JPG",
+   "photos/IMG_1483.JPG",
+   "photos/IMG_1487.JPG",
+   "photos/IMG_1488.JPG"
+  ],
+  "etg_deg": [
+   "photos/IMG_1517.JPG",
+   "photos/IMG_1491.JPG"
+  ],
+  "etg_ch1": [
+   "photos/IMG_1501.JPG",
+   "photos/IMG_1502.JPG",
+   "photos/IMG_1503.JPG",
+   "photos/IMG_1504.JPG"
+  ],
+  "etg_ch2": [
+   "photos/IMG_1515.JPG",
+   "photos/IMG_1516.JPG"
+  ],
+  "etg_ch3": [
+   "photos/IMG_1492.JPG",
+   "photos/IMG_1493.JPG",
+   "photos/IMG_1495.JPG"
+  ],
+  "etg_ch4": [
+   "photos/IMG_1528.JPG",
+   "photos/IMG_1529.JPG",
+   "photos/IMG_1530.JPG"
+  ],
+  "etg_sde": [
+   "photos/IMG_1494.JPG",
+   "photos/IMG_1498.JPG",
+   "photos/IMG_1499.JPG",
+   "photos/IMG_1500.JPG"
+  ],
+  "etg_wc": [
+   "photos/IMG_1518.JPG"
+  ],
+  "etg_cuisine": [
+   "photos/IMG_1505.JPG",
+   "photos/IMG_1506.JPG",
+   "photos/IMG_1511.JPG",
+   "photos/IMG_1525.JPG",
+   "photos/IMG_1526.JPG",
+   "photos/IMG_1527.JPG",
+   "photos/IMG_1497.JPG",
+   "photos/IMG_1496.JPG"
+  ],
+  "etg_sejour": [
+   "photos/IMG_1465.JPG",
+   "photos/IMG_1507.JPG",
+   "photos/IMG_1508.JPG",
+   "photos/IMG_1509.JPG",
+   "photos/IMG_1510.JPG",
+   "photos/IMG_1520.JPG",
+   "photos/IMG_1521.JPG",
+   "photos/IMG_1522.JPG",
+   "photos/IMG_1523.JPG",
+   "photos/IMG_1524.JPG"
+  ],
+  "etg_terrasse": [
+   "photos/IMG_1466.JPG"
+  ],
+  "exterior": [
+   "photos/IMG_1471.JPG",
+   "photos/IMG_1472.JPG",
+   "photos/IMG_1473.JPG",
+   "photos/IMG_1474.JPG",
+   "photos/IMG_1475.JPG",
+   "photos/IMG_1476.JPG",
+   "photos/IMG_1477.JPG",
+   "photos/19aae69c-56a4-449d-9f9b-247d6fd266af.jpg",
+   "photos/39b1e72e-a518-4f28-beb9-bf8fba2d967d.jpg",
+   "photos/ac5215ab-f507-44a3-a2dc-fc29bc5060f6.jpg"
+  ]
+ },
+ "drawings": [
+  {
+   "id": "rdc",
+   "name": "Rez-de-chaussée",
+   "file": "plans/1d78e94b-95e8-45ed-8ff2-a00c2c5f5ad9.JPEG"
+  },
+  {
+   "id": "etg",
+   "name": "Étage",
+   "file": "plans/a5a363a5-77b1-42be-b3aa-39d35d7d7571.JPEG"
+  },
+  {
+   "id": "coupe",
+   "name": "Coupe A",
+   "file": "plans/5caaf8b5-3bba-49d9-8c70-fec19cf71ed3.JPEG"
+  },
+  {
+   "id": "facade_principale",
+   "name": "Façade principale",
+   "file": "plans/ba13ba15-c3e0-470c-9ef5-48a466ea7b73.JPEG"
+  },
+  {
+   "id": "facade_posterieure",
+   "name": "Façade postérieure",
+   "file": "plans/b60f0928-93b9-4300-ad2d-0ca1c8ac7983.JPEG"
+  }
+ ]
+}

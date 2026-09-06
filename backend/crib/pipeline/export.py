@@ -1,0 +1,92 @@
+"""Stage 4 – export: ckpt/gaussians.pt -> splat.ply (standard 3DGS layout) + scene.json.
+
+scene.json carries an initial transform that puts the reconstruction upright (mean camera
+"up" -> +Y) and centred, so the app can show it immediately; final alignment to the floor
+plan is done interactively and stored in design.json.
+"""
+from __future__ import annotations
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .status import Status
+
+
+def write_ply(path: Path, means, scales, quats, opacities, sh0, shN):
+    from plyfile import PlyData, PlyElement
+    n = means.shape[0]
+    k1 = shN.shape[1]
+    names = ["x", "y", "z", "nx", "ny", "nz", "f_dc_0", "f_dc_1", "f_dc_2"]
+    names += [f"f_rest_{i}" for i in range(3 * k1)]
+    names += ["opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
+    arr = np.empty(n, dtype=[(nm, "f4") for nm in names])
+    arr["x"], arr["y"], arr["z"] = means.T
+    arr["nx"] = arr["ny"] = arr["nz"] = 0
+    for c in range(3):
+        arr[f"f_dc_{c}"] = sh0[:, 0, c]
+    # 3DGS stores rest SH channel-major: f_rest[c*(K-1)+j]
+    for c in range(3):
+        for j in range(k1):
+            arr[f"f_rest_{c * k1 + j}"] = shN[:, j, c]
+    arr["opacity"] = opacities
+    for i in range(3):
+        arr[f"scale_{i}"] = scales[:, i]
+    for i in range(4):
+        arr[f"rot_{i}"] = quats[:, i]
+    PlyData([PlyElement.describe(arr, "vertex")], byte_order="<").write(str(path))
+
+
+def upright_transform(cameras_json: Path):
+    """Rotation that maps the mean camera up-vector to +Y, plus the point-cloud centre."""
+    if not cameras_json.exists():
+        return np.eye(3), np.zeros(3), 1.0
+    d = json.loads(cameras_json.read_text())
+    ups = np.array([-np.array(c["c2w"])[:3, 1] for c in d["cameras"]])  # camera -Y is "up" in COLMAP convention
+    up = ups.mean(0)
+    up /= np.linalg.norm(up) + 1e-9
+    target = np.array([0.0, 1.0, 0.0])
+    v = np.cross(up, target)
+    s, c = np.linalg.norm(v), float(np.dot(up, target))
+    if s < 1e-8:
+        R = np.eye(3) if c > 0 else np.diag([1, -1, -1])
+    else:
+        vx = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+        R = np.eye(3) + vx + vx @ vx * ((1 - c) / s ** 2)
+    return R, np.array(d["center"]), float(d.get("extent", 1.0))
+
+
+def export(scene: Path, status: Status, name: str):
+    import torch
+    ck = torch.load(scene / "ckpt" / "gaussians.pt", map_location="cpu")
+    g = {k: v.numpy() for k, v in ck.items() if hasattr(v, "numpy")}
+    q = g["quats"] / np.linalg.norm(g["quats"], axis=1, keepdims=True)
+    status.set(stage="export", progress=0.2, message=f"writing {g['means'].shape[0]} gaussians to splat.ply")
+    write_ply(scene / "splat.ply", g["means"], g["scales"], q, g["opacities"], g["sh0"], g["shN"])
+
+    R, center, extent = upright_transform(scene / "colmap" / "cameras.json")
+    # quaternion (x,y,z,w) from R for three.js
+    t = np.trace(R)
+    if t > 0:
+        s = np.sqrt(t + 1) * 2
+        quat = [(R[2, 1] - R[1, 2]) / s, (R[0, 2] - R[2, 0]) / s, (R[1, 0] - R[0, 1]) / s, 0.25 * s]
+    else:
+        i = int(np.argmax(np.diag(R)))
+        j, k = (i + 1) % 3, (i + 2) % 3
+        s = np.sqrt(1 + R[i, i] - R[j, j] - R[k, k]) * 2
+        qv = [0.0, 0.0, 0.0]
+        qv[i] = 0.25 * s
+        qv[j] = (R[j, i] + R[i, j]) / s
+        qv[k] = (R[k, i] + R[i, k]) / s
+        quat = qv + [(R[k, j] - R[j, k]) / s]
+    stats = json.loads((scene / "train_stats.json").read_text()) if (scene / "train_stats.json").exists() else {}
+    meta = {
+        "name": name, "file": "splat.ply", "format": "ply",
+        "gaussians": int(g["means"].shape[0]), "shDegree": int(ck.get("sh_degree", 1)),
+        "stats": stats,
+        # initial placement: rotate upright about the cloud centre, then move centre to origin
+        "upright": {"quaternion": [float(x) for x in quat], "center": [float(x) for x in center], "extent": extent},
+        "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1.0},
+    }
+    (scene / "scene.json").write_text(json.dumps(meta, indent=1))
+    status.set(stage="export", progress=1.0, message="export done")
