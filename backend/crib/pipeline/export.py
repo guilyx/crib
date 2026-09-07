@@ -91,6 +91,14 @@ def export(scene: Path, status: Status, name: str, room: str | None = None):
     import torch
     ck = torch.load(scene / "ckpt" / "gaussians.pt", map_location="cpu")
     g = {k: v.numpy() for k, v in ck.items() if hasattr(v, "numpy")}
+    # floater prune: near-transparent Gaussians and very elongated/large ones (streaks) go
+    n0 = len(g["means"])
+    opa = 1 / (1 + np.exp(-g["opacities"]))
+    sc = np.exp(g["scales"])
+    extent = float(np.percentile(np.linalg.norm(g["means"] - np.median(g["means"], 0), axis=1), 95))
+    keep = (opa > 0.05) & (sc.max(1) < 0.08 * extent) & (sc.max(1) / np.maximum(sc.min(1), 1e-6) < 60)
+    g = {k: v[keep] for k, v in g.items()}
+    print(f"prune: kept {keep.sum()}/{n0} gaussians")
     q = g["quats"] / np.linalg.norm(g["quats"], axis=1, keepdims=True)
     status.set(stage="export", progress=0.2, message=f"writing {g['means'].shape[0]} gaussians to splat.ply")
     write_ply(scene / "splat.ply", g["means"], g["scales"], q, g["opacities"], g["sh0"], g["shN"])

@@ -11,7 +11,7 @@ export interface Segment {
   look: V3[] | 'tangent'    // look-at path, or along the path
   caption: string
   sub?: string
-  state: { mode: Mode; level?: string; showRoof?: boolean; xray?: boolean }
+  state: { mode: Mode; level?: string; showRoof?: boolean; xray?: boolean; showModel?: boolean; showSplats?: boolean }
   ease?: boolean
 }
 
@@ -27,11 +27,14 @@ export const SEGMENTS: Segment[] = [
     caption: 'Ground floor, garage, cellar', sub: 'Dollhouse cut-away', state: { mode: 'design', level: 'rdc' }, ease: true },
   { start: 28, end: 32, pos: [[0, 0, 0]], look: [[0, 0, 0]],
     caption: 'Built from the architect’s plans', sub: 'To the centimetre', state: { mode: 'plan', level: 'etg' } },
-  { start: 32, end: 37, pos: [[11.6, 4.27, 3.0], [10.6, 4.27, 2.6], [9.6, 4.27, 2.4]], look: [[10.4, 3.8, 0.4], [10.6, 3.8, 0.4], [9.4, 3.9, 0.5]],
-    caption: 'Your photos & videos in', sub: 'Gaussian splats out — reconstructed locally', state: { mode: 'tour', level: 'etg' } },
-  { start: 37, end: 41, pos: [[7.0, 4.27, 8.6], [6.4, 4.27, 8.2], [5.9, 4.27, 7.7]], look: [[7.0, 3.5, 6.4], [7.2, 3.6, 6.2], [7.6, 3.6, 6.0]],
-    caption: 'Try ideas before you buy', sub: '50+ parametric pieces, measuring tape, undo', state: { mode: 'tour', level: 'etg' } },
-  { start: 41, end: 46, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
+  // real Gaussian splats reconstructed from the owner's photos (plan model hidden)
+  { start: 32, end: 38, pos: [[9.9, 4.15, 6.9], [10.3, 4.15, 6.6], [10.9, 4.15, 6.4]], look: [[11.9, 3.9, 4.6], [12.2, 3.9, 4.9], [12.6, 3.9, 5.4]],
+    caption: 'Your photos in → Gaussian splats out', sub: 'Living room, reconstructed from 10 phone photos', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 38, end: 43, pos: [[8.8, 4.2, 1.1], [9.1, 4.2, 1.2], [9.5, 4.2, 1.35]], look: [[12.6, 3.9, 1.2], [12.6, 3.9, 1.4], [12.6, 3.95, 1.8]],
+    caption: 'Every room becomes a photoreal twin', sub: 'Reconstructed locally on your GPU — nothing leaves the house', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 43, end: 47, pos: [[7.0, 4.27, 8.6], [6.4, 4.27, 8.2], [5.9, 4.27, 7.7]], look: [[7.0, 3.5, 6.4], [7.2, 3.6, 6.2], [7.6, 3.6, 6.0]],
+    caption: 'Try ideas before you buy', sub: '50+ parametric pieces, measuring tape, undo', state: { mode: 'tour', level: 'etg', showSplats: false } },
+  { start: 47, end: 52, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
     caption: 'CRIB', sub: 'github.com/guilyx/crib', state: { mode: 'tour' } },
 ]
 export const DEMO_LENGTH = SEGMENTS[SEGMENTS.length - 1].end
@@ -85,6 +88,7 @@ export function applyDemoState(t: number) {
   const patch: Partial<ReturnType<typeof useStore.getState>> = {
     mode: seg.state.mode, panelOpen: false, selectedId: null, placing: null,
     showRoof: seg.state.showRoof ?? true, xray: seg.state.xray ?? false,
+    showModel: seg.state.showModel ?? true, showExterior: seg.state.showModel ?? true, showSplats: seg.state.showSplats ?? false,
   }
   if (seg.state.level) patch.levelId = seg.state.level
   s.set(patch)

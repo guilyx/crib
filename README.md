@@ -10,7 +10,7 @@ backend/       FastAPI API + reconstruction pipeline (COLMAP → gsplat)       u
 data/houses/   one folder per house: plan.json, design.json, photos, plans, scenes
 ```
 
-<p align="center"><a href="docs/promo.mp4"><img src="docs/promo-poster.jpg" width="720" alt="CRIB promo video"></a><br><sub>▶ <a href="docs/promo.mp4">docs/promo.mp4</a> — 46 s, recorded from the app in <code>?demo</code> mode</sub></p>
+<p align="center"><a href="docs/promo.mp4"><img src="docs/promo-poster.jpg" width="720" alt="CRIB promo video"></a><br><sub>▶ <a href="docs/promo.mp4">docs/promo.mp4</a> — 52 s, recorded from the app in <code>?demo</code> mode</sub></p>
 
 ## What it does today
 
@@ -49,29 +49,39 @@ recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
 ## Reconstruction pipeline
 
 ```
-media (photos, videos) ──ingest──▶ images/ ──sfm (pycolmap)──▶ colmap/ ──train (gsplat MCMC)──▶ ckpt/ ──export──▶ splat.ply + scene.json
+media (photos, videos) ──ingest──▶ images/ ──sfm──▶ colmap/ ──train (gsplat MCMC)──▶ ckpt/ ──export──▶ splat.ply + scene.json
+                                              │
+                                              ├─ --backend colmap : pycolmap SIFT + matching + mapping (videos, dense photo series)
+                                              └─ --backend dust3r : DUSt3R pairwise point maps + global alignment (a handful of unordered photos)
 ```
 
 ```bash
 cd backend
-uv run crib-pipeline run --house lrsy --name salon --input ../data/houses/lrsy/media/salon
+# few photos of one room -> DUSt3R, pre-placed in the plan room
+uv run crib-pipeline run --house lrsy --name salon --input ../data/houses/lrsy/media/salon --backend dust3r --room etg_sejour
+# walkthrough video -> COLMAP
+uv run crib-pipeline run --house lrsy --name salon --input ../data/houses/lrsy/media/salon --fps 2
 uv run crib-pipeline run --house lrsy --name salon --stages train,export --iters 15000   # resume / retrain
 ```
 
 * `ingest`: frames sampled from videos at `--fps` (blurry ones dropped), photos EXIF-rotated and resized.
-* `sfm`: SIFT + exhaustive/sequential matching + incremental mapping, undistortion to pinhole.
+* `sfm`: COLMAP (SIFT + exhaustive/sequential matching + incremental mapping + undistortion), or DUSt3R for
+  sparse sets — the house's own 8–13 stills per room register fully with DUSt3R where COLMAP got 3/9.
+  DUSt3R is fetched once into `backend/third_party/dust3r` (+ `uv pip install safetensors roma einops huggingface_hub scipy trimesh`).
 * `train`: compact gsplat trainer (L1 + SSIM, MCMC densification with a Gaussian budget so it fits a 4 GB GPU).
-* `export`: standard 3DGS `.ply` + `scene.json` with an "upright" pre-transform; the app loads it with
-  `@mkkellogg/gaussian-splats-3d` and lets you align it to the plan.
+* `export`: floater prune, standard 3DGS `.ply`, and `scene.json` with an "upright" pre-transform, a metric
+  scale estimate (camera height ≈ 1.5 m above the detected floor) and, with `--room`, an initial placement in
+  that room (centroid, level elevation, yaw from the cloud's principal axis). Fine-tune with the gizmo in the
+  app's *Splats* tab (Design mode → Gizmo; `F` toggles free-fly in the tour, `?model=0` shows splats alone).
 
 The same thing is available from the **Capture** tab in the app (upload → run → watch the log).
 
 ### How to film for a good splat
 
 One slow, steady video per room (30–60 s): turn around on the spot, then walk along the walls,
-phone at eye level, constant exposure, no zoom, overlap everything. Add photos of details. Still photos
-alone with little overlap (like the current set) register poorly — COLMAP needs consecutive views to share
-features.
+phone at eye level, constant exposure, no zoom, overlap everything. Add photos of details. With only a few
+stills per room use the DUSt3R backend: it reconstructs, but expect floaters and smearing away from the
+photographed viewpoints — a video fixes that.
 
 ## Data layout
 
