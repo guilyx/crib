@@ -7,6 +7,7 @@ import { House } from './House'
 import { Furniture } from './Furniture'
 import { Splats } from './Splat'
 import { FirstPersonControls, OrbitView } from './Controls'
+import { DemoRig } from './DemoRig'
 
 function Lights() {
   const sun = useStore((s) => s.sun)
@@ -47,6 +48,7 @@ function Measure() {
 
 export function Scene() {
   const mode = useStore((s) => s.mode)
+  const demo = useStore((s) => s.demo)
   const showModel = useStore((s) => s.showModel)
   const isTouch = 'ontouchstart' in window
   return (
@@ -61,7 +63,7 @@ export function Scene() {
         <Splats />
         <Measure />
       </Suspense>
-      {mode === 'tour' ? <FirstPersonControls /> : <OrbitView />}
+      {demo ? <DemoRig /> : mode === 'tour' ? <FirstPersonControls /> : <OrbitView />}
     </Canvas>
   )
 }

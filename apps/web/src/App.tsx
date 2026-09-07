@@ -6,6 +6,8 @@ import { PlanView } from './ui/PlanView'
 import { Joystick } from './ui/Joystick'
 import { useStore } from './store/useStore'
 import { CATALOG } from './lib/catalog'
+import { DemoOverlay } from './ui/DemoOverlay'
+import { installDemoApi } from './demo'
 
 function DebugHud() {
   const [txt, setTxt] = useState('')
@@ -14,9 +16,9 @@ function DebugHud() {
 }
 
 export default function App() {
-  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen } = useStore()
+  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen, demo } = useStore()
   const isTouch = 'ontouchstart' in window
-  useEffect(() => { void init() }, [init])
+  useEffect(() => { void init(); if (useStore.getState().demo) installDemoApi() }, [init])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,14 +45,15 @@ export default function App() {
 
   return (
     <div className="relative w-full h-full">
-      <div className="absolute inset-0 pt-[46px]">
+      <div className={`absolute inset-0 ${demo ? '' : 'pt-[46px]'}`}>
         {mode === 'plan' ? <div className="w-full h-full bg-[var(--bg)]"><PlanView /></div> : <Scene />}
       </div>
-      <TopBar />
-      <SidePanel />
+      {!demo && <TopBar />}
+      {!demo && <SidePanel />}
+      {demo && plan && <DemoOverlay />}
       {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>ok</button></div>}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">Chargement…</div>}
-      {mode === 'tour' && plan && (
+      {mode === 'tour' && plan && !demo && (
         <>
           {isTouch ? <Joystick /> : !pointerLocked && (
             <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 text-xs text-center bg-black/60 rounded-lg px-3 py-2 pointer-events-none">

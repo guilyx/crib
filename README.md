@@ -10,6 +10,8 @@ backend/       FastAPI API + reconstruction pipeline (COLMAP → gsplat)       u
 data/houses/   one folder per house: plan.json, design.json, photos, plans, scenes
 ```
 
+<p align="center"><a href="docs/promo.mp4"><img src="docs/promo-poster.jpg" width="720" alt="CRIB promo video"></a><br><sub>▶ <a href="docs/promo.mp4">docs/promo.mp4</a> — 46 s, recorded from the app in <code>?demo</code> mode</sub></p>
+
 ## What it does today
 
 | Mode | |
@@ -41,7 +43,8 @@ Open http://localhost:5173 on the laptop, or `http://<laptop-ip>:5173` on your p
 `pnpm build` produces `apps/web/dist`, which the API then serves directly on :8787 (single port).
 
 URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|etg`,
-`?spawn=x,y,z,yaw`, `&debug` (camera HUD).
+`?spawn=x,y,z,yaw`, `&debug` (camera HUD), `?demo` (cinematic auto-tour — the promo video is this mode
+recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
 
 ## Reconstruction pipeline
 
