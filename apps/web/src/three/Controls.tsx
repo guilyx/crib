@@ -66,6 +66,7 @@ export function FirstPersonControls() {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return
       if (down) input.keys.add(e.code); else input.keys.delete(e.code)
       input.run = e.shiftKey
+      if (down && e.code === 'KeyF') useStore.setState((st) => ({ fly: !st.fly }))
     }
     // touch look: drag anywhere on the canvas (joystick overlay stops propagation)
     let last: { x: number; y: number } | null = null
@@ -120,24 +121,30 @@ export function FirstPersonControls() {
     const level = plan.levels.find((l) => l.id === levelRef.current) ?? plan.levels[0]
     const p = pos.current
     const feetY = p.y - EYE
-    // slide along walls: try full move, then each axis
-    const tryMove = (mx: number, mz: number) => {
-      if (!blocked(level, p.x + mx, p.z + mz, feetY + 0.5)) { p.x += mx; p.z += mz; return true }
-      return false
+    const fly = useStore.getState().fly
+    if (fly) {
+      p.x += dx; p.z += dz
+      p.y += ((k.has('KeyE') || k.has('Space') ? 1 : 0) - (k.has('KeyQ') || k.has('KeyC') ? 1 : 0)) * speed
+    } else {
+      // slide along walls: try full move, then each axis
+      const tryMove = (mx: number, mz: number) => {
+        if (!blocked(level, p.x + mx, p.z + mz, feetY + 0.5)) { p.x += mx; p.z += mz; return true }
+        return false
+      }
+      if (!tryMove(dx, dz)) { tryMove(dx, 0) || tryMove(0, dz) }
+      // floor following (stairs act as ramps)
+      const fh = floorHeightAt(plan, levelRef.current, p.x, p.z, feetY)
+      if (fh.level !== levelRef.current) { levelRef.current = fh.level; useStore.setState({ levelId: fh.level }) }
+      const targetY = fh.y + EYE
+      const dy = targetY - p.y
+      vy.current = dy * Math.min(1, dt * 12)
+      p.y += vy.current
     }
-    if (!tryMove(dx, dz)) { tryMove(dx, 0) || tryMove(0, dz) }
-    // floor following (stairs act as ramps)
-    const fh = floorHeightAt(plan, levelRef.current, p.x, p.z, feetY)
-    if (fh.level !== levelRef.current) { levelRef.current = fh.level; useStore.setState({ levelId: fh.level }) }
-    const targetY = fh.y + EYE
-    const dy = targetY - p.y
-    vy.current = dy * Math.min(1, dt * 12)
-    p.y += vy.current
     camera.position.copy(p)
     camera.rotation.set(0, 0, 0, 'YXZ')
     camera.rotation.y = yaw.current
     camera.rotation.x = pitch.current
-    ;(window as unknown as { __cribDebug?: string }).__cribDebug = `cam ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} yaw ${yaw.current.toFixed(2)} lvl ${levelRef.current} floor ${fh.y.toFixed(2)} near ${camera.near} far ${camera.far}`
+    ;(window as unknown as { __cribDebug?: string }).__cribDebug = `cam ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} yaw ${yaw.current.toFixed(2)} lvl ${levelRef.current} fly ${fly}`
   })
   return null
 }

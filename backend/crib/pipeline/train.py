@@ -56,7 +56,7 @@ def load_colmap(und: Path):
     return cams, pts, rgb
 
 
-def knn_mean_dist(pts, k=3, chunk=4096):
+def knn_mean_dist(pts, k=3, chunk=256):
     import torch
     out = torch.empty(pts.shape[0], device=pts.device)
     for i in range(0, pts.shape[0], chunk):
@@ -68,6 +68,8 @@ def knn_mean_dist(pts, k=3, chunk=4096):
 
 def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, max_gaussians: int = 600_000,
           max_size: int = 1600):
+    import os
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
     from PIL import Image
     from gsplat import rasterization
@@ -93,7 +95,13 @@ def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, ma
     means = torch.from_numpy(pts).to(dev)
     center = means.mean(0)
     scene_scale = float(torch.quantile(torch.linalg.norm(means - center, dim=1), 0.95)) * 1.1
-    dist = knn_mean_dist(means).clamp_min(1e-4)
+    if len(means) > 150_000:
+        sub = means[torch.randperm(len(means), device=dev)[:150_000]]
+        d_sub = knn_mean_dist(sub)
+        dist = torch.full((len(means),), float(d_sub.median()), device=dev)
+    else:
+        dist = knn_mean_dist(means)
+    dist = dist.clamp_min(1e-4)
     K = (sh_degree + 1) ** 2
     params = torch.nn.ParameterDict({
         "means": torch.nn.Parameter(means),

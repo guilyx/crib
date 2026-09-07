@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import * as GaussianSplats3D from '@mkkellogg/gaussian-splats-3d'
 import { useStore } from '../store/useStore'
@@ -25,7 +26,7 @@ function SplatScene({ meta }: { meta: SceneMeta }) {
       gpuAcceleratedSort: false,
       sharedMemoryForWorkers: false, // no COOP/COEP headers needed on a plain local server
       sphericalHarmonicsDegree: Math.min(2, meta.shDegree ?? 0),
-      dynamicScene: false,
+      dynamicScene: true, // parent-group transforms (alignment gizmo) must apply at render time
       freeIntermediateSplatData: true,
     })
     setViewer(v)
@@ -51,15 +52,35 @@ function SplatScene({ meta }: { meta: SceneMeta }) {
   const t: [number, number, number] = tf?.position ?? meta.transform?.position ?? [0, 0, 0]
   const r: [number, number, number] = tf?.rotation ?? meta.transform?.rotation ?? [0, 0, 0]
   const s = tf?.scale ?? meta.transform?.scale ?? 1
+  const selected = useStore((st) => st.selectedId === `scene:${meta.id}`)
+  const mode = useStore((st) => st.mode)
+  const tool = useStore((st) => st.tool)
+  const setScene = useStore((st) => st.setScene)
+  const gref = useRef<THREE.Group>(null)
   if (tf?.visible === false || !viewer) return null
-  return (
-    <group position={t} rotation={r} scale={s} visible={ready}>
+  const body = (
+    <group ref={gref} position={t} rotation={r} scale={s} visible={ready}>
       <group quaternion={q}>
         <group position={up ? [-up.center[0], -up.center[1], -up.center[2]] : [0, 0, 0]}>
           <primitive object={viewer} />
         </group>
       </group>
+      {selected && up && <mesh><sphereGeometry args={[up.extent * 0.05]} /><meshBasicMaterial color="#4fb3ff" wireframe /></mesh>}
     </group>
+  )
+  const gizmo = selected && mode === 'design' && (tool === 'translate' || tool === 'rotate' || tool === 'scale')
+  if (!gizmo) return body
+  const commit = () => {
+    const g = gref.current
+    if (!g) return
+    setScene(meta.id, { position: [g.position.x, g.position.y, g.position.z], rotation: [g.rotation.x, g.rotation.y, g.rotation.z], scale: g.scale.x })
+  }
+  return (
+    <TransformControls object={gref as unknown as React.RefObject<THREE.Object3D>} mode={tool} size={1}
+      showX={tool !== 'rotate'} showZ={tool !== 'rotate'} translationSnap={0.05} rotationSnap={Math.PI / 36}
+      onMouseUp={commit}>
+      {body}
+    </TransformControls>
   )
 }
 

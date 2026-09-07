@@ -44,6 +44,7 @@ interface State {
   spawn: Spawn | null
   placing: string | null // catalog id being placed by clicking on a floor
   demo: boolean // cinematic auto-tour (?demo)
+  fly: boolean // free camera in tour mode (no floor snapping / wall collision)
   measure: { a: [number, number, number] | null; b: [number, number, number] | null }
   pointerLocked: boolean
 
@@ -92,7 +93,7 @@ export const useStore = create<State>((set, get) => {
     mode: 'tour', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
     panelTab: 'rooms', panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: true,
-    showPhotosInRooms: true, xray: false, sun: 0.45, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'),
+    showPhotosInRooms: true, xray: false, sun: 0.45, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
     measure: { a: null, b: null }, pointerLocked: false,
 
     init: async () => {
@@ -105,6 +106,7 @@ export const useStore = create<State>((set, get) => {
         if (m && ['tour', 'design', 'plan', 'capture'].includes(m)) get().setMode(m)
         const lv = new URLSearchParams(location.search).get('level')
         if (lv && get().plan?.levels.some((l) => l.id === lv)) get().setLevel(lv)
+        if (new URLSearchParams(location.search).get('model') === '0') set({ showModel: false, showExterior: false, showRoof: false, fly: true })
         const sp = new URLSearchParams(location.search).get('spawn')?.split(',').map(Number)
         if (sp && sp.length >= 3 && sp.every((n) => !Number.isNaN(n))) set({ spawn: { level: get().levelId, position: [sp[0], sp[1], sp[2]], yaw: sp[3] ?? 0 } })
       } catch (e) {

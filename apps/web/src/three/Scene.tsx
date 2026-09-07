@@ -1,6 +1,6 @@
 import { Suspense, useMemo } from 'react'
 import * as THREE from 'three'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { Html, Line, Sky } from '@react-three/drei'
 import { useStore } from '../store/useStore'
 import { House } from './House'
@@ -46,6 +46,13 @@ function Measure() {
   )
 }
 
+/** exposes the R3F scene/camera on window for headless debugging (?debug) */
+function DebugExpose() {
+  const three = useThree()
+  ;(window as unknown as { __cribR3F?: unknown }).__cribR3F = three
+  return null
+}
+
 export function Scene() {
   const mode = useStore((s) => s.mode)
   const demo = useStore((s) => s.demo)
@@ -54,8 +61,9 @@ export function Scene() {
   return (
     <Canvas shadows={!isTouch} dpr={isTouch ? [1, 1.5] : [1, 2]} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
-      onPointerMissed={() => { if (mode !== 'tour') useStore.getState().select(null) }}>
+      onPointerMissed={() => { const st = useStore.getState(); if (mode !== 'tour' && !st.selectedId?.startsWith('scene:')) st.select(null) }}>
       <color attach="background" args={['#0f1115']} />
+      <DebugExpose />
       <Lights />
       <Suspense fallback={null}>
         {showModel && <House />}

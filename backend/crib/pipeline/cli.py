@@ -26,7 +26,9 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
         iters: int = typer.Option(7000),
         sh_degree: int = typer.Option(1, min=0, max=3),
         max_gaussians: int = typer.Option(600_000, help="Gaussian budget (MCMC cap); ~600k fits a 4 GB GPU"),
-        gpu_sift: bool = typer.Option(False, help="use GPU SIFT in COLMAP (needs a CUDA pycolmap build)")):
+        gpu_sift: bool = typer.Option(False, help="use GPU SIFT in COLMAP (needs a CUDA pycolmap build)"),
+        backend: str = typer.Option("colmap", help="sfm backend: colmap (videos / dense photo sets) or dust3r (few unordered photos)"),
+        room: str = typer.Option(None, help="room id from plan.json; the exported splat is pre-placed in that room")):
     scene = scene_dir(house, name)
     scene.mkdir(parents=True, exist_ok=True)
     st = Status(scene)
@@ -41,14 +43,18 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
             if n < 3:
                 raise RuntimeError("not enough usable images")
         if "sfm" in todo:
-            from .sfm import run_sfm
-            run_sfm(scene, st, use_gpu=gpu_sift)
+            if backend == "dust3r":
+                from .dust3r_sfm import run_dust3r
+                run_dust3r(scene, st)
+            else:
+                from .sfm import run_sfm
+                run_sfm(scene, st, use_gpu=gpu_sift)
         if "train" in todo:
             from .train import train
             train(scene, st, iters=iters, sh_degree=sh_degree, max_gaussians=max_gaussians, max_size=max_size)
         if "export" in todo:
             from .export import export
-            export(scene, st, name)
+            export(scene, st, name, room=room)
         st.set(state="done", progress=1.0, message="pipeline finished")
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()

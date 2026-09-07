@@ -20,3 +20,7 @@ data/houses/*/scenes/*/*.splat
 data/houses/*/scenes/*/*.ksplat
 data/uploads/
 house_lrsy.zip
+backend/third_party/
+data/houses/*/scenes/*/images/
+data/houses/*/scenes/*/work/
+data/houses/*/scenes/*/log.txt

@@ -78,7 +78,8 @@ export function Furniture() {
   const plan = useStore((s) => s.plan)
   const levelId = useStore((s) => s.levelId)
   const mode = useStore((s) => s.mode)
-  if (!plan) return null
+  const showModel = useStore((s) => s.showModel)
+  if (!plan || !showModel) return null
   const curIdx = plan.levels.findIndex((l) => l.id === levelId)
   const visible = items.filter((it) => {
     if (mode === 'tour') return true

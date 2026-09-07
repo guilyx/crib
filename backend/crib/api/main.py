@@ -174,6 +174,8 @@ class ReconstructRequest(BaseModel):
     iters: int = 7000
     sh_degree: int = 1
     stages: list[str] = ["ingest", "sfm", "train", "export"]
+    backend: str = "colmap"  # or "dust3r" for sparse photo sets
+    room: str | None = None  # plan room id to pre-place the splat in
 
 
 def _job_path(job_id: str) -> Path:
@@ -199,7 +201,9 @@ def reconstruct(house_id: str, req: ReconstructRequest):
            "--house", house_id, "--name", req.name,
            "--fps", str(req.fps), "--max-size", str(req.max_size),
            "--iters", str(req.iters), "--sh-degree", str(req.sh_degree),
-           "--stages", ",".join(req.stages)]
+           "--stages", ",".join(req.stages), "--backend", req.backend]
+    if req.room:
+        cmd += ["--room", req.room]
     for p in inputs:
         cmd += ["--input", str(p)]
     proc = subprocess.Popen(cmd, stdout=log.open("ab"), stderr=subprocess.STDOUT,

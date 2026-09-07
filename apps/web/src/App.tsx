@@ -57,7 +57,7 @@ export default function App() {
         <>
           {isTouch ? <Joystick /> : !pointerLocked && (
             <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 text-xs text-center bg-black/60 rounded-lg px-3 py-2 pointer-events-none">
-              Cliquez dans la vue pour vous déplacer · ZQSD/WASD ou flèches · Maj courir · Échap libérer la souris
+              Cliquez dans la vue pour vous déplacer · ZQSD/WASD ou flèches · Maj courir · F vol libre (E/Q monter/descendre) · Échap libérer la souris
             </div>
           )}
           <div className={`absolute z-10 bottom-4 right-4 w-[180px] h-[140px] panel overflow-hidden opacity-80 ${panelOpen && isTouch ? 'hidden' : ''}`}><PlanView mini /></div>

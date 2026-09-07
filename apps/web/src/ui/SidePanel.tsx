@@ -148,7 +148,8 @@ function Inspector() {
 }
 
 function Scenes() {
-  const { scenes, design, setScene, showSplats, showModel, set, refreshScenes, setMode } = useStore()
+  const { scenes, design, setScene, showSplats, showModel, set, refreshScenes, setMode, plan, levelId, selectedId, select, setTool, teleport } = useStore()
+  const level = plan?.levels.find((l) => l.id === levelId)
   const num = (v: number) => Math.round(v * 100) / 100
   return (
     <div className="space-y-3">
@@ -171,6 +172,12 @@ function Scenes() {
             {ready && (
               <>
                 <div className="label">Alignement sur la maquette</div>
+                <div className="flex gap-1 flex-wrap">
+                  <button className={`btn text-xs ${selectedId === `scene:${sc.id}` ? 'btn-active' : ''}`} onClick={() => { select(`scene:${sc.id}`); setTool('translate'); setMode('design') }}>Gizmo</button>
+                  {level && <button className="btn text-xs" title="Pose le sol estimé du splat sur le sol du niveau courant" onClick={() => setScene(sc.id, { position: [tf.position[0], level.elevation + (sc.transform?.position[1] ?? 0) * (tf.scale / (sc.transform?.scale ?? 1)), tf.position[2]] })}>Poser sur {level.name.replace('Rez-de-chaussée', 'RDC')}</button>}
+                  <button className="btn text-xs" onClick={() => setScene(sc.id, { position: sc.transform?.position ?? [0, 0, 0], rotation: [0, 0, 0], scale: sc.transform?.scale ?? 1 })}>Réinit.</button>
+                  <button className="btn text-xs" onClick={() => { const c = centroidOf(tf); teleport(levelId, [c[0], c[1] + 1.6, c[2]], 0) }}>Visiter</button>
+                </div>
                 <div className="grid grid-cols-3 gap-1 text-xs">
                   {(['x', 'y', 'z'] as const).map((ax, i) => <label key={ax} className="flex flex-col"><span className="label">{ax} (m)</span><input className="input" type="number" step={0.1} value={num(tf.position[i])} onChange={(e) => { const p = [...tf.position] as [number, number, number]; p[i] = +e.target.value; setScene(sc.id, { position: p }) }} /></label>)}
                   {(['rx', 'ry', 'rz'] as const).map((ax, i) => <label key={ax} className="flex flex-col"><span className="label">{ax} (°)</span><input className="input" type="number" step={1} value={Math.round(tf.rotation[i] * 180 / Math.PI)} onChange={(e) => { const r = [...tf.rotation] as [number, number, number]; r[i] = +e.target.value * Math.PI / 180; setScene(sc.id, { rotation: r }) }} /></label>)}
@@ -185,6 +192,11 @@ function Scenes() {
       <button className="btn w-full text-xs" onClick={() => void refreshScenes()}>Rafraîchir</button>
     </div>
   )
+}
+
+/** world position of a splat scene's centre (its origin after the design transform) */
+function centroidOf(tf: { position: [number, number, number] }): [number, number, number] {
+  return [tf.position[0], tf.position[1], tf.position[2]]
 }
 
 function Photos() {
