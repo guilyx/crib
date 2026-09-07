@@ -1,1 +1,1 @@
-{"state": "running", "stage": "sfm", "progress": 0.15, "message": "dust3r: inference on 56 pairs", "updated": 1788781310.7799678}
+{"state": "running", "stage": "train", "progress": 0.0102, "message": "step 51/5000 loss 0.1229 gaussians 400000 eta 8.2 min", "updated": 1788781407.961817}

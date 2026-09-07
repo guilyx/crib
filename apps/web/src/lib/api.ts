@@ -32,7 +32,7 @@ export const api = {
       xhr.onerror = () => reject(new Error('upload failed'))
       xhr.send(fd)
     }),
-  reconstruct: (id: string, body: { name: string; batches: string[]; fps?: number; max_size?: number; iters?: number; sh_degree?: number; stages?: string[] }) =>
+  reconstruct: (id: string, body: { name: string; batches: string[]; fps?: number; max_size?: number; iters?: number; sh_degree?: number; stages?: string[]; backend?: string; room?: string | null }) =>
     j<Job>(`/api/houses/${id}/reconstruct`, json('POST', body)),
   jobs: () => j<Job[]>('/api/jobs'),
   job: (jid: string) => j<Job>(`/api/jobs/${jid}`),

@@ -7,6 +7,7 @@ import type { Job, MediaBatch } from '../lib/types'
 /** Upload photos/videos and run the reconstruction pipeline (COLMAP → Gaussian splat). */
 export function Capture() {
   const houseId = useStore((s) => s.houseId)
+  const plan = useStore((s) => s.plan)
   const refreshScenes = useStore((s) => s.refreshScenes)
   const [batches, setBatches] = useState<MediaBatch[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
@@ -16,6 +17,8 @@ export function Capture() {
   const [sel, setSel] = useState<string[]>([])
   const [name, setName] = useState('')
   const [opts, setOpts] = useState({ fps: 2, max_size: 1600, iters: 7000, sh_degree: 1 })
+  const [backend, setBackend] = useState<'colmap' | 'dust3r'>('dust3r')
+  const [room, setRoom] = useState<string>('')
   const [openJob, setOpenJob] = useState<Job | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -50,7 +53,7 @@ export function Capture() {
     if (!houseId || !sel.length) return
     const n = (name || sel[0]).replace(/[^a-zA-Z0-9_-]/g, '_')
     try {
-      const job = await api.reconstruct(houseId, { name: n, batches: sel, ...opts })
+      const job = await api.reconstruct(houseId, { name: n, batches: sel, ...opts, backend, room: room || null })
       setOpenJob(job); setName('')
       await refresh()
     } catch (e) { useStore.setState({ error: (e as Error).message }) }
@@ -59,7 +62,7 @@ export function Capture() {
   return (
     <div className="space-y-4">
       <div className="text-xs text-[var(--muted)] leading-relaxed">
-        <b className="text-[var(--text)]">Comment filmer :</b> une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent. Ajoutez des photos des détails.
+        <b className="text-[var(--text)]">Comment filmer :</b> une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.
       </div>
       {sys && <div className={`text-xs rounded-md px-2 py-1 ${sys.cuda && sys.gsplat ? 'bg-green-950 text-green-300' : 'bg-amber-950 text-amber-300'}`}>
         {sys.cuda ? `GPU : ${sys.gpu}` : 'Pas de GPU CUDA détecté'}{sys.gsplat ? ' · gsplat prêt' : ' · gsplat non installé (uv sync --extra gpu)'}</div>}
@@ -88,6 +91,18 @@ export function Capture() {
       <section className="space-y-2">
         <div className="label">2. Reconstruire</div>
         <input className="input" placeholder="nom de la scène (ex. salon)" value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="grid grid-cols-2 gap-1 text-xs">
+          <label className="flex flex-col"><span className="label">méthode</span>
+            <select className="input" value={backend} onChange={(e) => setBackend(e.target.value as 'colmap' | 'dust3r')}>
+              <option value="dust3r">DUSt3R — quelques photos</option>
+              <option value="colmap">COLMAP — vidéos / séries denses</option>
+            </select></label>
+          <label className="flex flex-col"><span className="label">pièce (placement auto)</span>
+            <select className="input" value={room} onChange={(e) => setRoom(e.target.value)}>
+              <option value="">— aucune —</option>
+              {plan?.levels.flatMap((l) => l.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} ({l.name.replace('Rez-de-chaussée', 'RDC')})</option>))}
+            </select></label>
+        </div>
         <div className="grid grid-cols-2 gap-1 text-xs">
           <label className="flex flex-col"><span className="label">images/s (vidéo)</span><input className="input" type="number" step={0.5} value={opts.fps} onChange={(e) => setOpts({ ...opts, fps: +e.target.value })} /></label>
           <label className="flex flex-col"><span className="label">taille max (px)</span><input className="input" type="number" step={100} value={opts.max_size} onChange={(e) => setOpts({ ...opts, max_size: +e.target.value })} /></label>
