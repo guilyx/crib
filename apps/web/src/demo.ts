@@ -1,14 +1,23 @@
 // Scripted cinematic tour used by `?demo` (auto-plays in the browser) and by the promo recorder,
 // which drives time explicitly through window.__cribDemo(t).
+//
+// Splat shots are defined by *scene + source photo name*: the camera pose is resolved at runtime from
+// the scene's cameras.json and its placement transform, so re-training / re-placing a splat never
+// breaks the shot list. A few-view splat is only sharp near the photographed viewpoints, so those shots
+// are slow pushes/pans around the original poses.
 import * as THREE from 'three'
 import { useStore, type Mode } from './store/useStore'
+import type { SceneMeta } from './lib/types'
 
 type V3 = [number, number, number]
+export interface SplatView { scene: string; camera: string; push?: number; pan?: number; tilt?: number }
 export interface Segment {
   start: number
   end: number
-  pos: V3[]                 // camera path (catmull-rom)
-  look: V3[] | 'tangent'    // look-at path, or along the path
+  pos?: V3[]
+  look?: V3[] | 'tangent'
+  view?: SplatView            // camera path derived from a splat's original photo pose
+  photos?: string[]           // source photos to flash as an overlay
   caption: string
   sub?: string
   state: { mode: Mode; level?: string; showRoof?: boolean; xray?: boolean; showModel?: boolean; showSplats?: boolean }
@@ -16,38 +25,83 @@ export interface Segment {
 }
 
 const C: V3 = [6.5, 3.2, 4.75] // house centre
+const P = (...n: number[]) => n.map((x) => `photos/IMG_${x}.JPG`)
 export const SEGMENTS: Segment[] = [
-  { start: 0, end: 6, pos: [[19, 6, 20], [11, 5, 22], [1, 5.5, 19], [-7, 6, 10]], look: [C, C, C, [6.5, 3.5, 4]],
-    caption: 'CRIB', sub: 'Your house, as a digital twin', state: { mode: 'tour' } },
-  { start: 6, end: 17, pos: [[4.67, 4.3, 15.5], [4.67, 4.27, 11.5], [4.67, 4.27, 8.6], [4.6, 4.27, 6.2], [4.6, 4.27, 4.6], [6.0, 4.27, 3.9], [7.9, 4.27, 3.9], [9.3, 4.27, 4.2], [10.0, 4.27, 5.6], [10.2, 4.27, 6.9]],
-    look: 'tangent', caption: 'Walk through it', sub: 'Laptop, or phone with a joystick', state: { mode: 'tour' } },
-  { start: 17, end: 24, pos: [[17, 12, 15], [7, 11, 18], [-5, 10, 12]], look: [[6.5, 2.5, 4.75], [6.5, 2.5, 4.75], [6.5, 2.5, 4.75]],
-    caption: 'Furnish · repaint · re-floor', sub: 'Every room, every level', state: { mode: 'design', level: 'etg' }, ease: true },
-  { start: 24, end: 28, pos: [[-5, 10, 12], [0, 11, 15], [7, 10, 16]], look: [[6.5, 0.5, 4.75], [6.5, 0.5, 4.75], [6.5, 0.5, 4.75]],
-    caption: 'Ground floor, garage, cellar', sub: 'Dollhouse cut-away', state: { mode: 'design', level: 'rdc' }, ease: true },
-  { start: 28, end: 32, pos: [[0, 0, 0]], look: [[0, 0, 0]],
-    caption: 'Built from the architect’s plans', sub: 'To the centimetre', state: { mode: 'plan', level: 'etg' } },
-  // real Gaussian splats reconstructed from the owner's photos (plan model hidden)
-  { start: 32, end: 38, pos: [[9.9, 4.15, 6.9], [10.3, 4.15, 6.6], [10.9, 4.15, 6.4]], look: [[11.9, 3.9, 4.6], [12.2, 3.9, 4.9], [12.6, 3.9, 5.4]],
-    caption: 'Your photos in → Gaussian splats out', sub: 'Living room, reconstructed from 10 phone photos', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 38, end: 43, pos: [[8.8, 4.2, 1.1], [9.1, 4.2, 1.2], [9.5, 4.2, 1.35]], look: [[12.6, 3.9, 1.2], [12.6, 3.9, 1.4], [12.6, 3.95, 1.8]],
-    caption: 'Every room becomes a photoreal twin', sub: 'Reconstructed locally on your GPU — nothing leaves the house', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 43, end: 47, pos: [[7.0, 4.27, 8.6], [6.4, 4.27, 8.2], [5.9, 4.27, 7.7]], look: [[7.0, 3.5, 6.4], [7.2, 3.6, 6.2], [7.6, 3.6, 6.0]],
-    caption: 'Try ideas before you buy', sub: '50+ parametric pieces, measuring tape, undo', state: { mode: 'tour', level: 'etg', showSplats: false } },
-  { start: 47, end: 52, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
-    caption: 'CRIB', sub: 'github.com/guilyx/crib', state: { mode: 'tour' } },
+  { start: 0, end: 5, pos: [[19, 6, 20], [11, 5, 22], [1, 5.5, 19]], look: [C, C, C],
+    caption: 'CRIB', sub: 'Your house, as a photoreal digital twin', state: { mode: 'tour' } },
+  { start: 5, end: 9, pos: [[10.9, 4.15, 6.4]], look: [[12.6, 3.9, 5.4]], photos: P(1507, 1508, 1509, 1510, 1520, 1521, 1522, 1523, 1524, 1465),
+    caption: 'Ten phone photos of the living room…', sub: 'no LiDAR, no scanner', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 9, end: 15, view: { scene: 'sejour', camera: 'IMG_1507.jpg', push: 0.35, pan: 0.10 },
+    caption: '…become a Gaussian splat you can walk through', sub: 'Reconstructed on your own GPU', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 15, end: 20, view: { scene: 'sejour', camera: 'IMG_1510.jpg', push: 0.3, pan: -0.12 },
+    caption: 'Real materials, real light', sub: 'Living room — 3D Gaussian splatting', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 20, end: 25, view: { scene: 'sejour', camera: 'IMG_1524.jpg', push: 0.25, pan: 0.08 },
+    caption: 'Every viewpoint, not just the photos', sub: '', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 25, end: 30, view: { scene: 'cuisine', camera: 'IMG_1511.jpg', push: 0.4, pan: 0.06 },
+    caption: 'Kitchen', sub: 'Eight photos → one splat', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 30, end: 34, view: { scene: 'sde', camera: 'IMG_1416.jpg', push: 0.25, pan: -0.1 },
+    caption: 'Bathroom', sub: 'Ground floor', state: { mode: 'tour', level: 'rdc', showModel: false, showSplats: true } },
+  { start: 34, end: 38, view: { scene: 'ch1', camera: 'IMG_1446.jpg', push: 0.3, pan: 0.1 },
+    caption: 'Bedroom', sub: 'Room by room, the whole house', state: { mode: 'tour', level: 'rdc', showModel: false, showSplats: true } },
+  { start: 38, end: 44, pos: [[17, 12, 15], [7, 11, 18], [-5, 10, 12]], look: [[6.5, 2.5, 4.75], [6.5, 2.5, 4.75], [6.5, 2.5, 4.75]],
+    caption: 'Splats sit inside the plan-accurate model', sub: 'Digitised from the architect’s drawings', state: { mode: 'design', level: 'etg', xray: true, showSplats: true }, ease: true },
+  { start: 44, end: 49, pos: [[7.0, 4.27, 8.6], [6.4, 4.27, 8.2], [5.9, 4.27, 7.7]], look: [[7.0, 3.5, 6.4], [7.2, 3.6, 6.2], [7.6, 3.6, 6.0]],
+    caption: 'Furnish, repaint, re-floor — try ideas before you buy', sub: '50+ parametric pieces, measuring tape, undo', state: { mode: 'tour', level: 'etg' } },
+  { start: 49, end: 54, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
+    caption: 'CRIB', sub: 'github.com/guilyx/crib · local · open source', state: { mode: 'tour' } },
 ]
 export const DEMO_LENGTH = SEGMENTS[SEGMENTS.length - 1].end
 
 export const demoClock = { t: 0, manual: false, playing: true }
+
+// ---- splat camera poses ---------------------------------------------------------------------
+interface CamPose { pos: THREE.Vector3; fwd: THREE.Vector3 }
+const poseCache = new Map<string, CamPose | null>()
+const pending = new Map<string, Promise<void>>()
+
+function quatToMatrix(q: [number, number, number, number]) {
+  return new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(...q))
+}
+
+/** Resolve the world pose of `camera` (photo name) inside splat `sceneId`, using the scene's transform. */
+async function resolvePose(sceneId: string, camera: string): Promise<CamPose | null> {
+  const st = useStore.getState()
+  const meta: SceneMeta | undefined = st.scenes.find((s) => s.id === sceneId)
+  if (!meta || !st.houseId) return null
+  const res = await fetch(`/data/houses/${st.houseId}/scenes/${sceneId}/colmap/cameras.json`)
+  if (!res.ok) return null
+  const cams = (await res.json()).cameras as { name: string; c2w: number[][] }[]
+  const cam = cams.find((c) => c.name === camera) ?? cams[0]
+  if (!cam || !meta.upright) return null
+  const tf = st.design.scenes[sceneId] ?? meta.transform ?? { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }
+  const M = new THREE.Matrix4().compose(new THREE.Vector3(...tf.position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...tf.rotation)), new THREE.Vector3(tf.scale, tf.scale, tf.scale))
+    .multiply(quatToMatrix(meta.upright.quaternion))
+    .multiply(new THREE.Matrix4().makeTranslation(-meta.upright.center[0], -meta.upright.center[1], -meta.upright.center[2]))
+  const c2w = cam.c2w
+  const pos = new THREE.Vector3(c2w[0][3], c2w[1][3], c2w[2][3]).applyMatrix4(M)
+  const fwd = new THREE.Vector3(c2w[0][2], c2w[1][2], c2w[2][2]).transformDirection(M).normalize() // camera +z = viewing direction
+  return { pos, fwd }
+}
+
+export function preloadPoses() {
+  for (const seg of SEGMENTS) {
+    if (!seg.view) continue
+    const key = `${seg.view.scene}/${seg.view.camera}`
+    if (!poseCache.has(key) && !pending.has(key)) {
+      pending.set(key, resolvePose(seg.view.scene, seg.view.camera).then((p) => { poseCache.set(key, p) }).catch(() => { poseCache.set(key, null) }))
+    }
+  }
+  return Promise.all([...pending.values()])
+}
 
 const curves = new Map<Segment, { pos: THREE.CatmullRomCurve3; look?: THREE.CatmullRomCurve3 }>()
 function curveFor(seg: Segment) {
   let c = curves.get(seg)
   if (!c) {
     const v = (p: V3) => new THREE.Vector3(...p)
-    const pos = new THREE.CatmullRomCurve3(seg.pos.length > 1 ? seg.pos.map(v) : [v(seg.pos[0]), v(seg.pos[0])], false, 'centripetal')
-    const look = seg.look === 'tangent' ? undefined : new THREE.CatmullRomCurve3(seg.look.length > 1 ? seg.look.map(v) : [v(seg.look[0]), v(seg.look[0])], false, 'centripetal')
+    const ppts = seg.pos ?? [[0, 0, 0]]
+    const pos = new THREE.CatmullRomCurve3(ppts.length > 1 ? ppts.map(v) : [v(ppts[0]), v(ppts[0])], false, 'centripetal')
+    const look = !seg.look || seg.look === 'tangent' ? undefined : new THREE.CatmullRomCurve3(seg.look.length > 1 ? seg.look.map(v) : [v(seg.look[0]), v(seg.look[0])], false, 'centripetal')
     c = { pos, look }
     curves.set(seg, c)
   }
@@ -61,17 +115,34 @@ export function segmentAt(t: number) {
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u)
+const UP = new THREE.Vector3(0, 1, 0)
 
 /** Camera pose at time t. */
 export function poseAt(t: number, out: { pos: THREE.Vector3; look: THREE.Vector3 }) {
   const { seg, u } = segmentAt(t)
-  const c = curveFor(seg)
   const uu = seg.ease ? smooth(u) : u
+  if (seg.view) {
+    const cp = poseCache.get(`${seg.view.scene}/${seg.view.camera}`)
+    if (cp) {
+      // slow push along the view direction + gentle pan, starting exactly at the photo's pose
+      const fwd = cp.fwd.clone()
+      const right = new THREE.Vector3().crossVectors(fwd, UP).normalize()
+      const pan = (seg.view.pan ?? 0) * uu
+      const dir = fwd.clone().applyAxisAngle(UP, -pan).normalize()
+      dir.y += (seg.view.tilt ?? 0) * uu
+      out.pos.copy(cp.pos).addScaledVector(fwd, (seg.view.push ?? 0.3) * uu).addScaledVector(right, 0.08 * Math.sin(uu * Math.PI))
+      out.look.copy(out.pos).addScaledVector(dir, 3)
+      return seg
+    }
+    // pose not resolved yet: fall back to the room's centre at eye height
+    out.pos.set(10.5, 4.15, 6.5); out.look.set(12, 3.9, 5)
+    return seg
+  }
+  const c = curveFor(seg)
   c.pos.getPoint(Math.min(0.999, uu), out.pos)
   if (c.look) c.look.getPoint(Math.min(0.999, uu), out.look)
   else {
     const tan = c.pos.getTangent(Math.min(0.999, uu)).normalize()
-    // look slightly ahead and gently down, like a walker
     out.look.copy(out.pos).addScaledVector(tan, 3).add(new THREE.Vector3(0, -0.25, 0))
   }
   return seg
@@ -95,8 +166,9 @@ export function applyDemoState(t: number) {
 }
 
 export function installDemoApi() {
-  const w = window as unknown as { __cribDemo?: (t: number) => Promise<void>; __cribDemoLength?: number }
+  const w = window as unknown as { __cribDemo?: (t: number) => Promise<void>; __cribDemoLength?: number; __cribDemoReady?: () => Promise<void> }
   w.__cribDemoLength = DEMO_LENGTH
+  w.__cribDemoReady = () => preloadPoses().then(() => undefined)
   w.__cribDemo = (t: number) => {
     demoClock.manual = true
     demoClock.t = t

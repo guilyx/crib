@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { demoClock, segmentAt } from '../demo'
+import { useStore } from '../store/useStore'
+import { dataUrl } from '../lib/api'
 
 /** Captions for the cinematic demo. */
 export function DemoOverlay() {
@@ -10,6 +12,7 @@ export function DemoOverlay() {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [])
+  const houseId = useStore((s) => s.houseId)
   const { seg, u } = segmentAt(t)
   const fade = Math.min(1, u * 6, (1 - u) * 6)
   const big = seg.caption === 'CRIB'
@@ -20,6 +23,16 @@ export function DemoOverlay() {
         <div style={{ fontSize: big ? 64 : 34, fontWeight: 800, letterSpacing: big ? 4 : -0.5, color: big ? '#f5b942' : '#fff', textShadow: '0 2px 12px rgba(0,0,0,0.6)', lineHeight: 1.05 }}>{seg.caption}</div>
         {seg.sub && <div style={{ fontSize: 20, color: '#e8eaf0', marginTop: 8, textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>{seg.sub}</div>}
       </div>
+      {seg.photos && houseId && (
+        <div className="absolute inset-x-0 top-0 h-2/3 flex items-center justify-center">
+          <div className="grid grid-cols-5 gap-3 px-16" style={{ opacity: fade }}>
+            {seg.photos.map((p, i) => (
+              <img key={p} src={dataUrl(houseId, p)} alt="" className="rounded-lg shadow-2xl object-cover"
+                style={{ width: 190, height: 140, transform: `rotate(${((i * 7) % 5) - 2}deg) translateY(${(1 - Math.min(1, u * 5 - i * 0.25)) * 40}px)`, opacity: Math.min(1, Math.max(0, u * 5 - i * 0.25)) }} />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="absolute right-6 bottom-6 text-xs text-white/60 font-mono">crib · local · open source</div>
     </div>
   )

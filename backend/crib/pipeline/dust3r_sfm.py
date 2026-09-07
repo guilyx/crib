@@ -43,6 +43,8 @@ def run_dust3r(scene: Path, status: Status, size: int = 512, niter: int = 300, m
     status.set(stage="sfm", progress=0.05, message=f"dust3r: loading model for {len(files)} images")
     model = AsymmetricCroCo3DStereo.from_pretrained(MODEL).to(dev).eval()
 
+    if len(files) > 10 and size > 384:
+        size = 384  # global alignment keeps every pair's point maps on the GPU: fit 4 GB for bigger sets
     imgs = load_images([str(f) for f in files], size=size, verbose=False)
     pairs = make_pairs(imgs, scene_graph="complete", symmetrize=True)
     status.set(stage="sfm", progress=0.15, message=f"dust3r: inference on {len(pairs)} pairs")
