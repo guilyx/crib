@@ -25,6 +25,7 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
         max_size: int = typer.Option(1600, help="long edge of training images"),
         iters: int = typer.Option(7000),
         sh_degree: int = typer.Option(1, min=0, max=3),
+        holdout: int = typer.Option(0, help="keep the last N views out of training and report PSNR on them"),
         max_gaussians: int = typer.Option(600_000, help="Gaussian budget (MCMC cap); ~600k fits a 4 GB GPU"),
         gpu_sift: bool = typer.Option(False, help="use GPU SIFT in COLMAP (needs a CUDA pycolmap build)"),
         backend: str = typer.Option("colmap", help="sfm backend: colmap (videos / dense photo sets) or dust3r (few unordered photos)"),
@@ -51,7 +52,8 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
                 run_sfm(scene, st, use_gpu=gpu_sift)
         if "train" in todo:
             from .train import train
-            train(scene, st, iters=iters, sh_degree=sh_degree, max_gaussians=max_gaussians, max_size=max_size)
+            train(scene, st, iters=iters, sh_degree=sh_degree, max_gaussians=max_gaussians, max_size=max_size,
+                  holdout=holdout)
         if "export" in todo:
             from .export import export
             export(scene, st, name, room=room)

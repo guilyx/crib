@@ -67,7 +67,9 @@ def knn_mean_dist(pts, k=3, chunk=256):
 
 
 def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, max_gaussians: int = 600_000,
-          max_size: int = 1600):
+          max_size: int = 1600, holdout: int = 0):
+    """`holdout` keeps the last N views out of training and reports PSNR on them — the only honest
+    read on novel-view quality when a room has just a handful of photos."""
     import os
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
@@ -123,11 +125,13 @@ def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, ma
     ckpt = scene / "ckpt"
     ckpt.mkdir(exist_ok=True)
     t0 = time.time()
-    order = torch.randperm(len(cams))
+    hold = list(range(len(cams)))[len(cams) - holdout:] if holdout else []
+    train_idx = [i for i in range(len(cams)) if i not in hold]
+    order = torch.randperm(len(train_idx))
     for step in range(iters):
-        i = int(order[step % len(cams)])
-        if step % len(cams) == len(cams) - 1:
-            order = torch.randperm(len(cams))
+        i = train_idx[int(order[step % len(train_idx)])]
+        if step % len(train_idx) == len(train_idx) - 1:
+            order = torch.randperm(len(train_idx))
         c = cams[i]
         gt = imgs[i].to(dev, non_blocking=True).float()[None] / 255.0  # 1,3,H,W
         viewmat = torch.from_numpy(c["w2c"]).to(dev)[None]
@@ -162,8 +166,26 @@ def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, ma
         if (step + 1) % 2000 == 0 or step == iters - 1:
             torch.save({k: v.detach().cpu() for k, v in params.items()} | {"sh_degree": sh_degree, "step": step + 1},
                        ckpt / "gaussians.pt")
+    psnr = None
+    if hold:
+        with torch.no_grad():
+            vals = []
+            for i in hold:
+                c = cams[i]
+                gt = imgs[i].to(dev).float()[None] / 255.0
+                r, _, _ = rasterization(
+                    params["means"], params["quats"] / params["quats"].norm(dim=-1, keepdim=True),
+                    torch.exp(params["scales"]), torch.sigmoid(params["opacities"]),
+                    torch.cat([params["sh0"], params["shN"]], 1),
+                    torch.from_numpy(c["w2c"]).to(dev)[None], torch.from_numpy(c["K"]).to(dev)[None],
+                    c["w"], c["h"], sh_degree=sh_degree, packed=True, render_mode="RGB", rasterize_mode="classic")
+                mse = ((r.permute(0, 3, 1, 2).clamp(0, 1) - gt) ** 2).mean()
+                vals.append(float(-10 * torch.log10(mse)))
+            psnr = sum(vals) / len(vals)
+        print(f"holdout PSNR {psnr:.2f} dB over {len(hold)} views", flush=True)
     (scene / "train_stats.json").write_text(json.dumps({
         "iters": iters, "gaussians": int(params["means"].shape[0]), "cameras": len(cams),
+        "holdout": holdout, "psnr_holdout": psnr,
         "sh_degree": sh_degree, "minutes": (time.time() - t0) / 60, "scene_scale": scene_scale,
         "center": center.tolist()}))
     status.set(stage="train", progress=1.0, message="training done")

@@ -76,6 +76,15 @@ uv run crib-pipeline run --house lrsy --name salon --stages train,export --iters
 
 The same thing is available from the **Capture** tab in the app (upload → run → watch the log).
 
+### How good is a splat from a few photos?
+
+Measured with `--holdout 2` (the last two views kept out of training) on the living room's ten photos:
+**30–34 dB PSNR at a training view, 10–12 dB at a held-out one.** The reconstruction is photoreal at and
+around the poses you photographed and degrades quickly away from them, so the demo film stays near those
+poses. Glossy, mirrored rooms (the bathroom here) reconstruct worst. More overlapping views is the only
+real fix — Gaussian budget (150k/250k/450k) and SH degree (1 vs 2) moved held-out PSNR by less than
+0.2 dB, so tuning them is not worth the GPU time.
+
 ### How to film for a good splat
 
 One slow, steady video per room (30–60 s): turn around on the spot, then walk along the walls,

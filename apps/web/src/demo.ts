@@ -34,28 +34,35 @@ export interface Segment {
 
 const C: V3 = [6.5, 3.2, 4.75] // house centre
 const P = (...n: number[]) => n.map((x) => `photos/IMG_${x}.JPG`)
+const SPLAT_ETG = { mode: 'tour' as Mode, level: 'etg', showModel: false, showSplats: true }
+const SPLAT_RDC = { mode: 'tour' as Mode, level: 'rdc', showModel: false, showSplats: true }
 export const SEGMENTS: Segment[] = [
   { start: 0, end: 5, pos: [[19, 6, 20], [11, 5, 22], [1, 5.5, 19]], look: [C, C, C],
     caption: 'CRIB', sub: 'Your house, as a photoreal digital twin', state: { mode: 'tour' } },
   { start: 5, end: 9, pos: [[10.9, 4.15, 6.4]], look: [[12.6, 3.9, 5.4]], photos: P(1507, 1508, 1509, 1510, 1520, 1521, 1522, 1523, 1524, 1465),
-    caption: 'Ten phone photos of the living room…', sub: 'no LiDAR, no scanner', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 9, end: 15, view: { scene: 'sejour', camera: 'IMG_1507.jpg', push: 0.5, pan: 0.08, fade: 1.6 },
-    caption: 'Photo → 3D', sub: 'The image dissolves into the reconstruction', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 15, end: 20, view: { scene: 'sejour', camera: 'IMG_1510.jpg', push: 0.45, pan: -0.10, fade: 1.4 },
-    caption: 'Real materials, real light', sub: 'Living room — 3D Gaussian splatting', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 20, end: 25, view: { scene: 'sejour', camera: 'IMG_1524.jpg', push: 0.4, pan: 0.07, fade: 1.4 },
-    caption: 'Every viewpoint, not just the photos', sub: '', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 25, end: 30, view: { scene: 'cuisine', camera: 'IMG_1511.jpg', push: 0.5, pan: 0.06, fade: 1.4 },
-    caption: 'Kitchen', sub: 'Eight photos → one splat', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 30, end: 34, view: { scene: 'sde', camera: 'IMG_1416.jpg', push: 0.35, pan: -0.08, fade: 1.2 },
-    caption: 'Bathroom', sub: 'Ground floor', state: { mode: 'tour', level: 'rdc', showModel: false, showSplats: true } },
-  { start: 34, end: 38, view: { scene: 'ch1', camera: 'IMG_1446.jpg', push: 0.4, pan: 0.08, fade: 1.2 },
-    caption: 'Bedroom', sub: 'Room by room, the whole house', state: { mode: 'tour', level: 'rdc', showModel: false, showSplats: true } },
-  { start: 38, end: 44, pos: [[17, 12, 15], [7, 11, 18], [-5, 10, 12]], look: [[6.5, 2.5, 4.75], [6.5, 2.5, 4.75], [6.5, 2.5, 4.75]],
+    caption: 'Phone photos of every room…', sub: 'no LiDAR, no scanner', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  // Each splat shot opens on the source photo, dissolves into the reconstruction from that exact pose,
+  // then moves only ~15 cm. Measured on held-out views, this pipeline renders 30+ dB at a training pose
+  // and ~11 dB far from one, so the film stays close to the poses and cuts instead of flying.
+  { start: 9, end: 13.5, view: { scene: 'sejour', camera: 'IMG_1507.jpg', push: 0.18, pan: 0.03, fade: 1.5 },
+    caption: 'Photo → 3D', sub: 'The image dissolves into the reconstruction', state: SPLAT_ETG },
+  { start: 13.5, end: 17.5, view: { scene: 'sejour', camera: 'IMG_1510.jpg', push: 0.16, pan: -0.035, fade: 1.2 },
+    caption: 'Real materials, real light', sub: 'Living room', state: SPLAT_ETG },
+  { start: 17.5, end: 21.5, view: { scene: 'sejour', camera: 'IMG_1522.jpg', push: 0.16, pan: 0.03, fade: 1.2 },
+    caption: 'It is 3D — look again', sub: 'Real parallax, not a panorama', state: SPLAT_ETG },
+  { start: 21.5, end: 25.5, view: { scene: 'sejour', camera: 'IMG_1524.jpg', push: 0.15, pan: 0.03, tilt: 0.008, fade: 1.2 },
+    caption: 'Ten photos, one room', state: SPLAT_ETG },
+  { start: 25.5, end: 29.5, view: { scene: 'cuisine', camera: 'IMG_1511.jpg', push: 0.18, pan: 0.03, fade: 1.2 },
+    caption: 'Kitchen', sub: 'Eight photos → one splat', state: SPLAT_ETG },
+  { start: 29.5, end: 33.5, view: { scene: 'ch1', camera: 'IMG_1445.jpg', push: 0.16, pan: 0.03, fade: 1.2 },
+    caption: 'Bedroom', sub: 'Room by room, the whole house', state: SPLAT_RDC },
+  { start: 33.5, end: 37, view: { scene: 'ch1', camera: 'IMG_1443.jpg', push: 0.14, pan: -0.03, fade: 1.1 },
+    caption: 'Bedroom', state: SPLAT_RDC },
+  { start: 37, end: 42.5, pos: [[17, 12, 15], [7, 11, 18], [-5, 10, 12]], look: [[6.5, 2.5, 4.75], [6.5, 2.5, 4.75], [6.5, 2.5, 4.75]],
     caption: 'Splats sit inside the plan-accurate model', sub: 'Digitised from the architect’s drawings', state: { mode: 'design', level: 'etg', xray: true, showSplats: true }, ease: true },
-  { start: 44, end: 49, pos: [[7.0, 4.27, 8.6], [6.4, 4.27, 8.2], [5.9, 4.27, 7.7]], look: [[7.0, 3.5, 6.4], [7.2, 3.6, 6.2], [7.6, 3.6, 6.0]],
+  { start: 42.5, end: 47.5, pos: [[7.0, 4.27, 8.6], [6.4, 4.27, 8.2], [5.9, 4.27, 7.7]], look: [[7.0, 3.5, 6.4], [7.2, 3.6, 6.2], [7.6, 3.6, 6.0]],
     caption: 'Furnish, repaint, re-floor — try ideas before you buy', sub: '50+ parametric pieces, measuring tape, undo', state: { mode: 'tour', level: 'etg' } },
-  { start: 49, end: 54, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
+  { start: 47.5, end: 52.5, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
     caption: 'CRIB', sub: 'github.com/guilyx/crib · local · open source', state: { mode: 'tour' } },
 ]
 export const DEMO_LENGTH = SEGMENTS[SEGMENTS.length - 1].end

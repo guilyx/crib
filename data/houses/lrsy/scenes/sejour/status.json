@@ -1,1 +1,1 @@
-{"state": "running", "stage": "train", "progress": 0.14591666666666667, "message": "step 1751/12000 loss 0.0473 gaussians 450000 eta 24.9 min", "updated": 1788890213.780791}
+{"state": "done", "stage": "export", "progress": 1.0, "message": "pipeline finished", "updated": 1788891653.0891128}
