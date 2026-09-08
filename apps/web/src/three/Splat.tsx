@@ -22,13 +22,15 @@ function SplatScene({ meta }: { meta: SceneMeta }) {
     let v: GaussianSplats3D.DropInViewer | null = null
     const timer = setTimeout(() => {
     if (cancelled) return
+    // `antialiased` is supported at runtime but missing from the shipped typings
     v = new GaussianSplats3D.DropInViewer({
       gpuAcceleratedSort: false,
       sharedMemoryForWorkers: false, // no COOP/COEP headers needed on a plain local server
       sphericalHarmonicsDegree: Math.min(2, meta.shDegree ?? 0),
+      antialiased: true, // splat-space low-pass filter: kills the shimmering dots on close-ups
       dynamicScene: true, // parent-group transforms (alignment gizmo) must apply at render time
       freeIntermediateSplatData: true,
-    })
+    } as ConstructorParameters<typeof GaussianSplats3D.DropInViewer>[0])
     setViewer(v)
     setReady(false)
     v.addSplatScene(url, {

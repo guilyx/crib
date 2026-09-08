@@ -10,7 +10,15 @@ import { useStore, type Mode } from './store/useStore'
 import type { SceneMeta } from './lib/types'
 
 type V3 = [number, number, number]
-export interface SplatView { scene: string; camera: string; push?: number; pan?: number; tilt?: number }
+export interface SplatView {
+  scene: string
+  camera: string
+  push?: number
+  pan?: number
+  tilt?: number
+  /** seconds of cross-fade from the source photo into the splat at the start of the shot */
+  fade?: number
+}
 export interface Segment {
   start: number
   end: number
@@ -31,17 +39,17 @@ export const SEGMENTS: Segment[] = [
     caption: 'CRIB', sub: 'Your house, as a photoreal digital twin', state: { mode: 'tour' } },
   { start: 5, end: 9, pos: [[10.9, 4.15, 6.4]], look: [[12.6, 3.9, 5.4]], photos: P(1507, 1508, 1509, 1510, 1520, 1521, 1522, 1523, 1524, 1465),
     caption: 'Ten phone photos of the living room…', sub: 'no LiDAR, no scanner', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 9, end: 15, view: { scene: 'sejour', camera: 'IMG_1507.jpg', push: 0.35, pan: 0.10 },
-    caption: '…become a Gaussian splat you can walk through', sub: 'Reconstructed on your own GPU', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 15, end: 20, view: { scene: 'sejour', camera: 'IMG_1510.jpg', push: 0.3, pan: -0.12 },
+  { start: 9, end: 15, view: { scene: 'sejour', camera: 'IMG_1507.jpg', push: 0.5, pan: 0.08, fade: 1.6 },
+    caption: 'Photo → 3D', sub: 'The image dissolves into the reconstruction', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
+  { start: 15, end: 20, view: { scene: 'sejour', camera: 'IMG_1510.jpg', push: 0.45, pan: -0.10, fade: 1.4 },
     caption: 'Real materials, real light', sub: 'Living room — 3D Gaussian splatting', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 20, end: 25, view: { scene: 'sejour', camera: 'IMG_1524.jpg', push: 0.25, pan: 0.08 },
+  { start: 20, end: 25, view: { scene: 'sejour', camera: 'IMG_1524.jpg', push: 0.4, pan: 0.07, fade: 1.4 },
     caption: 'Every viewpoint, not just the photos', sub: '', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 25, end: 30, view: { scene: 'cuisine', camera: 'IMG_1511.jpg', push: 0.4, pan: 0.06 },
+  { start: 25, end: 30, view: { scene: 'cuisine', camera: 'IMG_1511.jpg', push: 0.5, pan: 0.06, fade: 1.4 },
     caption: 'Kitchen', sub: 'Eight photos → one splat', state: { mode: 'tour', level: 'etg', showModel: false, showSplats: true } },
-  { start: 30, end: 34, view: { scene: 'sde', camera: 'IMG_1416.jpg', push: 0.25, pan: -0.1 },
+  { start: 30, end: 34, view: { scene: 'sde', camera: 'IMG_1416.jpg', push: 0.35, pan: -0.08, fade: 1.2 },
     caption: 'Bathroom', sub: 'Ground floor', state: { mode: 'tour', level: 'rdc', showModel: false, showSplats: true } },
-  { start: 34, end: 38, view: { scene: 'ch1', camera: 'IMG_1446.jpg', push: 0.3, pan: 0.1 },
+  { start: 34, end: 38, view: { scene: 'ch1', camera: 'IMG_1446.jpg', push: 0.4, pan: 0.08, fade: 1.2 },
     caption: 'Bedroom', sub: 'Room by room, the whole house', state: { mode: 'tour', level: 'rdc', showModel: false, showSplats: true } },
   { start: 38, end: 44, pos: [[17, 12, 15], [7, 11, 18], [-5, 10, 12]], look: [[6.5, 2.5, 4.75], [6.5, 2.5, 4.75], [6.5, 2.5, 4.75]],
     caption: 'Splats sit inside the plan-accurate model', sub: 'Digitised from the architect’s drawings', state: { mode: 'design', level: 'etg', xray: true, showSplats: true }, ease: true },
@@ -55,7 +63,7 @@ export const DEMO_LENGTH = SEGMENTS[SEGMENTS.length - 1].end
 export const demoClock = { t: 0, manual: false, playing: true }
 
 // ---- splat camera poses ---------------------------------------------------------------------
-interface CamPose { pos: THREE.Vector3; fwd: THREE.Vector3 }
+interface CamPose { pos: THREE.Vector3; fwd: THREE.Vector3; fovDeg: number; photo: string; aspect: number }
 const poseCache = new Map<string, CamPose | null>()
 const pending = new Map<string, Promise<void>>()
 
@@ -70,7 +78,7 @@ async function resolvePose(sceneId: string, camera: string): Promise<CamPose | n
   if (!meta || !st.houseId) return null
   const res = await fetch(`/data/houses/${st.houseId}/scenes/${sceneId}/colmap/cameras.json`)
   if (!res.ok) return null
-  const cams = (await res.json()).cameras as { name: string; c2w: number[][] }[]
+  const cams = (await res.json()).cameras as { name: string; c2w: number[][]; w: number; h: number; fx: number; fy: number }[]
   const cam = cams.find((c) => c.name === camera) ?? cams[0]
   if (!cam || !meta.upright) return null
   const tf = st.design.scenes[sceneId] ?? meta.transform ?? { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }
@@ -80,7 +88,9 @@ async function resolvePose(sceneId: string, camera: string): Promise<CamPose | n
   const c2w = cam.c2w
   const pos = new THREE.Vector3(c2w[0][3], c2w[1][3], c2w[2][3]).applyMatrix4(M)
   const fwd = new THREE.Vector3(c2w[0][2], c2w[1][2], c2w[2][2]).transformDirection(M).normalize() // camera +z = viewing direction
-  return { pos, fwd }
+  // match the photo's vertical field of view so the overlay and the render coincide
+  const fovDeg = 2 * Math.atan(cam.h / 2 / cam.fy) * (180 / Math.PI)
+  return { pos, fwd, fovDeg, photo: `/data/houses/${st.houseId}/scenes/${sceneId}/images/${cam.name}`, aspect: cam.w / cam.h }
 }
 
 export function preloadPoses() {
@@ -108,6 +118,10 @@ function curveFor(seg: Segment) {
   return c
 }
 
+export function viewPose(seg: Segment): CamPose | null | undefined {
+  return seg.view ? poseCache.get(`${seg.view.scene}/${seg.view.camera}`) : undefined
+}
+
 export function segmentAt(t: number) {
   const tt = ((t % DEMO_LENGTH) + DEMO_LENGTH) % DEMO_LENGTH
   const seg = SEGMENTS.find((s) => tt >= s.start && tt < s.end) ?? SEGMENTS[0]
@@ -117,21 +131,25 @@ export function segmentAt(t: number) {
 const smooth = (u: number) => u * u * (3 - 2 * u)
 const UP = new THREE.Vector3(0, 1, 0)
 
-/** Camera pose at time t. */
-export function poseAt(t: number, out: { pos: THREE.Vector3; look: THREE.Vector3 }) {
+/** Camera pose at time t; `out.fov` is set when the shot must match a photo's optics. */
+export function poseAt(t: number, out: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number }) {
   const { seg, u } = segmentAt(t)
   const uu = seg.ease ? smooth(u) : u
+  out.fov = undefined
   if (seg.view) {
     const cp = poseCache.get(`${seg.view.scene}/${seg.view.camera}`)
     if (cp) {
-      // slow push along the view direction + gentle pan, starting exactly at the photo's pose
+      // hold exactly on the photo's pose while it cross-fades, then push in slowly
+      const dur = seg.end - seg.start
+      const hold = Math.min(0.9, (seg.view.fade ?? 0) / dur)
+      const m = hold >= 1 ? 0 : Math.max(0, (uu - hold) / (1 - hold))
       const fwd = cp.fwd.clone()
       const right = new THREE.Vector3().crossVectors(fwd, UP).normalize()
-      const pan = (seg.view.pan ?? 0) * uu
-      const dir = fwd.clone().applyAxisAngle(UP, -pan).normalize()
-      dir.y += (seg.view.tilt ?? 0) * uu
-      out.pos.copy(cp.pos).addScaledVector(fwd, (seg.view.push ?? 0.3) * uu).addScaledVector(right, 0.08 * Math.sin(uu * Math.PI))
+      const dir = fwd.clone().applyAxisAngle(UP, -(seg.view.pan ?? 0) * m).normalize()
+      dir.y += (seg.view.tilt ?? 0) * m
+      out.pos.copy(cp.pos).addScaledVector(fwd, (seg.view.push ?? 0.3) * m).addScaledVector(right, 0.06 * Math.sin(m * Math.PI))
       out.look.copy(out.pos).addScaledVector(dir, 3)
+      out.fov = cp.fovDeg
       return seg
     }
     // pose not resolved yet: fall back to the room's centre at eye height
@@ -146,6 +164,18 @@ export function poseAt(t: number, out: { pos: THREE.Vector3; look: THREE.Vector3
     out.look.copy(out.pos).addScaledVector(tan, 3).add(new THREE.Vector3(0, -0.25, 0))
   }
   return seg
+}
+
+/** Opacity of the source-photo overlay at time t (1 = photo, 0 = pure splat). */
+export function photoFadeAt(t: number): { src: string; opacity: number; aspect: number } | null {
+  const { seg, u } = segmentAt(t)
+  if (!seg.view?.fade) return null
+  const cp = poseCache.get(`${seg.view.scene}/${seg.view.camera}`)
+  if (!cp) return null
+  const dur = seg.end - seg.start
+  const f = seg.view.fade / dur
+  const opacity = u >= f ? 0 : 1 - smooth(Math.min(1, u / Math.max(f, 1e-3)))
+  return { src: cp.photo, opacity, aspect: cp.aspect }
 }
 
 let lastKey = ''

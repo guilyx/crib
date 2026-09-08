@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { demoClock, segmentAt } from '../demo'
+import { demoClock, photoFadeAt, segmentAt } from '../demo'
 import { useStore } from '../store/useStore'
 import { dataUrl } from '../lib/api'
 
@@ -15,9 +15,17 @@ export function DemoOverlay() {
   const houseId = useStore((s) => s.houseId)
   const { seg, u } = segmentAt(t)
   const fade = Math.min(1, u * 6, (1 - u) * 6)
+  const shot = photoFadeAt(t)
   const big = seg.caption === 'CRIB'
   return (
     <div className="absolute inset-0 z-40 pointer-events-none">
+      {/* the source photo, matched to the render's optics, dissolving into the splat */}
+      {shot && shot.opacity > 0.001 && (
+        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+          <div className="absolute inset-0 bg-black" style={{ opacity: shot.opacity * 0.9 }} />
+          <img src={shot.src} alt="" style={{ height: '100%', width: 'auto', opacity: shot.opacity, position: 'relative' }} />
+        </div>
+      )}
       <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
       <div className="absolute left-10 bottom-12" style={{ opacity: fade, transform: `translateY(${(1 - fade) * 12}px)`, transition: 'opacity 80ms' }}>
         <div style={{ fontSize: big ? 64 : 34, fontWeight: 800, letterSpacing: big ? 4 : -0.5, color: big ? '#f5b942' : '#fff', textShadow: '0 2px 12px rgba(0,0,0,0.6)', lineHeight: 1.05 }}>{seg.caption}</div>
