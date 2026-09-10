@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { TransformControls } from '@react-three/drei'
+import { Gizmo } from './Gizmo'
 import * as THREE from 'three'
 import * as GaussianSplats3D from '@mkkellogg/gaussian-splats-3d'
 import { useStore } from '../store/useStore'
@@ -78,11 +78,10 @@ function SplatScene({ meta }: { meta: SceneMeta }) {
     setScene(meta.id, { position: [g.position.x, g.position.y, g.position.z], rotation: [g.rotation.x, g.rotation.y, g.rotation.z], scale: g.scale.x })
   }
   return (
-    <TransformControls object={gref as unknown as React.RefObject<THREE.Object3D>} mode={tool} size={1}
-      showX={tool !== 'rotate'} showZ={tool !== 'rotate'} translationSnap={0.05} rotationSnap={Math.PI / 36}
-      onMouseUp={commit}>
+    <>
       {body}
-    </TransformControls>
+      <Gizmo object={gref.current} mode={tool} onCommit={commit} />
+    </>
   )
 }
 

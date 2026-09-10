@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import { useStore, centroid } from '../store/useStore'
@@ -6,9 +6,38 @@ import type { Level, Opening, Room, HousePlan, Vec2 } from '../lib/types'
 import { ceilingGeometry, floorGeometry, groundGeometry, placeOpenings, railingEdges, roofGeometry, roomAt, stairBoxes, wallPieces, type Box } from '../lib/geometry'
 import { ceilingMaterial, floorMaterial, floorTexture, materials, skirtingMaterial, wallMaterial } from '../lib/materials'
 import { effectiveLevel, projectOnWall } from '../lib/structure'
-import type { ThreeEvent } from '@react-three/fiber'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 
 const EXT_COLOR = '#e6e2da'
+
+/** last floor position under the cursor, used to rubber-band the wall being drawn */
+const floorPointer = { x: 0, z: 0 }
+
+/** Rubber-band preview for the wall tool: without it you are drawing blind. */
+function WallDraft({ level }: { level: Level }) {
+  const draft = useStore((s) => s.wallDraft)
+  const tool = useStore((s) => s.tool)
+  const ref = useRef<THREE.Mesh>(null)
+  useFrame(() => {
+    const m = ref.current
+    if (!m || !draft) return
+    const dx = floorPointer.x - draft[0], dz = floorPointer.z - draft[1]
+    // same axis straightening as the click handler, so the preview matches what you get
+    const ex = Math.abs(dx) > Math.abs(dz) * 4 ? floorPointer.x : Math.abs(dz) > Math.abs(dx) * 4 ? draft[0] : floorPointer.x
+    const ez = Math.abs(dx) > Math.abs(dz) * 4 ? draft[1] : Math.abs(dz) > Math.abs(dx) * 4 ? floorPointer.z : floorPointer.z
+    const len = Math.hypot(ex - draft[0], ez - draft[1])
+    m.position.set((draft[0] + ex) / 2, level.elevation + level.height / 2, (draft[1] + ez) / 2)
+    m.rotation.y = -Math.atan2(ez - draft[1], ex - draft[0])
+    m.scale.set(Math.max(len, 0.01), 1, 1)
+  })
+  if (tool !== 'wall' || !draft) return null
+  return (
+    <mesh ref={ref}>
+      <boxGeometry args={[1, level.height, 0.1]} />
+      <meshBasicMaterial color="#4fb3ff" transparent opacity={0.35} depthWrite={false} />
+    </mesh>
+  )
+}
 
 function useRoomProps(room: Room) {
   const ov = useStore((s) => s.design.rooms[room.id])
@@ -70,6 +99,7 @@ function Walls({ level, plan }: { level: Level; plan: HousePlan }) {
     return out
   }, [eff, level, plan, roomOverrides])
 
+  const placing = useStore((s) => s.placing)
   const editable = mode === 'design'
   const onWallDown = (e: ThreeEvent<PointerEvent>, wallId: string) => {
     if (!editable || e.button !== 0) return
@@ -88,8 +118,10 @@ function Walls({ level, plan }: { level: Level; plan: HousePlan }) {
         const on = selectedId === `wall:${p.wall}` || (editable && hover === p.wall && tool !== 'select')
         return (
           <group key={i}>
-            <mesh position={p.box.center} rotation={[0, p.box.rotY, 0]} castShadow receiveShadow
+            <mesh name={`wall:${p.wall}`} position={p.box.center} rotation={[0, p.box.rotY, 0]} castShadow receiveShadow
               material={on ? highlight : wallMaterial(p.color, { xray })}
+              // while placing, let the click fall through to the floor behind the wall
+              raycast={placing ? () => null : undefined}
               onPointerDown={(e) => onWallDown(e, p.wall)}
               onPointerOver={editable ? (e) => { e.stopPropagation(); setHover(p.wall) } : undefined}
               onPointerOut={editable ? () => setHover(null) : undefined}>
@@ -153,9 +185,10 @@ function Floor({ room, level, onPick }: { room: Room; level: Level; onPick: (e: 
   const mat = useMemo(() => floorMaterial(r.floor), [r.floor])
   const setHover = useStore((s) => s.setHoverRoom)
   return (
-    <mesh geometry={geo} position={[0, level.elevation + 0.001, 0]} receiveShadow material={mat}
+    <mesh name={`floor:${room.id}`} geometry={geo} position={[0, level.elevation + 0.001, 0]} receiveShadow material={mat}
       onPointerDown={(e) => onPick(e, room)}
       onPointerOver={(e) => { e.stopPropagation(); setHover(room.id) }}
+      onPointerMove={(e) => { floorPointer.x = e.point.x; floorPointer.z = e.point.z }}
       onPointerOut={() => setHover(null)} />
   )
 }
@@ -165,7 +198,7 @@ function Ceiling({ room, level, above }: { room: Room; level: Level; above?: Lev
   const geo = useMemo(() => ceilingGeometry(room, above), [room, above])
   const mat = useMemo(() => ceilingMaterial(), [])
   if (!r.ceiling) return null
-  return <mesh geometry={geo} position={[0, level.elevation + level.height, 0]} material={mat} receiveShadow />
+  return <mesh name={`ceiling:${room.id}`} geometry={geo} position={[0, level.elevation + level.height, 0]} material={mat} receiveShadow />
 }
 
 function Railing({ edges, y }: { edges: [Vec2, Vec2][]; y: number }) {
@@ -225,7 +258,7 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
     }
     if (placing) {
       if (level.id !== useStore.getState().levelId) setLevel(level.id)
-      addItem(placing, [p.x, level.elevation, p.z])
+      addItem(placing, [p.x, level.elevation, p.z], 0, !e.altKey)
       if (!e.shiftKey) useStore.setState({ placing: null })
       return
     }
@@ -244,6 +277,7 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
       {level.rooms.filter((r) => r.type === 'outdoor').map((r) => (
         <Railing key={r.id} edges={railingEdges(r, plan)} y={level.elevation} />
       ))}
+      {current && <WallDraft level={level} />}
       {mode !== 'tour' && current && level.rooms.map((r) => <RoomLabel key={r.id} room={r} level={level} />)}
     </group>
   )

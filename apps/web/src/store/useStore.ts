@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { api } from '../lib/api'
 import type { Design, DesignItem, HousePlan, OpeningEdit, OpeningType, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
+import { snapToWall, snaps } from '../lib/snap'
 import { CATALOG } from '../lib/catalog'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
@@ -74,7 +75,8 @@ interface State {
   setPanel: (tab: PanelTab, open?: boolean) => void
   togglePanel: () => void
   set: (patch: Partial<State>) => void
-  addItem: (catalogId: string, position: [number, number, number], rotationY?: number) => string
+  addItem: (catalogId: string, position: [number, number, number], rotationY?: number, snapWalls?: boolean) => string
+  alignToWall: (itemId: string) => void
   updateItem: (id: string, patch: Partial<DesignItem>) => void
   removeItem: (id: string) => void
   duplicateItem: (id: string) => void
@@ -177,11 +179,18 @@ export const useStore = create<State>((set, get) => {
     togglePanel: () => set({ panelOpen: !get().panelOpen }),
     set: (patch) => set(patch),
 
-    addItem: (catalogId, position, rotationY = 0) => {
+    addItem: (catalogId, position, rotationY = 0, snapWalls = true) => {
       const id = uid()
       const entry = CATALOG[catalogId]
+      let pos = position
+      if (snapWalls && entry && snaps(catalogId)) {
+        const { plan, design, levelId } = get()
+        const walls = plan ? effectiveLevel(plan, design, levelId).walls : []
+        const s = snapToWall(walls, position[0], position[2], entry.size[2])
+        if (s) { pos = [s.position[0], position[1], s.position[1]]; rotationY = s.rotationY }
+      }
       commit((d) => {
-        d.items.push({ id, catalog: catalogId, level: get().levelId, position, rotationY, scale: [1, 1, 1], name: entry?.name })
+        d.items.push({ id, catalog: catalogId, level: get().levelId, position: pos, rotationY, scale: [1, 1, 1], name: entry?.name })
         return d
       })
       set({ selectedId: id, panelTab: 'inspector' })
@@ -205,6 +214,16 @@ export const useStore = create<State>((set, get) => {
         return d
       })
       set({ selectedId: nid })
+    },
+    alignToWall: (itemId) => {
+      const { plan, design, levelId } = get()
+      const it = design.items.find((i) => i.id === itemId)
+      const entry = it && CATALOG[it.catalog]
+      if (!it || !entry || !plan) return
+      const walls = effectiveLevel(plan, design, it.level || levelId).walls
+      const s = snapToWall(walls, it.position[0], it.position[2], entry.size[2] * it.scale[2], 3.0)
+      if (!s) return
+      get().updateItem(itemId, { position: [s.position[0], it.position[1], s.position[1]], rotationY: s.rotationY })
     },
     setRoom: (roomId, patch) => commit((d) => {
       d.rooms[roomId] = { ...(d.rooms[roomId] ?? {}), ...patch }

@@ -241,6 +241,7 @@ function Inspector() {
           {plan?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select></div>
       {e && <div className="text-[11px] text-[var(--muted)]">{e.name} · {e.size[0]}×{e.size[2]} m, h {e.size[1]} m</div>}
+      <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>Aligner contre le mur le plus proche</button>
       <div className="flex gap-1">
         <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />Dupliquer</button>
         <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeItem(item.id)}><Trash2 size={14} />Supprimer</button>

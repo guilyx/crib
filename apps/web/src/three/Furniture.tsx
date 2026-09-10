@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { TransformControls } from '@react-three/drei'
+import { Gizmo } from './Gizmo'
 import { useStore } from '../store/useStore'
 import { CATALOG, type CatalogEntry } from '../lib/catalog'
 import type { DesignItem } from '../lib/types'
@@ -52,25 +52,18 @@ function Item({ item }: { item: DesignItem }) {
     if (!g) return
     updateItem(item.id, { position: [g.position.x, g.position.y, g.position.z], rotationY: g.rotation.y, scale: [g.scale.x, g.scale.y, g.scale.z] })
   }
-  const gizmo = selected && mode === 'design' && tool !== 'select' && tool !== 'measure'
-  const body = (
-    <group ref={ref} position={item.position} rotation={[0, item.rotationY, 0]} scale={item.scale} onClick={onClick}>
-      <CatalogModel entry={entry} color={item.color} />
-      {selected && (
-        <mesh position={[0, entry.size[1] / 2, 0]} material={outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
-      )}
-    </group>
+  const gizmo = selected && mode === 'design' && (tool === 'translate' || tool === 'rotate' || tool === 'scale')
+  return (
+    <>
+      <group ref={ref} position={item.position} rotation={[0, item.rotationY, 0]} scale={item.scale} onClick={onClick}>
+        <CatalogModel entry={entry} color={item.color} />
+        {selected && (
+          <mesh position={[0, entry.size[1] / 2, 0]} material={outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
+        )}
+      </group>
+      {gizmo && <Gizmo object={ref.current} mode={tool} onCommit={commit} showY={tool !== 'translate'} />}
+    </>
   )
-  return gizmo ? (
-    <TransformControls
-      object={ref as unknown as React.RefObject<THREE.Object3D>}
-      mode={tool as 'translate' | 'rotate' | 'scale'}
-      showY={tool !== 'translate'} showX={tool !== 'rotate'} showZ={tool !== 'rotate'}
-      translationSnap={0.05} rotationSnap={Math.PI / 12} scaleSnap={0.05}
-      onMouseUp={commit} size={0.8}>
-      {body}
-    </TransformControls>
-  ) : body
 }
 
 export function Furniture() {

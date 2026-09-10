@@ -96,8 +96,15 @@ export function polyBounds(poly: Vec2[]) {
 /** Floor geometry for a room: polygon minus any stairwell holes of this level. */
 export function floorGeometry(room: Room, level: Level) {
   const g = new THREE.ShapeGeometry(polygonShape(room.polygon, level.floorHoles ?? []))
-  g.rotateX(Math.PI / 2) // XY shape -> XZ plane, normal facing +Y after flip below
-  g.scale(1, -1, 1)
+  g.rotateX(Math.PI / 2) // XY shape -> XZ plane; plan y maps to +z, but the normal now points down
+  // Flip the winding so the floor faces up: mirroring on Y is a no-op here (every vertex is at
+  // y = 0), which left floors lit from below and invisible to raycasts from above.
+  const idx = g.getIndex()
+  if (idx) {
+    const a = idx.array
+    for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t }
+    idx.needsUpdate = true
+  }
   g.computeVertexNormals()
   // UVs in metres so textures tile physically
   const pos = g.attributes.position
