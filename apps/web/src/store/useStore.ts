@@ -6,7 +6,7 @@ import { snapToWall, snaps } from '../lib/snap'
 import { CATALOG } from '../lib/catalog'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
-export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room'
+export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'calibrate'
 export type Quality = 'fast' | 'balanced' | 'high'
 export type PanelTab = 'rooms' | 'catalog' | 'inspector' | 'scenes' | 'photos' | 'settings'
 
@@ -56,6 +56,8 @@ interface State {
   exposure: number
   autoExposure: boolean
   wallDraft: Vec2 | null // first click of the wall tool
+  backdropId: string | null // reference drawing being traced in the 2D editor
+  calibrate: { a: Vec2 | null; b: Vec2 | null } // two points picked on the backdrop to set its scale
   renderMode: boolean // progressive path-traced render of the current view
   renderSamples: number
   renderProgress: number
@@ -100,6 +102,8 @@ interface State {
   addLevel: () => string
   updateLevel: (levelId: string, patch: Partial<Level>) => void
   removeLevel: (levelId: string) => void
+  setDrawing: (id: string, patch: Partial<NonNullable<HousePlan['drawings'][number]['transform']>> & { hidden?: boolean }) => void
+  applyCalibration: (realMetres: number) => void
   createProject: (name: string, copyFrom?: string) => Promise<string>
   renameProject: (name: string) => Promise<void>
   deleteProject: (id: string) => Promise<void>
@@ -150,6 +154,7 @@ export const useStore = create<State>((set, get) => {
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
     showPhotosInRooms: true, xray: false, sun: 0.45,
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
+    backdropId: null, calibrate: { a: null, b: null },
     renderMode: false, renderSamples: 320, renderProgress: 0, renderBusy: false, renderGain: 1, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
     measure: { a: null, b: null }, pointerLocked: false,
 
@@ -390,6 +395,30 @@ export const useStore = create<State>((set, get) => {
       commitPlan((p) => { p.levels = p.levels.filter((l) => l.id !== levelId) })
       const left = get().plan?.levels[0]
       if (left) set({ levelId: left.id })
+    },
+    setDrawing: (id, patch) => commitPlan((p) => {
+      const d = p.drawings.find((x) => x.id === id)
+      if (!d) return
+      if (patch.hidden !== undefined) d.hidden = patch.hidden
+      const t = d.transform ?? { x: 0, y: 0, scale: 0.01, rotation: 0, opacity: 0.6 }
+      d.transform = { ...t, ...patch }
+    }),
+    /** Two clicks on the backdrop plus the real distance between them fix its scale. */
+    applyCalibration: (realMetres) => {
+      const { calibrate, backdropId, plan } = get()
+      const d = plan?.drawings.find((x) => x.id === backdropId)
+      if (!calibrate.a || !calibrate.b || !d || realMetres <= 0) return
+      const shown = Math.hypot(calibrate.b[0] - calibrate.a[0], calibrate.b[1] - calibrate.a[1])
+      if (shown < 1e-6) return
+      const k = realMetres / shown
+      const t = d.transform ?? { x: 0, y: 0, scale: 0.01, rotation: 0, opacity: 0.6 }
+      // scale about the first picked point so it stays put under the cursor
+      get().setDrawing(d.id, {
+        scale: t.scale * k,
+        x: calibrate.a[0] - (calibrate.a[0] - t.x) * k,
+        y: calibrate.a[1] - (calibrate.a[1] - t.y) * k,
+      })
+      set({ calibrate: { a: null, b: null }, tool: 'select' })
     },
     // ---- projects --------------------------------------------------------------------------
     createProject: async (name, copyFrom) => {

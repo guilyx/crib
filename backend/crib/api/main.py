@@ -210,6 +210,30 @@ async def upload_media(house_id: str, batch: str, files: list[UploadFile]):
     return {"batch": batch, "saved": saved}
 
 
+@app.post("/api/houses/{house_id}/drawings")
+async def upload_drawing(house_id: str, files: list[UploadFile]):
+    """Reference floor plans (an estate-agent plan, an architect's drawing, a photo of one) that the
+    2D editor shows underneath the grid so the building can be traced over it."""
+    d = _house(house_id) / "plans"
+    d.mkdir(parents=True, exist_ok=True)
+    plan_path = _house(house_id) / "plan.json"
+    plan = json.loads(plan_path.read_text())
+    plan.setdefault("drawings", [])
+    saved = []
+    for f in files:
+        name = Path(f.filename or "plan.png").name
+        if Path(name).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+            continue
+        with (d / name).open("wb") as out:
+            while chunk := await f.read(1 << 20):
+                out.write(chunk)
+        entry = {"id": uuid.uuid4().hex[:8], "name": Path(name).stem, "file": f"plans/{name}"}
+        plan["drawings"] = [x for x in plan["drawings"] if x.get("file") != entry["file"]] + [entry]
+        saved.append(entry)
+    _write_json(plan_path, plan)
+    return {"saved": saved}
+
+
 @app.get("/api/houses/{house_id}/media")
 def list_media(house_id: str):
     d = _house(house_id) / "media"

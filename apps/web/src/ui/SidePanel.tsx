@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, LayoutGrid, Settings2, Sparkles, Trash2, X } from 'lucide-react'
+import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, LayoutGrid, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { useStore, centroid, type PanelTab } from '../store/useStore'
 import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
 import { FLOOR_LABELS } from '../lib/materials'
-import { dataUrl } from '../lib/api'
+import { api, dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
 import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
@@ -39,6 +39,90 @@ export function SidePanel() {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Trace an existing floor plan: drop in the estate-agent PDF export or a photo of the architect's
+ * drawing, tell the app how long one known wall is, and draw the building straight over it.
+ */
+function Backdrop() {
+  const { plan, houseId, backdropId, calibrate, setDrawing, applyCalibration, setTool, tool } = useStore()
+  const [busy, setBusy] = useState(false)
+  const [len, setLen] = useState('')
+  const drawings = plan?.drawings ?? []
+  const cur = drawings.find((d) => d.id === backdropId)
+  if (!houseId) return null
+
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return
+    setBusy(true)
+    try {
+      const r = await api.uploadDrawings(houseId, Array.from(files))
+      const st = useStore.getState()
+      await st.loadHouse(houseId) // the plan now carries the new drawing
+      const first = r.saved[0]
+      if (first) {
+        useStore.setState({ backdropId: first.id, mode: 'plan' })
+        // start at a plausible house size (about 12 m across) so it lands on screen; the user then
+        // calibrates it against a known length
+        const size = await new Promise<[number, number]>((res) => {
+          const img = new Image()
+          img.onload = () => res([img.naturalWidth || 1000, img.naturalHeight || 700])
+          img.onerror = () => res([1000, 700])
+          img.src = `/data/houses/${houseId}/${first.file}`
+        })
+        useStore.getState().setDrawing(first.id, { x: 0, y: 0, scale: 12 / size[0], rotation: 0, opacity: 0.55 })
+      }
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="space-y-1 border-t border-[var(--line)] pt-2">
+      <div className="label">Plan de référence</div>
+      <label className="btn w-full text-xs flex items-center justify-center gap-1 cursor-pointer">
+        <Upload size={13} />{busy ? 'envoi…' : 'Importer une image de plan'}
+        <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void upload(e.target.files)} />
+      </label>
+      {drawings.length > 0 && (
+        <select className="input text-xs" value={backdropId ?? ''} onChange={(e) => useStore.setState({ backdropId: e.target.value || null })}>
+          <option value="">— aucun —</option>
+          {drawings.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      )}
+      {cur && (
+        <div className="space-y-1 pt-1">
+          <label className="flex items-center gap-2 text-xs"><span className="label w-16">Opacité</span>
+            <input type="range" min={0.1} max={1} step={0.05} value={cur.transform?.opacity ?? 0.6} className="flex-1"
+              onChange={(e) => setDrawing(cur.id, { opacity: +e.target.value })} /></label>
+          <label className="flex items-center gap-2 text-xs"><span className="label w-16">Rotation</span>
+            <input type="range" min={-180} max={180} step={0.5} value={cur.transform?.rotation ?? 0} className="flex-1"
+              onChange={(e) => setDrawing(cur.id, { rotation: +e.target.value })} /></label>
+          <div className="grid grid-cols-2 gap-1">
+            <button className={`btn text-xs ${tool === 'calibrate' ? 'btn-active' : ''}`}
+              onClick={() => { setTool('calibrate'); useStore.setState({ calibrate: { a: null, b: null }, mode: 'plan' }) }}>
+              Calibrer l’échelle
+            </button>
+            <button className="btn text-xs" onClick={() => setDrawing(cur.id, { hidden: !cur.hidden })}>{cur.hidden ? 'Afficher' : 'Masquer'}</button>
+          </div>
+          {tool === 'calibrate' && (
+            <div className="text-[11px] bg-sky-950/50 border border-sky-900 rounded p-2 space-y-1">
+              {!calibrate.a && <>Cliquez le <b>premier</b> point d’une longueur connue sur le plan.</>}
+              {calibrate.a && !calibrate.b && <>Cliquez le <b>second</b> point.</>}
+              {calibrate.a && calibrate.b && (
+                <div className="flex items-center gap-1">
+                  <span>Distance réelle</span>
+                  <input className="input !py-0.5 !w-20" autoFocus value={len} placeholder="m" onChange={(e) => setLen(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { applyCalibration(parseFloat(len.replace(',', '.'))); setLen('') } }} />
+                  <button className="btn !py-0.5 text-xs" onClick={() => { applyCalibration(parseFloat(len.replace(',', '.'))); setLen('') }}>OK</button>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="text-[11px] text-[var(--muted)]">Dessinez ensuite les pièces par-dessus (outil Pièce) — le plan reste en fond.</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -80,6 +164,7 @@ function Rooms() {
         <label className="flex items-center gap-2"><input type="checkbox" checked={xray} onChange={(e) => set({ xray: e.target.checked })} />Murs transparents</label>
         <label className="col-span-2 flex items-center gap-2">Soleil<input type="range" min={0.05} max={0.95} step={0.01} value={sun} onChange={(e) => set({ sun: +e.target.value })} className="flex-1" /></label>
       </div>
+      <Backdrop />
       <RenderSettings />
       <div className="label">{level.name} — {level.rooms.length} pièces · {level.rooms.filter((r) => r.type !== 'outdoor').reduce((a, r) => a + polyArea(r.polygon), 0).toFixed(0)} m²</div>
       {level.rooms.map((r) => {

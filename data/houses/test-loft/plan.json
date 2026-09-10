@@ -237,5 +237,18 @@
   "chimneys": []
  },
  "photos": {},
- "drawings": []
+ "drawings": [
+  {
+   "id": "59525737",
+   "name": "1d78e94b-95e8-45ed-8ff2-a00c2c5f5ad9",
+   "file": "plans/1d78e94b-95e8-45ed-8ff2-a00c2c5f5ad9.JPEG",
+   "transform": {
+    "x": 0,
+    "y": 0,
+    "scale": 0.01,
+    "rotation": 0,
+    "opacity": 0.6
+   }
+  }
+ ]
 }

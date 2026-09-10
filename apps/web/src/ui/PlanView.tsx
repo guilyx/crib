@@ -36,18 +36,32 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [cursor, setCursor] = useState<Vec2 | null>(null)
+  const houseId = useStore((s) => s.houseId)
+  const backdropId = useStore((s) => s.backdropId)
+  const calibrate = useStore((s) => s.calibrate)
+  const backdrop = plan?.drawings?.find((d) => d.id === backdropId)
+  const [backdropSize, setBackdropSize] = useState<[number, number]>([1000, 700])
+  useEffect(() => {
+    if (!backdrop || !houseId) return
+    const img = new Image()
+    img.onload = () => setBackdropSize([img.naturalWidth, img.naturalHeight])
+    img.src = `/data/houses/${houseId}/${backdrop.file}`
+  }, [backdrop, houseId])
   const level = plan?.levels.find((l) => l.id === levelId)
   const eff = useMemo(() => (plan ? effectiveLevel(plan, design, levelId) : null), [plan, design, levelId])
 
   // ---- viewport ---------------------------------------------------------------------------
   const fit = useMemo(() => {
     const pad = 2
-    const pts = plan?.levels.flatMap((l) => [...l.rooms.flatMap((r) => r.polygon), ...l.walls.flatMap((w) => [w.from, w.to])]) ?? []
+    const bd = backdrop?.transform && !backdrop.hidden
+      ? [[backdrop.transform.x, backdrop.transform.y], [backdrop.transform.x + backdropSize[0] * backdrop.transform.scale, backdrop.transform.y + backdropSize[1] * backdrop.transform.scale]] as Vec2[]
+      : []
+    const pts = [...(plan?.levels.flatMap((l) => [...l.rooms.flatMap((r) => r.polygon), ...l.walls.flatMap((w) => [w.from, w.to])]) ?? []), ...bd]
     if (!pts.length) return { x: -2, y: -2, w: 16, h: 12 }
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
     const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad
     return { x: x0, y: y0, w: Math.max(Math.max(...xs) + pad - x0, 4), h: Math.max(Math.max(...ys) + pad - y0, 4) }
-  }, [plan])
+  }, [plan, backdrop, backdropSize])
   const [view, setView] = useState(fit)
   const touched = useRef(false)
   useEffect(() => { if (!touched.current) setView(fit) }, [fit])
@@ -94,6 +108,12 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
       const end = straighten(d0, q)
       if (Math.hypot(end[0] - d0[0], end[1] - d0[1]) > 0.1) st.addWall(d0, end)
       useStore.setState({ wallDraft: e.ctrlKey ? end : null })
+      return
+    }
+    if (tool === 'calibrate') {
+      const c = useStore.getState().calibrate
+      if (!c.a || c.b) useStore.setState({ calibrate: { a: p, b: null } })
+      else useStore.setState({ calibrate: { a: c.a, b: p } })
       return
     }
     if (tool === 'room') { setDrag({ kind: 'room', start: [snap(p[0]), snap(p[1])], now: [snap(p[0]), snap(p[1])] }); return }
@@ -183,6 +203,12 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#2a2f3a" strokeWidth={px(0.6)} />
         </pattern>
       </defs>
+      {backdrop?.transform && !backdrop.hidden && houseId && (
+        <image href={`/data/houses/${houseId}/${backdrop.file}`} opacity={backdrop.transform.opacity}
+          x={0} y={0} width={backdropSize[0] * backdrop.transform.scale} height={backdropSize[1] * backdrop.transform.scale}
+          transform={`translate(${backdrop.transform.x} ${backdrop.transform.y}) rotate(${backdrop.transform.rotation})`}
+          style={{ pointerEvents: 'none', imageRendering: 'auto' }} preserveAspectRatio="none" />
+      )}
       <rect x={view.x} y={view.y} width={view.w} height={view.h} fill="url(#grid)" />
 
       {/* rooms */}
@@ -257,6 +283,16 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         <rect x={Math.min(roomRect.start[0], roomRect.now[0])} y={Math.min(roomRect.start[1], roomRect.now[1])}
           width={Math.abs(roomRect.now[0] - roomRect.start[0])} height={Math.abs(roomRect.now[1] - roomRect.start[1])}
           fill="rgba(79,179,255,0.18)" stroke="#4fb3ff" strokeWidth={px(1.5)} />
+      )}
+      {calibrate.a && (
+        <g>
+          <circle cx={calibrate.a[0]} cy={calibrate.a[1]} r={px(5)} fill="#4fb3ff" />
+          {calibrate.b && <>
+            <circle cx={calibrate.b[0]} cy={calibrate.b[1]} r={px(5)} fill="#4fb3ff" />
+            <line x1={calibrate.a[0]} y1={calibrate.a[1]} x2={calibrate.b[0]} y2={calibrate.b[1]} stroke="#4fb3ff" strokeWidth={px(2)} />
+          </>}
+          {!calibrate.b && cursor && <line x1={calibrate.a[0]} y1={calibrate.a[1]} x2={cursor[0]} y2={cursor[1]} stroke="#4fb3ff" strokeWidth={px(2)} strokeDasharray={`${px(6)} ${px(4)}`} />}
+        </g>
       )}
       {!mini && cursor && tool !== 'select' && (
         <circle cx={snap(cursor[0])} cy={snap(cursor[1])} r={px(3)} fill="#4fb3ff" />

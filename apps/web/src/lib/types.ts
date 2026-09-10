@@ -78,7 +78,12 @@ export interface HousePlan {
   levels: Level[]
   roof: { type: 'gable'; ridgeAxis: 'x' | 'y'; pitch: number; eave: number; overhang: number; chimneys?: Vec2[] }
   photos: Record<string, string[]>
-  drawings: { id: string; name: string; file: string }[]
+  /** reference floor plans shown under the 2D editor; `transform` places them in plan metres */
+  drawings: {
+    id: string; name: string; file: string
+    transform?: { x: number; y: number; scale: number; rotation: number; opacity: number }
+    hidden?: boolean
+  }[]
 }
 
 // ---- Design state (data/houses/<id>/design.json) ---------------------------------------

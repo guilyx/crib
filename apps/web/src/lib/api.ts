@@ -21,6 +21,11 @@ export const api = {
   design: (id: string) => j<Design>(`/api/houses/${id}/design`),
   saveDesign: (id: string, d: Design) => j<{ ok: boolean; savedAt: number }>(`/api/houses/${id}/design`, json('PUT', d)),
   photos: (id: string) => j<string[]>(`/api/houses/${id}/photos`),
+  uploadDrawings: (id: string, files: File[]) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('files', f)
+    return j<{ saved: { id: string; name: string; file: string }[] }>(`/api/houses/${id}/drawings`, { method: 'POST', body: fd })
+  },
   scenes: (id: string) => j<SceneMeta[]>(`/api/houses/${id}/scenes`),
   deleteScene: (id: string, name: string) => j(`/api/houses/${id}/scenes/${name}`, { method: 'DELETE' }),
   media: (id: string) => j<MediaBatch[]>(`/api/houses/${id}/media`),
