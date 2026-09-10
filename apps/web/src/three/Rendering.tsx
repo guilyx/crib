@@ -127,15 +127,16 @@ export function Post() {
   // The splat renderer draws with its own passes; running SSAO over it produces speckle, so
   // ambient occlusion is skipped whenever a splat is on screen.
   const splatsOn = useStore((s) => s.showSplats && s.scenes.some((sc) => sc.url))
+  // the composer builds its passes once, so a change of configuration has to remount it
   if (quality === 'fast' || splatsOn) {
     return (
-      <EffectComposer enableNormalPass={false}>
+      <EffectComposer key="plain" enableNormalPass={false}>
         <SMAA />
       </EffectComposer>
     )
   }
   return (
-    <EffectComposer enableNormalPass multisampling={quality === 'high' ? 4 : 0}>
+    <EffectComposer key={`ao-${quality}`} enableNormalPass multisampling={quality === 'high' ? 4 : 0}>
       <SSAO blendFunction={BlendFunction.MULTIPLY} samples={quality === 'high' ? 32 : 16} rings={7}
         distanceThreshold={0.97} distanceFalloff={0.03} rangeThreshold={0.5} rangeFalloff={0.1}
         luminanceInfluence={0.7} radius={0.22} intensity={1.6} bias={0.035}

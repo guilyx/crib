@@ -128,6 +128,17 @@ export const useStore = create<State>((set, get) => {
     set({ design: next, history: [...history.slice(-60), snapshot()], future: [], dirty: true })
     scheduleSave()
   }
+  /** One history entry covering a plan change and the design change that must go with it, so a
+   *  single undo puts everything back. */
+  const commitBoth = (mutatePlan: (p: HousePlan) => void, mutateDesign: (d: Design) => Design) => {
+    const { plan, design, history } = get()
+    if (!plan) return
+    const nextPlan = structuredClone(plan)
+    mutatePlan(nextPlan)
+    const nextDesign = mutateDesign(structuredClone(design))
+    set({ plan: nextPlan, design: nextDesign, history: [...history.slice(-60), snapshot()], future: [], dirty: true, planDirty: true })
+    scheduleSave(); schedulePlanSave()
+  }
   /** Same, for edits to the building itself (rooms, walls, levels) which live in plan.json. */
   const commitPlan = (mutate: (p: HousePlan) => HousePlan | void) => {
     const { plan, history } = get()
@@ -290,15 +301,17 @@ export const useStore = create<State>((set, get) => {
       }
     }),
     removeWall: (wallId) => {
-      commitPlan((p) => {
-        for (const l of p.levels) {
-          if (!l.walls.some((w) => w.id === wallId)) continue
-          l.walls = l.walls.filter((w) => w.id !== wallId)
-          l.openings = l.openings.filter((o) => o.wall !== wallId) // openings go with their wall
-        }
-      })
-      // also clear any legacy override so the wall does not come back
-      commit((d) => { delete d.walls[wallId]; d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId); return d })
+      commitBoth(
+        (p) => {
+          for (const l of p.levels) {
+            if (!l.walls.some((w) => w.id === wallId)) continue
+            l.walls = l.walls.filter((w) => w.id !== wallId)
+            l.openings = l.openings.filter((o) => o.wall !== wallId) // openings go with their wall
+          }
+        },
+        // also clear any legacy override so the wall does not come back
+        (d) => { delete d.walls[wallId]; d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId); return d },
+      )
       if (get().selectedId === `wall:${wallId}`) set({ selectedId: null })
     },
     addWall: (from, to, opts = {}) => {
@@ -324,8 +337,10 @@ export const useStore = create<State>((set, get) => {
       }
     }),
     removeOpening: (openingId) => {
-      commitPlan((p) => { for (const l of p.levels) l.openings = l.openings.filter((o) => o.id !== openingId) })
-      commit((d) => { delete d.openings[openingId]; d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId); return d })
+      commitBoth(
+        (p) => { for (const l of p.levels) l.openings = l.openings.filter((o) => o.id !== openingId) },
+        (d) => { delete d.openings[openingId]; d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId); return d },
+      )
       if (get().selectedId === `opening:${openingId}`) set({ selectedId: null })
     },
     addOpening: (wallId, offset, type) => {
