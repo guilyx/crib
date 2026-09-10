@@ -1,34 +1,14 @@
-import { Suspense, useMemo } from 'react'
-import * as THREE from 'three'
+import { Suspense } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { Html, Line, Sky } from '@react-three/drei'
+import { Html, Line } from '@react-three/drei'
 import { useStore } from '../store/useStore'
 import { House } from './House'
 import { Furniture } from './Furniture'
 import { Splats } from './Splat'
 import { FirstPersonControls, OrbitView } from './Controls'
 import { DemoRig } from './DemoRig'
-
-function Lights() {
-  const sun = useStore((s) => s.sun)
-  const plan = useStore((s) => s.plan)
-  const ang = sun * Math.PI
-  const dir = useMemo(() => new THREE.Vector3(Math.cos(ang) * 30, Math.max(2, Math.sin(ang) * 40), 25), [ang])
-  const cx = plan ? plan.footprint.width / 2 : 0, cz = plan ? plan.footprint.depth / 2 : 0
-  const day = Math.max(0.15, Math.sin(ang))
-  return (
-    <>
-      <hemisphereLight args={['#dfe9ff', '#a09a90', 0.6 * day + 0.3]} />
-      <directionalLight position={[cx + dir.x, dir.y, cz + dir.z]} intensity={1.6 * day} castShadow
-        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
-        <orthographicCamera attach="shadow-camera" args={[-14, 14, 14, -14, 1, 90]} />
-      </directionalLight>
-      {/* warm interior fill so rooms are never pitch black when the ceiling is on */}
-      <ambientLight intensity={0.6} color="#fff2df" />
-      <Sky sunPosition={[dir.x, dir.y, dir.z]} turbidity={6} rayleigh={1.2} />
-    </>
-  )
-}
+import { Post, Rendering } from './Rendering'
+import { PathTrace } from './PathTrace'
 
 function Measure() {
   const m = useStore((s) => s.measure)
@@ -57,14 +37,15 @@ export function Scene() {
   const mode = useStore((s) => s.mode)
   const demo = useStore((s) => s.demo)
   const showModel = useStore((s) => s.showModel)
+  const render = useStore((s) => s.renderMode)
   const isTouch = 'ontouchstart' in window
   return (
     <Canvas shadows={!isTouch} dpr={isTouch ? [1, 1.5] : [1, 2]} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: false, powerPreference: 'high-performance' }}
       onPointerMissed={() => { const st = useStore.getState(); if (mode !== 'tour' && !st.selectedId?.startsWith('scene:')) st.select(null) }}>
       <color attach="background" args={['#0f1115']} />
       <DebugExpose />
-      <Lights />
+      <Rendering />
       <Suspense fallback={null}>
         {showModel && <House />}
         <Furniture />
@@ -72,6 +53,8 @@ export function Scene() {
         <Measure />
       </Suspense>
       {demo ? <DemoRig /> : mode === 'tour' ? <FirstPersonControls /> : <OrbitView />}
+      <PathTrace />
+      {!render && <Post />}
     </Canvas>
   )
 }

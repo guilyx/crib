@@ -1,4 +1,4 @@
-import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa } from 'lucide-react'
+import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa, Aperture, BrickWall, DoorOpen } from 'lucide-react'
 import { useStore, type Mode, type Tool } from '../store/useStore'
 
 const MODES: { id: Mode; label: string; icon: React.ReactNode }[] = [
@@ -13,10 +13,12 @@ const TOOLS: { id: Tool; icon: React.ReactNode; title: string }[] = [
   { id: 'rotate', icon: <RotateCw size={15} />, title: 'Tourner (R)' },
   { id: 'scale', icon: <Scaling size={15} />, title: 'Échelle (S)' },
   { id: 'measure', icon: <Ruler size={15} />, title: 'Mesurer (M)' },
+  { id: 'wall', icon: <BrickWall size={15} />, title: 'Tracer un mur (W) — cliquez deux points' },
+  { id: 'opening', icon: <DoorOpen size={15} />, title: 'Percer une ouverture (O) — cliquez sur un mur' },
 ]
 
 export function TopBar() {
-  const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, loadHouse } = useStore()
+  const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, loadHouse, renderMode } = useStore()
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto">
       <button className="btn !px-2" onClick={togglePanel} title="Panneau"><Menu size={16} /></button>
@@ -47,6 +49,11 @@ export function TopBar() {
         </div>
       )}
       <div className="ml-auto flex items-center gap-2">
+        <button className={`btn flex items-center gap-1 ${renderMode ? 'btn-primary' : ''}`}
+          onClick={() => useStore.setState({ renderMode: !renderMode })}
+          title="Rendu photoréaliste de la vue courante (path tracing)">
+          <Aperture size={15} /><span className="hidden lg:inline">Rendu</span>
+        </button>
         <span className="text-xs text-[var(--muted)] hidden md:inline">{saving ? 'enregistrement…' : dirty ? 'modifié' : 'enregistré'}</span>
         <button className={`btn !px-2 ${dirty ? 'btn-primary' : ''}`} onClick={() => void save()} title="Enregistrer"><Save size={15} /></button>
       </div>

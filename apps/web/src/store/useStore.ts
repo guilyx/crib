@@ -1,13 +1,18 @@
 import { create } from 'zustand'
 import { api } from '../lib/api'
-import type { Design, DesignItem, HousePlan, RoomOverride, SceneMeta, SceneTransform } from '../lib/types'
+import type { Design, DesignItem, HousePlan, OpeningEdit, OpeningType, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
+import { effectiveLevel } from '../lib/structure'
 import { CATALOG } from '../lib/catalog'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
-export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure'
+export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening'
+export type Quality = 'fast' | 'balanced' | 'high'
 export type PanelTab = 'rooms' | 'catalog' | 'inspector' | 'scenes' | 'photos' | 'settings'
 
-const EMPTY: Design = { version: 1, items: [], rooms: {}, scenes: {} }
+const EMPTY: Design = { version: 2, items: [], rooms: {}, scenes: {}, walls: {}, addedWalls: [], openings: {}, addedOpenings: [] }
+
+/** designs written before structural editing existed have no wall/opening maps */
+const migrate = (d: Partial<Design>): Design => ({ ...EMPTY, ...d, walls: d.walls ?? {}, addedWalls: d.addedWalls ?? [], openings: d.openings ?? {}, addedOpenings: d.addedOpenings ?? [] })
 const uid = () => Math.random().toString(36).slice(2, 10)
 
 export interface Spawn { position: [number, number, number]; yaw: number; level: string }
@@ -40,6 +45,15 @@ interface State {
   showSplats: boolean
   showPhotosInRooms: boolean
   xray: boolean
+  quality: Quality
+  exposure: number
+  autoExposure: boolean
+  wallDraft: Vec2 | null // first click of the wall tool
+  renderMode: boolean // progressive path-traced render of the current view
+  renderSamples: number
+  renderProgress: number
+  renderBusy: boolean
+  renderGain: number // metered exposure gain for the path-traced view
   sun: number // 0..1 time of day
   spawn: Spawn | null
   placing: string | null // catalog id being placed by clicking on a floor
@@ -65,6 +79,13 @@ interface State {
   removeItem: (id: string) => void
   duplicateItem: (id: string) => void
   setRoom: (roomId: string, patch: RoomOverride) => void
+  editWall: (wallId: string, patch: WallEdit) => void
+  removeWall: (wallId: string) => void
+  addWall: (from: Vec2, to: Vec2, opts?: { thickness?: number; height?: number }) => string
+  editOpening: (openingId: string, patch: OpeningEdit) => void
+  removeOpening: (openingId: string) => void
+  addOpening: (wallId: string, offset: number, type: OpeningType) => string
+  resetStructure: () => void
   setScene: (sceneId: string, patch: Partial<SceneTransform>) => void
   undo: () => void
   redo: () => void
@@ -92,8 +113,10 @@ export const useStore = create<State>((set, get) => {
     dirty: false, saving: false, savedAt: null, error: null,
     mode: 'tour', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
     panelTab: 'rooms', panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
-    showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: true,
-    showPhotosInRooms: true, xray: false, sun: 0.45, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
+    showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
+    showPhotosInRooms: true, xray: false, sun: 0.45,
+    quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
+    renderMode: false, renderSamples: 320, renderProgress: 0, renderBusy: false, renderGain: 1, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
     measure: { a: null, b: null }, pointerLocked: false,
 
     init: async () => {
@@ -118,21 +141,21 @@ export const useStore = create<State>((set, get) => {
       const plan = await api.plan(id)
       let design: Design
       try {
-        design = await api.design(id)
+        design = migrate(await api.design(id))
       } catch {
         design = EMPTY
       }
       const local = localStorage.getItem(`crib:design:${id}`)
       if (local) {
         const ld = JSON.parse(local) as Design
-        if ((ld.savedAt ?? 0) > (design.savedAt ?? 0)) design = ld
+        if ((ld.savedAt ?? 0) > (design.savedAt ?? 0)) design = migrate(ld)
       }
       localStorage.setItem('crib:house', id)
       const top = plan.levels[plan.levels.length - 1]
       const entrance = top.rooms.find((r) => /hall/i.test(r.name)) ?? top.rooms.find((r) => r.type === 'living') ?? top.rooms[0]
-      const c = freeSpot({ ...EMPTY, ...design }, top.id, centroid(entrance.polygon))
+      const c = freeSpot(migrate(design), top.id, centroid(entrance.polygon))
       set({
-        houseId: id, plan, design: { ...EMPTY, ...design }, history: [], future: [], dirty: false,
+        houseId: id, plan, design: migrate(design), history: [], future: [], dirty: false,
         levelId: top.id, selectedId: null,
         spawn: { level: top.id, position: [c[0], top.elevation + 1.62, c[1]], yaw: 0 },
       })
@@ -146,7 +169,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     setMode: (mode) => set({ mode, selectedId: mode === 'tour' ? null : get().selectedId, panelOpen: mode === 'capture' ? true : get().panelOpen }),
-    setTool: (tool) => set({ tool, measure: { a: null, b: null } }),
+    setTool: (tool) => set({ tool, measure: { a: null, b: null }, wallDraft: null }),
     setLevel: (levelId) => set({ levelId }),
     select: (selectedId) => set({ selectedId, panelTab: selectedId ? 'inspector' : get().panelTab }),
     setHoverRoom: (hoverRoomId) => set({ hoverRoomId }),
@@ -192,6 +215,71 @@ export const useStore = create<State>((set, get) => {
       d.scenes[sceneId] = { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1, visible: true, ...prev, ...patch }
       return d
     }),
+    editWall: (wallId, patch) => commit((d) => {
+      d.walls[wallId] = { ...(d.walls[wallId] ?? {}), ...patch }
+      return d
+    }),
+    removeWall: (wallId) => {
+      commit((d) => {
+        // a wall added in the design is deleted outright; a surveyed one is marked removed
+        if (d.addedWalls.some((w) => w.id === wallId)) {
+          d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId)
+          delete d.walls[wallId]
+        } else {
+          d.walls[wallId] = { ...(d.walls[wallId] ?? {}), removed: true }
+        }
+        // openings in that wall go with it
+        d.addedOpenings = d.addedOpenings.filter((o) => o.wall !== wallId)
+        return d
+      })
+      if (get().selectedId === `wall:${wallId}`) set({ selectedId: null })
+    },
+    addWall: (from, to, opts = {}) => {
+      const id = `w_${uid()}`
+      const level = get().levelId
+      commit((d) => {
+        d.addedWalls.push({ id, level, from, to, thickness: opts.thickness ?? 0.1, exterior: false, height: opts.height })
+        return d
+      })
+      set({ selectedId: `wall:${id}`, panelTab: 'inspector' })
+      return id
+    },
+    editOpening: (openingId, patch) => commit((d) => {
+      d.openings[openingId] = { ...(d.openings[openingId] ?? {}), ...patch }
+      return d
+    }),
+    removeOpening: (openingId) => {
+      commit((d) => {
+        if (d.addedOpenings.some((o) => o.id === openingId)) {
+          d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId)
+          delete d.openings[openingId]
+        } else {
+          d.openings[openingId] = { ...(d.openings[openingId] ?? {}), removed: true }
+        }
+        return d
+      })
+      if (get().selectedId === `opening:${openingId}`) set({ selectedId: null })
+    },
+    addOpening: (wallId, offset, type) => {
+      const id = `o_${uid()}`
+      const level = get().levelId
+      const spec: Record<string, { width: number; height: number; sill: number }> = {
+        door: { width: 0.83, height: 2.04, sill: 0 },
+        french: { width: 1.4, height: 2.15, sill: 0 },
+        window: { width: 1.2, height: 1.15, sill: 0.95 },
+        garage: { width: 2.4, height: 2.0, sill: 0 },
+        glassblock: { width: 0.6, height: 0.6, sill: 1.2 },
+        hatch: { width: 0.7, height: 0.7, sill: 0 },
+      }
+      const s0 = spec[type] ?? spec.door
+      commit((d) => {
+        d.addedOpenings.push({ id, level, wall: wallId, type, offset, ...s0 })
+        return d
+      })
+      set({ selectedId: `opening:${id}`, panelTab: 'inspector' })
+      return id
+    },
+    resetStructure: () => commit((d) => ({ ...d, walls: {}, addedWalls: [], openings: {}, addedOpenings: [] })),
     undo: () => {
       const { history, design, future } = get()
       if (!history.length) return
@@ -270,4 +358,11 @@ export function useRoom(levelId: string, roomId: string) {
     const room = level?.rooms.find((r) => r.id === roomId)
     return room ? { ...room, ...(s.design.rooms[roomId] ?? {}) } : null
   })
+}
+
+/** effective walls + openings of a level after structural edits */
+export function useLevelStructure(levelId: string) {
+  const plan = useStore((s) => s.plan)
+  const design = useStore((s) => s.design)
+  return plan ? effectiveLevel(plan, design, levelId) : null
 }

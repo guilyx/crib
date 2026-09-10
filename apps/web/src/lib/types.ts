@@ -94,6 +94,13 @@ export interface DesignItem {
   glb?: string // url of an imported model (optional)
 }
 
+/** Structural edits live in the design layer: the plan stays the surveyed truth, the design says
+ *  what you knocked through, thickened or added on top of it. */
+export interface WallEdit { removed?: boolean; thickness?: number; height?: number }
+export interface OpeningEdit { removed?: boolean; width?: number; height?: number; sill?: number; offset?: number; type?: OpeningType }
+export interface AddedWall extends Wall { level: string }
+export interface AddedOpening extends Opening { level: string }
+
 export interface RoomOverride {
   floor?: FloorMaterialId
   wallColor?: string
@@ -113,6 +120,10 @@ export interface Design {
   items: DesignItem[]
   rooms: Record<string, RoomOverride>
   scenes: Record<string, SceneTransform>
+  walls: Record<string, WallEdit>
+  addedWalls: AddedWall[]
+  openings: Record<string, OpeningEdit>
+  addedOpenings: AddedOpening[]
   savedAt?: number
 }
 

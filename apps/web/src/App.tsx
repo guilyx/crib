@@ -8,6 +8,7 @@ import { useStore } from './store/useStore'
 import { CATALOG } from './lib/catalog'
 import { DemoOverlay } from './ui/DemoOverlay'
 import { installDemoApi } from './demo'
+import { RenderHud } from './ui/RenderHud'
 
 function DebugHud() {
   const [txt, setTxt] = useState('')
@@ -36,6 +37,8 @@ export default function App() {
         if (e.key === 's') setTool('scale')
         if (e.key === 'v') setTool('select')
         if (e.key === 'm') setTool('measure')
+        if (e.key === 'w') setTool('wall')
+        if (e.key === 'o') setTool('opening')
       }
       if (e.key === '1') s.setMode('tour'); if (e.key === '2') s.setMode('design'); if (e.key === '3') s.setMode('plan'); if (e.key === '4') s.setMode('capture')
     }
@@ -50,6 +53,7 @@ export default function App() {
       </div>
       {!demo && <TopBar />}
       {!demo && <SidePanel />}
+      {!demo && <RenderHud />}
       {demo && plan && <DemoOverlay />}
       {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>ok</button></div>}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">Chargement…</div>}
