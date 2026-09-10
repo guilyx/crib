@@ -1,5 +1,7 @@
-import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa, Aperture, BrickWall, DoorOpen, Square, FolderOpen, Plus } from 'lucide-react'
+import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa, Aperture, BrickWall, DoorOpen, Square, FolderOpen, Plus, Download } from 'lucide-react'
+import { useState } from 'react'
 import { useStore, type Mode, type Tool } from '../store/useStore'
+import { exportGLB, exportPlanSVG, exportProjectJSON, exportViewPNG } from '../lib/exporters'
 
 const MODES: { id: Mode; label: string; icon: React.ReactNode }[] = [
   { id: 'tour', label: 'Visite', icon: <Compass size={16} /> },
@@ -17,6 +19,42 @@ const TOOLS: { id: Tool; icon: React.ReactNode; title: string }[] = [
   { id: 'wall', icon: <BrickWall size={15} />, title: 'Tracer un mur (W) — cliquez deux points' },
   { id: 'opening', icon: <DoorOpen size={15} />, title: 'Percer une ouverture (O) — cliquez sur un mur' },
 ]
+
+/** Everything that leaves the app: model, plan sheet, current view, project file. */
+function ExportMenu() {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState('')
+  const { plan, design, mode } = useStore()
+  const name = (plan?.name ?? 'crib').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()
+  const run = async (label: string, fn: () => void | Promise<void>) => {
+    setBusy(label)
+    try { await fn() } catch (e) { useStore.setState({ error: (e as Error).message }) } finally { setBusy(''); setOpen(false) }
+  }
+  return (
+    <div className="relative">
+      <button className="btn flex items-center gap-1" onClick={() => setOpen(!open)} title="Exporter"><Download size={15} /></button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-9 z-40 panel p-1 w-56 text-xs">
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('glb', () => exportGLB(name))}>
+              {busy === 'glb' ? 'export…' : 'Modèle 3D (.glb)'}<div className="text-[10px] text-[var(--muted)]">Blender, SketchUp, Twinmotion…</div>
+            </button>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" disabled={mode === 'plan'} onClick={() => void run('png', () => exportViewPNG(name))}>
+              Vue 3D (.png)<div className="text-[10px] text-[var(--muted)]">la vue courante, pleine résolution</div>
+            </button>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('svg', () => exportPlanSVG(name))}>
+              Plan 2D (.svg)<div className="text-[10px] text-[var(--muted)]">vectoriel, imprimable à l’échelle</div>
+            </button>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('json', () => exportProjectJSON(name, { plan, design }))}>
+              Projet (.json)<div className="text-[10px] text-[var(--muted)]">plan + aménagement</div>
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 export function TopBar() {
   const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, renderMode } = useStore()
@@ -51,6 +89,7 @@ export function TopBar() {
         </div>
       )}
       <div className="ml-auto flex items-center gap-2">
+        <ExportMenu />
         <button className={`btn flex items-center gap-1 ${renderMode ? 'btn-primary' : ''}`}
           onClick={() => useStore.setState({ renderMode: !renderMode })}
           title="Rendu photoréaliste de la vue courante (path tracing)">

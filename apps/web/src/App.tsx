@@ -10,6 +10,7 @@ import { DemoOverlay } from './ui/DemoOverlay'
 import { installDemoApi } from './demo'
 import { RenderHud } from './ui/RenderHud'
 import { Projects } from './ui/Projects'
+import { EmptyHint, Welcome } from './ui/Welcome'
 
 function DebugHud() {
   const [txt, setTxt] = useState('')
@@ -24,7 +25,7 @@ function ProjectsHost() {
 }
 
 export default function App() {
-  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen, demo } = useStore()
+  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen, demo, houses } = useStore()
   const isTouch = 'ontouchstart' in window
   useEffect(() => { void init(); if (useStore.getState().demo) installDemoApi() }, [init])
 
@@ -71,6 +72,8 @@ export default function App() {
       {demo && plan && <DemoOverlay />}
       {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>ok</button></div>}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">Chargement…</div>}
+      {!demo && plan && <EmptyHint />}
+      {!demo && !plan && !error && houses.length === 0 && <Welcome />}
       {mode === 'tour' && plan && !demo && (
         <>
           {isTouch ? <Joystick /> : !pointerLocked && (

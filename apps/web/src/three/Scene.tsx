@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import * as THREE from 'three'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
 import { useStore } from '../store/useStore'
@@ -26,9 +27,12 @@ function Measure() {
   )
 }
 
-/** exposes the R3F scene/camera on window for headless debugging (?debug) */
+/** Keeps a handle on the live scene for exporters, screenshots and headless tests. */
+export const sceneRef: { scene: THREE.Scene | null; camera: THREE.Camera | null } = { scene: null, camera: null }
 function DebugExpose() {
   const three = useThree()
+  sceneRef.scene = three.scene
+  sceneRef.camera = three.camera
   ;(window as unknown as { __cribR3F?: unknown }).__cribR3F = three
   return null
 }

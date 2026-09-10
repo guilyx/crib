@@ -199,6 +199,8 @@ export const useStore = create<State>((set, get) => {
         houseId: id, plan, design: migrate(design), history: [], future: [], dirty: false,
         levelId: top.id, selectedId: null,
         spawn: { level: top.id, position: [c[0], top.elevation + 1.62, c[1]], yaw: 0 },
+        // a project that carries a reference drawing opens with it visible, ready to trace
+        backdropId: plan.drawings?.[plan.drawings.length - 1]?.id ?? null,
         mode: plan.levels.every((l) => !l.rooms.length) ? 'plan' : get().mode,
         tool: plan.levels.every((l) => !l.rooms.length) ? 'room' : get().tool,
       })
