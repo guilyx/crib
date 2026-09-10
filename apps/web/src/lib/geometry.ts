@@ -94,11 +94,10 @@ export function polyBounds(poly: Vec2[]) {
 }
 
 /** Floor geometry for a room: polygon minus any stairwell holes of this level. */
-export function floorGeometry(room: Room, level: Level) {
-  const g = new THREE.ShapeGeometry(polygonShape(room.polygon, level.floorHoles ?? []))
-  g.rotateX(Math.PI / 2) // XY shape -> XZ plane; plan y maps to +z, but the normal now points down
-  // Flip the winding so the floor faces up: mirroring on Y is a no-op here (every vertex is at
-  // y = 0), which left floors lit from below and invisible to raycasts from above.
+/** Reverse triangle winding so a shape built in the XY plane faces up once laid flat.
+ *  (Mirroring on Y is a no-op when every vertex sits at y = 0 — that left surfaces lit from
+ *  below and invisible to raycasts.) */
+function faceUp(g: THREE.BufferGeometry) {
   const idx = g.getIndex()
   if (idx) {
     const a = idx.array
@@ -106,6 +105,13 @@ export function floorGeometry(room: Room, level: Level) {
     idx.needsUpdate = true
   }
   g.computeVertexNormals()
+  return g
+}
+
+export function floorGeometry(room: Room, level: Level) {
+  const g = new THREE.ShapeGeometry(polygonShape(room.polygon, level.floorHoles ?? []))
+  g.rotateX(Math.PI / 2) // XY shape -> XZ plane; plan y maps to +z, but the normal now points down
+  faceUp(g)
   // UVs in metres so textures tile physically
   const pos = g.attributes.position
   const uv = new Float32Array(pos.count * 2)
@@ -201,12 +207,12 @@ export function roofGeometry(plan: HousePlan) {
 
 export function groundGeometry(plan: HousePlan) {
   const { width, depth } = plan.footprint
+  // a project without a driveway has no hole for one — an empty polygon would crash Path
   const holes: Vec2[][] = [[[0, 0], [width, 0], [width, depth], [0, depth]], plan.site.driveway]
   const s = new THREE.Shape(plan.site.lot.map(v2))
-  for (const h of holes) s.holes.push(new THREE.Path(h.map(v2)))
+  for (const h of holes) if (h.length >= 3) s.holes.push(new THREE.Path(h.map(v2)))
   const g = new THREE.ShapeGeometry(s)
   g.rotateX(Math.PI / 2)
-  g.scale(1, -1, 1)
-  g.computeVertexNormals()
+  faceUp(g)
   return g
 }
