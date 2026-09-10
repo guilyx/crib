@@ -46,6 +46,42 @@ URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|et
 `?spawn=x,y,z,yaw`, `&debug` (camera HUD), `?demo` (cinematic auto-tour — the promo video is this mode
 recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
 
+## Interior design editor
+
+CRIB is an editor, not a viewer: the plan is the surveyed truth and everything you change lives in
+`design.json` as an override, so the model can be re-surveyed without losing your work, and any edit
+is one undo away.
+
+**Structure.** Click a wall to select it, then knock it through, change its thickness or height, or
+hang a door / french window / window / opening in it. Click an opening to resize, move, re-type or
+brick it up. `W` draws a new partition — two clicks on the floor, snapped to a 5 cm grid, with runs
+close to an axis straightened automatically. `O` cuts an opening where you click on a wall. Walls
+from the plan are marked as such (load-bearing walls carry a warning); walls you added are deleted
+outright, walls from the plan are marked removed and can be restored.
+
+**Furnishing.** 50+ parametric pieces, no downloads. A dropped item snaps its back to the nearest
+wall and turns to face the room (hold Alt to place it free, or use *Aligner contre le mur*). Move /
+rotate / scale with `G` / `R` / `S`, measure with `M`, per-room floor material and wall colour,
+`Ctrl+Z` throughout.
+
+**Levels.** Every level of the plan is editable independently; the dollhouse view cuts away the
+levels above the one you are working on.
+
+## Rendering
+
+Two paths share one scene:
+
+* **Real time** — PBR materials whose normal and roughness maps are derived from the procedural
+  textures, image-based lighting from a prefiltered `RoomEnvironment` (generated in-process, no
+  asset downloads), a sun fitted to the footprint, soft area lights just inside every window,
+  screen-space ambient occlusion, bloom and ACES tone mapping with auto exposure. Three quality
+  presets (*Fluide / Équilibré / Qualité*).
+* **Rendu** (the aperture button) — a progressive **path trace** of the current view via
+  `three-gpu-pathtracer`: real bounce light, soft shadows and glossy reflections, converging in a
+  few seconds on a laptop GPU. Exposure is metered from the frame like a camera, an edge-aware
+  denoiser tracks the sample count, and the result can be saved as a PNG. Sky dome, splats and
+  gizmos are excluded from the trace; glazing becomes an aperture so rooms are lit cleanly.
+
 ## Reconstruction pipeline
 
 ```
