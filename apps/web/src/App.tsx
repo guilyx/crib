@@ -9,11 +9,18 @@ import { CATALOG } from './lib/catalog'
 import { DemoOverlay } from './ui/DemoOverlay'
 import { installDemoApi } from './demo'
 import { RenderHud } from './ui/RenderHud'
+import { Projects } from './ui/Projects'
 
 function DebugHud() {
   const [txt, setTxt] = useState('')
   useEffect(() => { const t = setInterval(() => { const w = window as unknown as { __cribDebug?: string }; const st = useStore.getState(); setTxt(`${w.__cribDebug ?? '-'} | mode ${st.mode} level ${st.levelId} items ${st.design.items.length} err ${st.error}`) }, 200); return () => clearInterval(t) }, [])
   return <div id="debug-hud" className="absolute bottom-1 left-1 z-30 text-[10px] font-mono bg-black/70 px-1">{txt}</div>
+}
+
+function ProjectsHost() {
+  const open = useStore((s) => s.projectsOpen)
+  if (!open) return null
+  return <Projects onClose={() => useStore.setState({ projectsOpen: false })} />
 }
 
 export default function App() {
@@ -30,10 +37,11 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) { e.preventDefault(); duplicateItem(selectedId) }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void s.save() }
-      if (s.mode === 'design') {
+      if (s.mode === 'design' || s.mode === 'plan') {
         if (e.key === 'Delete' || e.key === 'Backspace') {
           if (selectedId?.startsWith('wall:')) s.removeWall(selectedId.slice(5))
           else if (selectedId?.startsWith('opening:')) s.removeOpening(selectedId.slice(8))
+          else if (selectedId?.startsWith('room:')) s.removeRoom(selectedId.slice(5))
           else if (selectedId) removeItem(selectedId)
         }
         if (e.key === 'g') setTool('translate')
@@ -43,6 +51,7 @@ export default function App() {
         if (e.key === 'm') setTool('measure')
         if (e.key === 'w') setTool('wall')
         if (e.key === 'o') setTool('opening')
+        if (e.key === 'p') setTool('room')
       }
       if (e.key === '1') s.setMode('tour'); if (e.key === '2') s.setMode('design'); if (e.key === '3') s.setMode('plan'); if (e.key === '4') s.setMode('capture')
     }
@@ -58,6 +67,7 @@ export default function App() {
       {!demo && <TopBar />}
       {!demo && <SidePanel />}
       {!demo && <RenderHud />}
+      {!demo && <ProjectsHost />}
       {demo && plan && <DemoOverlay />}
       {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>ok</button></div>}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">Chargement…</div>}

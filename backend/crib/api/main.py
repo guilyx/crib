@@ -68,6 +68,63 @@ def list_houses():
     return out
 
 
+def _blank_plan(house_id: str, name: str) -> dict:
+    """A new project: one empty level on a bare site. Everything else is drawn in the app."""
+    return {
+        "id": house_id, "name": name, "units": "m",
+        "footprint": {"width": 12.0, "depth": 9.0},
+        # bare site: no driveway or retaining wall until the project defines one
+        "site": {"groundZ": -0.2, "drivewayZ": -0.2, "driveway": [], "lot": [[-8, -8], [24, -8], [24, 20], [-8, 20]]},
+        "levels": [{
+            "id": "rdc", "name": "Rez-de-chaussée", "elevation": 0.0, "height": 2.5, "slab": 0.2,
+            "rooms": [], "walls": [], "openings": [], "stairs": [], "floorHoles": [],
+        }],
+        "roof": {"type": "gable", "ridgeAxis": "x", "pitch": 0.0, "eave": 2.7, "overhang": 0.3, "chimneys": []},
+        "photos": {}, "drawings": [],
+    }
+
+
+def _slug(name: str) -> str:
+    out = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
+    while "--" in out:
+        out = out.replace("--", "-")
+    return out[:40] or "projet"
+
+
+@app.post("/api/houses")
+def create_house(body: dict):
+    name = (body.get("name") or "Nouveau projet").strip()
+    base = _slug(name)
+    hid, n = base, 2
+    while (HOUSES / hid).exists():
+        hid, n = f"{base}-{n}", n + 1
+    src = body.get("copyFrom")
+    if src:
+        srcdir = _house(src)
+        shutil.copytree(srcdir, HOUSES / hid, ignore=shutil.ignore_patterns("scenes", "media", "jobs"))
+        plan = json.loads((HOUSES / hid / "plan.json").read_text())
+        plan["id"], plan["name"] = hid, name
+        _write_json(HOUSES / hid / "plan.json", plan)
+    else:
+        _write_json(HOUSES / hid / "plan.json", _blank_plan(hid, name))
+    return {"id": hid, "name": name}
+
+
+@app.patch("/api/houses/{house_id}")
+def rename_house(house_id: str, body: dict):
+    p = _house(house_id) / "plan.json"
+    plan = json.loads(p.read_text())
+    plan["name"] = (body.get("name") or plan.get("name", house_id)).strip()
+    _write_json(p, plan)
+    return {"ok": True, "name": plan["name"]}
+
+
+@app.delete("/api/houses/{house_id}")
+def delete_house(house_id: str):
+    shutil.rmtree(_house(house_id))
+    return {"ok": True}
+
+
 @app.get("/api/houses/{house_id}/plan")
 def get_plan(house_id: str):
     return _read_json(_house(house_id) / "plan.json")

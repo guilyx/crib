@@ -1,4 +1,4 @@
-import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa, Aperture, BrickWall, DoorOpen } from 'lucide-react'
+import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa, Aperture, BrickWall, DoorOpen, Square, FolderOpen, Plus } from 'lucide-react'
 import { useStore, type Mode, type Tool } from '../store/useStore'
 
 const MODES: { id: Mode; label: string; icon: React.ReactNode }[] = [
@@ -13,21 +13,20 @@ const TOOLS: { id: Tool; icon: React.ReactNode; title: string }[] = [
   { id: 'rotate', icon: <RotateCw size={15} />, title: 'Tourner (R)' },
   { id: 'scale', icon: <Scaling size={15} />, title: 'Échelle (S)' },
   { id: 'measure', icon: <Ruler size={15} />, title: 'Mesurer (M)' },
+  { id: 'room', icon: <Square size={15} />, title: 'Dessiner une pièce (P) — glissez un rectangle sur le plan' },
   { id: 'wall', icon: <BrickWall size={15} />, title: 'Tracer un mur (W) — cliquez deux points' },
   { id: 'opening', icon: <DoorOpen size={15} />, title: 'Percer une ouverture (O) — cliquez sur un mur' },
 ]
 
 export function TopBar() {
-  const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, loadHouse, renderMode } = useStore()
+  const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, renderMode } = useStore()
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto">
       <button className="btn !px-2" onClick={togglePanel} title="Panneau"><Menu size={16} /></button>
       <div className="flex items-center gap-1 font-bold tracking-wide text-[var(--accent)] pr-1">CRIB</div>
-      {houses.length > 1 && (
-        <select className="input !w-auto" value={houseId ?? ''} onChange={(e) => void loadHouse(e.target.value)}>
-          {houses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-        </select>
-      )}
+      <button className="btn flex items-center gap-1" onClick={() => useStore.setState({ projectsOpen: true })} title="Projets">
+        <FolderOpen size={15} /><span className="hidden md:inline max-w-[160px] truncate">{houses.find((h) => h.id === houseId)?.name ?? 'Projets'}</span>
+      </button>
       <div className="flex gap-1">
         {MODES.map((m) => (
           <button key={m.id} className={`btn flex items-center gap-1 ${mode === m.id ? 'btn-active' : ''}`} onClick={() => setMode(m.id)}>{m.icon}<span className="hidden sm:inline">{m.label}</span></button>
@@ -39,9 +38,12 @@ export function TopBar() {
           {plan.levels.map((l) => (
             <button key={l.id} className={`btn !px-2 ${levelId === l.id ? 'btn-active' : ''}`} onClick={() => setLevel(l.id)}>{l.name.replace('Rez-de-chaussée', 'RDC')}</button>
           ))}
+          {(mode === 'plan' || mode === 'design') && (
+            <button className="btn !px-1.5" title="Ajouter un niveau" onClick={() => useStore.getState().addLevel()}><Plus size={14} /></button>
+          )}
         </div>
       )}
-      {(mode === 'design') && (
+      {(mode === 'design' || mode === 'plan') && (
         <div className="flex gap-1 pl-2 border-l border-[var(--line)]">
           {TOOLS.map((t) => <button key={t.id} title={t.title} className={`btn !px-2 ${tool === t.id ? 'btn-active' : ''}`} onClick={() => setTool(t.id)}>{t.icon}</button>)}
           <button className="btn !px-2" onClick={undo} disabled={!history.length} title="Annuler (Ctrl+Z)"><Undo2 size={15} /></button>

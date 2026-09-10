@@ -5,7 +5,7 @@ import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
 import { FLOOR_LABELS } from '../lib/materials'
 import { dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
-import type { FloorMaterialId, OpeningType } from '../lib/types'
+import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { Capture } from './Capture'
 
@@ -215,8 +215,44 @@ function OpeningInspector({ openingId }: { openingId: string }) {
   )
 }
 
+/** Room inspector: name it, say what it is, choose its floor and paint, or delete it. */
+function RoomInspector({ roomId }: { roomId: string }) {
+  const { plan, levelId, updateRoomPlan, removeRoom, design, setRoom, teleport } = useStore()
+  const level = plan?.levels.find((l) => l.id === levelId)
+  const room = level?.rooms.find((r) => r.id === roomId)
+  if (!room || !level) return <div className="text-xs text-[var(--muted)]">Cette pièce n’est pas sur le niveau courant.</div>
+  const ov = design.rooms[roomId] ?? {}
+  const TYPES: [Room['type'], string][] = [['living', 'Séjour'], ['bedroom', 'Chambre'], ['kitchen', 'Cuisine'], ['bathroom', 'Salle de bain'],
+    ['wc', 'WC'], ['corridor', 'Couloir'], ['stairs', 'Escalier'], ['storage', 'Rangement'], ['laundry', 'Buanderie'], ['garage', 'Garage'], ['outdoor', 'Extérieur']]
+  const c = centroid(room.polygon)
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2"><LayoutGrid size={15} className="text-[var(--accent)]" /><span className="font-semibold">Pièce</span>
+        <span className="text-[11px] text-[var(--muted)] ml-auto">{polyArea(room.polygon).toFixed(1)} m²</span></div>
+      <input className="input" value={ov.name ?? room.name} onChange={(e) => updateRoomPlan(roomId, { name: e.target.value })} />
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Type</span>
+        <select className="input" value={room.type} onChange={(e) => updateRoomPlan(roomId, { type: e.target.value as Room['type'] })}>
+          {TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}
+        </select></div>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Sol</span>
+        <select className="input" value={ov.floor ?? room.floor} onChange={(e) => setRoom(roomId, { floor: e.target.value as FloorMaterialId })}>
+          {Object.entries(FLOOR_LABELS).map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+        </select></div>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Murs</span>
+        <input type="color" className="h-7 w-10 bg-transparent" value={ov.wallColor ?? room.wallColor}
+          onChange={(e) => setRoom(roomId, { wallColor: e.target.value })} />
+        <label className="flex items-center gap-1 ml-2"><input type="checkbox" checked={ov.ceiling ?? room.ceiling}
+          onChange={(e) => setRoom(roomId, { ceiling: e.target.checked })} />Plafond</label></div>
+      <button className="btn w-full text-xs" onClick={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]])}>Visiter cette pièce</button>
+      <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeRoom(roomId)}>
+        <Trash2 size={14} />Supprimer la pièce</button>
+    </div>
+  )
+}
+
 function Inspector() {
   const { selectedId, design, updateItem, removeItem, duplicateItem, plan, setTool, tool } = useStore()
+  if (selectedId?.startsWith('room:')) return <RoomInspector roomId={selectedId.slice(5)} />
   if (selectedId?.startsWith('wall:')) return <WallInspector wallId={selectedId.slice(5)} />
   if (selectedId?.startsWith('opening:')) return <OpeningInspector openingId={selectedId.slice(8)} />
   const item = design.items.find((i) => i.id === selectedId)

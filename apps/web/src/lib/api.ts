@@ -13,6 +13,9 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const api = {
   houses: () => j<{ id: string; name: string; levels: number }[]>('/api/houses'),
+  createHouse: (body: { name: string; copyFrom?: string }) => j<{ id: string; name: string }>('/api/houses', json('POST', body)),
+  renameHouse: (id: string, name: string) => j<{ ok: boolean; name: string }>(`/api/houses/${id}`, json('PATCH', { name })),
+  deleteHouse: (id: string) => j<{ ok: boolean }>(`/api/houses/${id}`, { method: 'DELETE' }),
   plan: (id: string) => j<HousePlan>(`/api/houses/${id}/plan`),
   savePlan: (id: string, plan: HousePlan) => j(`/api/houses/${id}/plan`, json('PUT', plan)),
   design: (id: string) => j<Design>(`/api/houses/${id}/design`),

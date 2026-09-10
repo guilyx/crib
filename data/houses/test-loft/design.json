@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "5m5ryfvh",
+   "catalog": "sofa_3",
+   "level": "rdc",
+   "position": [
+    2.5,
+    0,
+    2
+   ],
+   "rotationY": 0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "name": "Canapé 3 places"
+  }
+ ],
+ "rooms": {},
+ "scenes": {},
+ "walls": {},
+ "addedWalls": [],
+ "openings": {},
+ "addedOpenings": [],
+ "savedAt": 1789045126.2291727
+}

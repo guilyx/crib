@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import { api } from '../lib/api'
-import type { Design, DesignItem, HousePlan, OpeningEdit, OpeningType, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
+import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { snapToWall, snaps } from '../lib/snap'
 import { CATALOG } from '../lib/catalog'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
-export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening'
+export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room'
 export type Quality = 'fast' | 'balanced' | 'high'
 export type PanelTab = 'rooms' | 'catalog' | 'inspector' | 'scenes' | 'photos' | 'settings'
 
@@ -18,15 +18,20 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 
 export interface Spawn { position: [number, number, number]; yaw: number; level: string }
 
+/** One undo step. Plan edits (drawing rooms and walls) and design edits (furniture, finishes,
+ *  structural overrides) share a single history so Ctrl+Z means what the user expects. */
+interface Snapshot { design: Design; plan: HousePlan | null }
+
 interface State {
   houseId: string | null
-  houses: { id: string; name: string }[]
+  houses: { id: string; name: string; levels?: number }[]
   plan: HousePlan | null
   design: Design
   scenes: SceneMeta[]
-  history: Design[]
-  future: Design[]
+  history: Snapshot[]
+  future: Snapshot[]
   dirty: boolean
+  planDirty: boolean
   saving: boolean
   savedAt: number | null
   error: string | null
@@ -39,6 +44,7 @@ interface State {
   hoverRoomId: string | null
   panelTab: PanelTab
   panelOpen: boolean
+  projectsOpen: boolean
   showCeilings: boolean
   showRoof: boolean
   showExterior: boolean
@@ -83,38 +89,64 @@ interface State {
   setRoom: (roomId: string, patch: RoomOverride) => void
   editWall: (wallId: string, patch: WallEdit) => void
   removeWall: (wallId: string) => void
-  addWall: (from: Vec2, to: Vec2, opts?: { thickness?: number; height?: number }) => string
+  addWall: (from: Vec2, to: Vec2, opts?: { thickness?: number; height?: number; exterior?: boolean }) => string
+  moveWall: (wallId: string, from: Vec2, to: Vec2) => void
   editOpening: (openingId: string, patch: OpeningEdit) => void
   removeOpening: (openingId: string) => void
   addOpening: (wallId: string, offset: number, type: OpeningType) => string
+  addRoom: (polygon: Vec2[], name?: string) => string
+  updateRoomPlan: (roomId: string, patch: Partial<Room>) => void
+  removeRoom: (roomId: string) => void
+  addLevel: () => string
+  updateLevel: (levelId: string, patch: Partial<Level>) => void
+  removeLevel: (levelId: string) => void
+  createProject: (name: string, copyFrom?: string) => Promise<string>
+  renameProject: (name: string) => Promise<void>
+  deleteProject: (id: string) => Promise<void>
   resetStructure: () => void
   setScene: (sceneId: string, patch: Partial<SceneTransform>) => void
   undo: () => void
   redo: () => void
   save: () => Promise<void>
+  savePlan: () => Promise<void>
   teleport: (levelId: string, position: [number, number, number], yaw?: number) => void
   setMeasure: (p: [number, number, number]) => void
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+let planTimer: ReturnType<typeof setTimeout> | null = null
 
 export const useStore = create<State>((set, get) => {
+  const snapshot = (): Snapshot => ({ design: get().design, plan: get().plan })
   const commit = (mutate: (d: Design) => Design) => {
     const { design, history } = get()
     const next = mutate(structuredClone(design))
-    set({ design: next, history: [...history.slice(-60), design], future: [], dirty: true })
+    set({ design: next, history: [...history.slice(-60), snapshot()], future: [], dirty: true })
     scheduleSave()
+  }
+  /** Same, for edits to the building itself (rooms, walls, levels) which live in plan.json. */
+  const commitPlan = (mutate: (p: HousePlan) => HousePlan | void) => {
+    const { plan, history } = get()
+    if (!plan) return
+    const draft = structuredClone(plan)
+    const next = mutate(draft) ?? draft
+    set({ plan: next, history: [...history.slice(-60), snapshot()], future: [], planDirty: true })
+    schedulePlanSave()
   }
   const scheduleSave = () => {
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => void get().save(), 1500)
   }
+  const schedulePlanSave = () => {
+    if (planTimer) clearTimeout(planTimer)
+    planTimer = setTimeout(() => void get().savePlan(), 1200)
+  }
 
   return {
     houseId: null, houses: [], plan: null, design: EMPTY, scenes: [], history: [], future: [],
-    dirty: false, saving: false, savedAt: null, error: null,
+    dirty: false, planDirty: false, saving: false, savedAt: null, error: null,
     mode: 'tour', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
-    panelTab: 'rooms', panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
+    panelTab: 'rooms', projectsOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
     showPhotosInRooms: true, xray: false, sun: 0.45,
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
@@ -154,12 +186,16 @@ export const useStore = create<State>((set, get) => {
       }
       localStorage.setItem('crib:house', id)
       const top = plan.levels[plan.levels.length - 1]
+      // a brand-new project has no rooms yet: stand in the middle of the site instead of crashing
       const entrance = top.rooms.find((r) => /hall/i.test(r.name)) ?? top.rooms.find((r) => r.type === 'living') ?? top.rooms[0]
-      const c = freeSpot(migrate(design), top.id, centroid(entrance.polygon))
+      const start: [number, number] = entrance ? centroid(entrance.polygon) : [plan.footprint.width / 2, plan.footprint.depth / 2]
+      const c = freeSpot(migrate(design), top.id, start)
       set({
         houseId: id, plan, design: migrate(design), history: [], future: [], dirty: false,
         levelId: top.id, selectedId: null,
         spawn: { level: top.id, position: [c[0], top.elevation + 1.62, c[1]], yaw: 0 },
+        mode: plan.levels.every((l) => !l.rooms.length) ? 'plan' : get().mode,
+        tool: plan.levels.every((l) => !l.rooms.length) ? 'room' : get().tool,
       })
       await get().refreshScenes()
     },
@@ -234,82 +270,171 @@ export const useStore = create<State>((set, get) => {
       d.scenes[sceneId] = { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1, visible: true, ...prev, ...patch }
       return d
     }),
-    editWall: (wallId, patch) => commit((d) => {
-      d.walls[wallId] = { ...(d.walls[wallId] ?? {}), ...patch }
-      return d
+    /* Structural edits author the plan itself: the building is one source of truth, and
+       "what if we knocked this through" is undo (or a duplicated project), not a parallel layer.
+       Legacy designs that carry overrides still render — see lib/structure.ts. */
+    editWall: (wallId, patch) => commitPlan((p) => {
+      for (const l of p.levels) {
+        const w = l.walls.find((x) => x.id === wallId)
+        if (w) {
+          if (patch.thickness !== undefined) w.thickness = patch.thickness
+          if (patch.height !== undefined) w.height = patch.height
+        }
+      }
     }),
     removeWall: (wallId) => {
-      commit((d) => {
-        // a wall added in the design is deleted outright; a surveyed one is marked removed
-        if (d.addedWalls.some((w) => w.id === wallId)) {
-          d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId)
-          delete d.walls[wallId]
-        } else {
-          d.walls[wallId] = { ...(d.walls[wallId] ?? {}), removed: true }
+      commitPlan((p) => {
+        for (const l of p.levels) {
+          if (!l.walls.some((w) => w.id === wallId)) continue
+          l.walls = l.walls.filter((w) => w.id !== wallId)
+          l.openings = l.openings.filter((o) => o.wall !== wallId) // openings go with their wall
         }
-        // openings in that wall go with it
-        d.addedOpenings = d.addedOpenings.filter((o) => o.wall !== wallId)
-        return d
       })
+      // also clear any legacy override so the wall does not come back
+      commit((d) => { delete d.walls[wallId]; d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId); return d })
       if (get().selectedId === `wall:${wallId}`) set({ selectedId: null })
     },
     addWall: (from, to, opts = {}) => {
       const id = `w_${uid()}`
-      const level = get().levelId
-      commit((d) => {
-        d.addedWalls.push({ id, level, from, to, thickness: opts.thickness ?? 0.1, exterior: false, height: opts.height })
-        return d
+      const levelId = get().levelId
+      commitPlan((p) => {
+        const l = p.levels.find((x) => x.id === levelId)
+        l?.walls.push({ id, from, to, thickness: opts.thickness ?? 0.1, exterior: opts.exterior ?? false, height: opts.height })
       })
       set({ selectedId: `wall:${id}`, panelTab: 'inspector' })
       return id
     },
-    editOpening: (openingId, patch) => commit((d) => {
-      d.openings[openingId] = { ...(d.openings[openingId] ?? {}), ...patch }
-      return d
+    moveWall: (wallId, from, to) => commitPlan((p) => {
+      for (const l of p.levels) {
+        const w = l.walls.find((x) => x.id === wallId)
+        if (w) { w.from = from; w.to = to }
+      }
+    }),
+    editOpening: (openingId, patch) => commitPlan((p) => {
+      for (const l of p.levels) {
+        const o = l.openings.find((x) => x.id === openingId)
+        if (o) Object.assign(o, patch)
+      }
     }),
     removeOpening: (openingId) => {
-      commit((d) => {
-        if (d.addedOpenings.some((o) => o.id === openingId)) {
-          d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId)
-          delete d.openings[openingId]
-        } else {
-          d.openings[openingId] = { ...(d.openings[openingId] ?? {}), removed: true }
-        }
-        return d
-      })
+      commitPlan((p) => { for (const l of p.levels) l.openings = l.openings.filter((o) => o.id !== openingId) })
+      commit((d) => { delete d.openings[openingId]; d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId); return d })
       if (get().selectedId === `opening:${openingId}`) set({ selectedId: null })
     },
     addOpening: (wallId, offset, type) => {
       const id = `o_${uid()}`
-      const level = get().levelId
       const spec: Record<string, { width: number; height: number; sill: number }> = {
         door: { width: 0.83, height: 2.04, sill: 0 },
         french: { width: 1.4, height: 2.15, sill: 0 },
         window: { width: 1.2, height: 1.15, sill: 0.95 },
         garage: { width: 2.4, height: 2.0, sill: 0 },
         glassblock: { width: 0.6, height: 0.6, sill: 1.2 },
-        hatch: { width: 0.7, height: 0.7, sill: 0 },
+        hatch: { width: 0.9, height: 2.1, sill: 0 },
       }
       const s0 = spec[type] ?? spec.door
-      commit((d) => {
-        d.addedOpenings.push({ id, level, wall: wallId, type, offset, ...s0 })
-        return d
+      commitPlan((p) => {
+        for (const l of p.levels) {
+          if (l.walls.some((w) => w.id === wallId)) l.openings.push({ id, wall: wallId, type, offset, ...s0 })
+        }
       })
       set({ selectedId: `opening:${id}`, panelTab: 'inspector' })
       return id
     },
+    // ---- rooms and levels ------------------------------------------------------------------
+    addRoom: (polygon, name) => {
+      const id = `r_${uid()}`
+      const levelId = get().levelId
+      commitPlan((p) => {
+        const l = p.levels.find((x) => x.id === levelId)
+        if (!l) return
+        l.rooms.push({ id, name: name ?? `Pièce ${l.rooms.length + 1}`, type: 'living', polygon, floor: 'parquet', wallColor: '#efeae2', ceiling: true })
+      })
+      set({ selectedId: `room:${id}`, panelTab: 'inspector' })
+      return id
+    },
+    updateRoomPlan: (roomId, patch) => commitPlan((p) => {
+      for (const l of p.levels) {
+        const r = l.rooms.find((x) => x.id === roomId)
+        if (r) Object.assign(r, patch)
+      }
+    }),
+    removeRoom: (roomId) => {
+      commitPlan((p) => { for (const l of p.levels) l.rooms = l.rooms.filter((r) => r.id !== roomId) })
+      if (get().selectedId === `room:${roomId}`) set({ selectedId: null })
+    },
+    addLevel: () => {
+      const id = `lvl_${uid()}`
+      commitPlan((p) => {
+        const top = p.levels[p.levels.length - 1]
+        p.levels.push({
+          id, name: `Niveau ${p.levels.length + 1}`,
+          elevation: top ? top.elevation + top.height + top.slab : 0,
+          height: top?.height ?? 2.5, slab: top?.slab ?? 0.2,
+          rooms: [], walls: [], openings: [], stairs: [], floorHoles: [],
+        })
+      })
+      set({ levelId: id })
+      return id
+    },
+    updateLevel: (levelId, patch) => commitPlan((p) => {
+      const l = p.levels.find((x) => x.id === levelId)
+      if (!l) return
+      Object.assign(l, patch)
+      // keep the stack consistent: levels sit on top of each other
+      let y = p.levels[0].elevation
+      for (const lv of p.levels) { lv.elevation = y; y += lv.height + lv.slab }
+    }),
+    removeLevel: (levelId) => {
+      const { plan } = get()
+      if (!plan || plan.levels.length <= 1) return
+      commitPlan((p) => { p.levels = p.levels.filter((l) => l.id !== levelId) })
+      const left = get().plan?.levels[0]
+      if (left) set({ levelId: left.id })
+    },
+    // ---- projects --------------------------------------------------------------------------
+    createProject: async (name, copyFrom) => {
+      const r = await api.createHouse({ name, copyFrom })
+      set({ houses: await api.houses() })
+      await get().loadHouse(r.id)
+      return r.id
+    },
+    renameProject: async (name) => {
+      const id = get().houseId
+      if (!id) return
+      await api.renameHouse(id, name)
+      set({ houses: await api.houses(), plan: get().plan ? { ...get().plan!, name } : null })
+    },
+    deleteProject: async (id) => {
+      await api.deleteHouse(id)
+      const houses = await api.houses()
+      set({ houses })
+      if (get().houseId === id && houses[0]) await get().loadHouse(houses[0].id)
+      else if (!houses.length) set({ houseId: null, plan: null })
+    },
     resetStructure: () => commit((d) => ({ ...d, walls: {}, addedWalls: [], openings: {}, addedOpenings: [] })),
     undo: () => {
-      const { history, design, future } = get()
+      const { history, future } = get()
       if (!history.length) return
-      set({ design: history[history.length - 1], history: history.slice(0, -1), future: [design, ...future], dirty: true })
-      scheduleSave()
+      const prev = history[history.length - 1]
+      set({ ...prev, history: history.slice(0, -1), future: [snapshot(), ...future], dirty: true, planDirty: true })
+      scheduleSave(); schedulePlanSave()
     },
     redo: () => {
-      const { history, design, future } = get()
+      const { history, future } = get()
       if (!future.length) return
-      set({ design: future[0], future: future.slice(1), history: [...history, design], dirty: true })
-      scheduleSave()
+      const next = future[0]
+      set({ ...next, future: future.slice(1), history: [...history, snapshot()], dirty: true, planDirty: true })
+      scheduleSave(); schedulePlanSave()
+    },
+    savePlan: async () => {
+      const { houseId, plan } = get()
+      if (!houseId || !plan) return
+      try {
+        await api.savePlan(houseId, plan)
+        set({ planDirty: false, error: null })
+      } catch (e) {
+        set({ error: `plan non enregistré : ${(e as Error).message}` })
+      }
     },
     save: async () => {
       const { houseId, design } = get()

@@ -1,115 +1,302 @@
-import { useMemo, useRef, useState } from 'react'
-import { useStore, centroid } from '../store/useStore'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useStore, centroid, pointInPoly } from '../store/useStore'
 import { CATALOG } from '../lib/catalog'
-import { placeOpenings, polyArea, wallAngle, wallLength } from '../lib/geometry'
-import type { DesignItem } from '../lib/types'
+import { placeOpenings, polyArea, wallLength } from '../lib/geometry'
+import { effectiveLevel } from '../lib/structure'
+import type { DesignItem, Vec2, Wall } from '../lib/types'
 
-/** 2D plan of the current level (SVG). Furniture can be dragged here; click a room to teleport. */
+const GRID = 0.05          // 5 cm placement grid
+const SNAP_POINT = 0.28    // snap radius to another wall's endpoint, in metres
+const snap = (v: number) => Math.round(v / GRID) * GRID
+
+type Drag =
+  | { kind: 'item'; id: string; dx: number; dz: number }
+  | { kind: 'wall'; id: string; from: Vec2; to: Vec2; ax: number; az: number }
+  | { kind: 'end'; id: string; end: 'from' | 'to' }
+  | { kind: 'room'; start: Vec2; now: Vec2 }
+  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
+
+/**
+ * 2D plan: the drawing board where the building itself is authored.
+ * Rooms and walls drawn here are written to plan.json; furniture is dragged from the same view.
+ */
 export function PlanView({ mini = false }: { mini?: boolean }) {
   const plan = useStore((s) => s.plan)
+  const design = useStore((s) => s.design)
   const levelId = useStore((s) => s.levelId)
   const items = useStore((s) => s.design.items)
   const overrides = useStore((s) => s.design.rooms)
   const selectedId = useStore((s) => s.selectedId)
+  const tool = useStore((s) => s.tool)
+  const placing = useStore((s) => s.placing)
   const select = useStore((s) => s.select)
   const updateItem = useStore((s) => s.updateItem)
   const teleport = useStore((s) => s.teleport)
-  const placing = useStore((s) => s.placing)
   const addItem = useStore((s) => s.addItem)
   const svg = useRef<SVGSVGElement>(null)
-  const [drag, setDrag] = useState<{ id: string; ox: number; oz: number; sx: number; sy: number } | null>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [cursor, setCursor] = useState<Vec2 | null>(null)
   const level = plan?.levels.find((l) => l.id === levelId)
-  const pad = 1.5
-  const view = useMemo(() => {
-    if (!plan) return { x: 0, y: 0, w: 10, h: 10 }
-    const xs = plan.levels.flatMap((l) => l.rooms.flatMap((r) => r.polygon.map((p) => p[0])))
-    const ys = plan.levels.flatMap((l) => l.rooms.flatMap((r) => r.polygon.map((p) => p[1])))
-    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad
-    return { x: x0, y: y0, w: Math.max(...xs) + pad - x0, h: Math.max(...ys) + pad - y0 }
-  }, [plan])
-  if (!plan || !level) return null
+  const eff = useMemo(() => (plan ? effectiveLevel(plan, design, levelId) : null), [plan, design, levelId])
 
-  const toPlan = (e: React.PointerEvent): [number, number] => {
+  // ---- viewport ---------------------------------------------------------------------------
+  const fit = useMemo(() => {
+    const pad = 2
+    const pts = plan?.levels.flatMap((l) => [...l.rooms.flatMap((r) => r.polygon), ...l.walls.flatMap((w) => [w.from, w.to])]) ?? []
+    if (!pts.length) return { x: -2, y: -2, w: 16, h: 12 }
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
+    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad
+    return { x: x0, y: y0, w: Math.max(Math.max(...xs) + pad - x0, 4), h: Math.max(Math.max(...ys) + pad - y0, 4) }
+  }, [plan])
+  const [view, setView] = useState(fit)
+  const touched = useRef(false)
+  useEffect(() => { if (!touched.current) setView(fit) }, [fit])
+
+  if (!plan || !level || !eff) return null
+
+  const toPlan = (e: { clientX: number; clientY: number }): Vec2 => {
     const r = svg.current!.getBoundingClientRect()
-    const scale = Math.min(r.width / view.w, r.height / view.h)
-    const ox = (r.width - view.w * scale) / 2, oy = (r.height - view.h * scale) / 2
-    return [view.x + (e.clientX - r.left - ox) / scale, view.y + (e.clientY - r.top - oy) / scale]
+    const s = Math.min(r.width / view.w, r.height / view.h)
+    const ox = (r.width - view.w * s) / 2, oy = (r.height - view.h * s) / 2
+    return [view.x + (e.clientX - r.left - ox) / s, view.y + (e.clientY - r.top - oy) / s]
+  }
+  /** grid snap, plus a stronger pull to existing wall endpoints so drawings stay watertight */
+  const snapPoint = (p: Vec2, skip?: string): Vec2 => {
+    let best: { d: number; p: Vec2 } | null = null
+    for (const w of eff.walls) {
+      if (w.id === skip) continue
+      for (const e of [w.from, w.to]) {
+        const d = Math.hypot(e[0] - p[0], e[1] - p[1])
+        if (d < SNAP_POINT && (!best || d < best.d)) best = { d, p: [e[0], e[1]] }
+      }
+    }
+    return best ? best.p : [snap(p[0]), snap(p[1])]
   }
   const levelItems = items.filter((i) => i.level === level.id)
+  const px = (n: number) => n * (view.w / 800) // keep stroke widths constant on screen
+
+  // ---- pointer handling -------------------------------------------------------------------
+  const onDown = (e: React.PointerEvent) => {
+    if (mini) return
+    const p = toPlan(e)
+    if (e.button === 1 || e.button === 2 || e.shiftKey) {
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y })
+      touched.current = true
+      return
+    }
+    if (e.button !== 0) return
+    const st = useStore.getState()
+    if (placing) { addItem(placing, [p[0], level.elevation, p[1]]); if (!e.shiftKey) useStore.setState({ placing: null }); return }
+    if (tool === 'wall') {
+      const q = snapPoint(p)
+      const d0 = st.wallDraft
+      if (!d0) { useStore.setState({ wallDraft: q }); return }
+      const end = straighten(d0, q)
+      if (Math.hypot(end[0] - d0[0], end[1] - d0[1]) > 0.1) st.addWall(d0, end)
+      useStore.setState({ wallDraft: e.ctrlKey ? end : null })
+      return
+    }
+    if (tool === 'room') { setDrag({ kind: 'room', start: [snap(p[0]), snap(p[1])], now: [snap(p[0]), snap(p[1])] }); return }
+    if (tool === 'opening') {
+      const hit = nearestWall(eff.walls, p, 0.4)
+      if (hit) st.addOpening(hit.wall.id, hit.offset, 'door')
+      return
+    }
+    // select tool: endpoints of the selected wall first, then items, walls, rooms
+    if (selectedId?.startsWith('wall:')) {
+      const w = eff.walls.find((x) => x.id === selectedId.slice(5))
+      if (w) {
+        for (const end of ['from', 'to'] as const) {
+          if (Math.hypot(w[end][0] - p[0], w[end][1] - p[1]) < 0.35) { setDrag({ kind: 'end', id: w.id, end }); return }
+        }
+      }
+    }
+    const it = [...levelItems].reverse().find((i) => hitItem(i, p))
+    if (it) { select(it.id); setDrag({ kind: 'item', id: it.id, dx: it.position[0] - p[0], dz: it.position[2] - p[1] }); return }
+    const hit = nearestWall(eff.walls, p, 0.25)
+    if (hit) { select(`wall:${hit.wall.id}`); setDrag({ kind: 'wall', id: hit.wall.id, from: hit.wall.from, to: hit.wall.to, ax: p[0], az: p[1] }); return }
+    const room = level.rooms.find((r) => pointInPoly(p, r.polygon))
+    if (room) { select(`room:${room.id}`); return }
+    select(null)
+  }
+
+  const onMove = (e: React.PointerEvent) => {
+    const p = toPlan(e)
+    setCursor(p)
+    if (!drag) return
+    const st = useStore.getState()
+    if (drag.kind === 'pan') {
+      const r = svg.current!.getBoundingClientRect()
+      const s = Math.min(r.width / view.w, r.height / view.h)
+      setView({ ...view, x: drag.vx - (e.clientX - drag.sx) / s, y: drag.vy - (e.clientY - drag.sy) / s })
+    } else if (drag.kind === 'item') {
+      updateItem(drag.id, { position: [snap(p[0] + drag.dx), level.elevation, snap(p[1] + drag.dz)] })
+    } else if (drag.kind === 'end') {
+      const w = eff.walls.find((x) => x.id === drag.id)
+      if (w) {
+        const q = snapPoint(p, w.id)
+        st.moveWall(w.id, drag.end === 'from' ? q : w.from, drag.end === 'to' ? q : w.to)
+      }
+    } else if (drag.kind === 'wall') {
+      const dx = snap(p[0] - drag.ax), dz = snap(p[1] - drag.az)
+      st.moveWall(drag.id, [drag.from[0] + dx, drag.from[1] + dz], [drag.to[0] + dx, drag.to[1] + dz])
+    } else if (drag.kind === 'room') {
+      setDrag({ ...drag, now: [snap(p[0]), snap(p[1])] })
+    }
+  }
+
+  const onUp = () => {
+    if (drag?.kind === 'room') {
+      const [a, b] = [drag.start, drag.now]
+      const w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1])
+      if (w > 0.5 && h > 0.5) {
+        const x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1])
+        const poly: Vec2[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        const st = useStore.getState()
+        st.addRoom(poly)
+        // a room you draw comes with its four walls, which is what "draw a room" means
+        for (let i = 0; i < 4; i++) st.addWall(poly[i], poly[(i + 1) % 4], { thickness: 0.1 })
+        st.setTool('select')
+      }
+    }
+    setDrag(null)
+  }
+
+  const onWheel = (e: React.WheelEvent) => {
+    if (mini) return
+    const p = toPlan(e)
+    const k = e.deltaY > 0 ? 1.15 : 1 / 1.15
+    touched.current = true
+    setView({ x: p[0] - (p[0] - view.x) * k, y: p[1] - (p[1] - view.y) * k, w: view.w * k, h: view.h * k })
+  }
+
+  const draft = useStore.getState().wallDraft
+  const roomRect = drag?.kind === 'room' ? drag : null
 
   return (
-    <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-full select-none" style={{ touchAction: 'none' }}
-      onPointerMove={(e) => {
-        if (!drag) return
-        const [px, pz] = toPlan(e)
-        updateItem(drag.id, { position: [drag.ox + (px - drag.sx), level.elevation, drag.oz + (pz - drag.sy)] })
-      }}
-      onPointerUp={() => setDrag(null)}
-      onPointerDown={(e) => {
-        if (mini) return
-        if (placing) { const [px, pz] = toPlan(e); addItem(placing, [px, level.elevation, pz]); useStore.setState({ placing: null }); return }
-        select(null)
-      }}>
+    <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-full select-none"
+      style={{ touchAction: 'none', cursor: tool === 'select' ? 'default' : 'crosshair' }}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}
+      onWheel={onWheel} onContextMenu={(e) => e.preventDefault()}>
       <defs>
-        <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="#2a2f3a" strokeWidth="0.02" /></pattern>
+        <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
+          <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#2a2f3a" strokeWidth={px(0.6)} />
+        </pattern>
       </defs>
       <rect x={view.x} y={view.y} width={view.w} height={view.h} fill="url(#grid)" />
+
+      {/* rooms */}
       {level.rooms.map((r) => {
         const o = overrides[r.id] ?? {}
         const c = centroid(r.polygon)
-        const area = polyArea(r.polygon)
+        const sel = selectedId === `room:${r.id}`
         return (
-          <g key={r.id} onPointerDown={(e) => { if (mini || placing) return; e.stopPropagation(); if (e.detail === 2) teleport(level.id, [c[0], level.elevation + 1.62, c[1]], Math.PI) }}
-            onDoubleClick={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]], Math.PI)}>
-            <polygon points={r.polygon.map((p) => p.join(',')).join(' ')} fill={r.type === 'outdoor' ? '#2b3140' : '#22262f'} stroke="#3a4150" strokeWidth="0.03" />
-            {!mini && <text x={c[0]} y={c[1] - 0.15} fontSize="0.28" fill="#dfe3ea" textAnchor="middle" fontWeight="600">{o.name ?? r.name}</text>}
-            {!mini && <text x={c[0]} y={c[1] + 0.2} fontSize="0.2" fill="#9aa3b2" textAnchor="middle">{area.toFixed(1)} m²</text>}
+          <g key={r.id}>
+            <polygon points={r.polygon.map((p) => p.join(',')).join(' ')}
+              fill={sel ? 'rgba(245,185,66,0.18)' : 'rgba(255,255,255,0.05)'}
+              stroke={sel ? '#f5b942' : '#3a4150'} strokeWidth={px(1)} />
+            {!mini && (
+              <text x={c[0]} y={c[1]} textAnchor="middle" fill="#cfd4de" fontSize={view.w / 60} style={{ pointerEvents: 'none' }}>
+                {o.name ?? r.name}
+                <tspan x={c[0]} dy={view.w / 55} fill="#8b93a3" fontSize={view.w / 80}>{polyArea(r.polygon).toFixed(1)} m²</tspan>
+              </text>
+            )}
           </g>
         )
       })}
-      {level.walls.map((w) => {
-        const L = wallLength(w), a = -wallAngle(w) * 180 / Math.PI
-        const c = [(w.from[0] + w.to[0]) / 2, (w.from[1] + w.to[1]) / 2]
-        return <rect key={w.id} x={c[0] - L / 2} y={c[1] - w.thickness / 2} width={L} height={w.thickness} fill="#c9ccd3" transform={`rotate(${a} ${c[0]} ${c[1]})`} />
+
+      {/* walls, with their openings cut out */}
+      {eff.walls.map((w) => {
+        const sel = selectedId === `wall:${w.id}`
+        return (
+          <g key={w.id}>
+            <line x1={w.from[0]} y1={w.from[1]} x2={w.to[0]} y2={w.to[1]}
+              stroke={sel ? '#f5b942' : w.exterior ? '#e6e2da' : '#9aa2b1'}
+              strokeWidth={Math.max(w.thickness, 0.06)} strokeLinecap="butt" />
+            {eff.openings.filter((o) => o.wall === w.id).map((o) => {
+              const pl = placeOpenings(w, [o], 0)[0]
+              const a = Math.atan2(w.to[1] - w.from[1], w.to[0] - w.from[0])
+              const hx = Math.cos(a) * o.width / 2, hy = Math.sin(a) * o.width / 2
+              const on = selectedId === `opening:${o.id}`
+              return (
+                <line key={o.id} x1={pl.center[0] - hx} y1={pl.center[2] - hy} x2={pl.center[0] + hx} y2={pl.center[2] + hy}
+                  stroke={on ? '#4fb3ff' : '#141821'} strokeWidth={Math.max(w.thickness, 0.06) * 1.05}
+                  onPointerDown={(e) => { if (!mini && tool === 'select') { e.stopPropagation(); select(`opening:${o.id}`) } }} />
+              )
+            })}
+            {sel && !mini && [w.from, w.to].map((p, i) => (
+              <circle key={i} cx={p[0]} cy={p[1]} r={px(6)} fill="#f5b942" stroke="#111" strokeWidth={px(1)} />
+            ))}
+            {sel && !mini && (
+              <text x={(w.from[0] + w.to[0]) / 2} y={(w.from[1] + w.to[1]) / 2 - 0.18} textAnchor="middle"
+                fill="#f5b942" fontSize={view.w / 70} style={{ pointerEvents: 'none' }}>{wallLength(w).toFixed(2)} m</text>
+            )}
+          </g>
+        )
       })}
-      {level.walls.flatMap((w) => placeOpenings(w, level.openings, 0).map((p) => {
-        const a = -p.rotY * 180 / Math.PI
-        const win = p.opening.type === 'window' || p.opening.type === 'glassblock'
-        return <rect key={p.opening.id} x={p.center[0] - p.opening.width / 2} y={p.center[2] - p.thickness / 2} width={p.opening.width} height={p.thickness}
-          fill={win ? '#4fb3ff' : '#22262f'} transform={`rotate(${a} ${p.center[0]} ${p.center[2]})`} />
-      }))}
-      {(level.stairs ?? []).map((s) => (
-        <g key={s.id}>
-          {Array.from({ length: s.steps }, (_, i) => {
-            const cx = s.from[0] + s.dir[0] * s.run * (i + 0.5), cz = s.from[1] + s.dir[1] * s.run * (i + 0.5)
-            const a = Math.atan2(s.dir[1], s.dir[0]) * 180 / Math.PI
-            return <rect key={i} x={cx - s.run / 2} y={cz - s.width / 2} width={s.run} height={s.width} fill="none" stroke="#8a93a3" strokeWidth="0.02" transform={`rotate(${a} ${cx} ${cz})`} />
-          })}
-        </g>
-      ))}
-      {levelItems.map((it) => <ItemFootprint key={it.id} item={it} selected={it.id === selectedId} mini={mini}
-        onDown={(e) => { if (mini) return; e.stopPropagation(); select(it.id); const [px, pz] = toPlan(e); setDrag({ id: it.id, ox: it.position[0], oz: it.position[2], sx: px, sy: pz }) }} />)}
-      <PlayerMarker />
+
+      {/* furniture footprints */}
+      {levelItems.map((i) => {
+        const e = CATALOG[i.catalog]
+        if (!e) return null
+        const sel = selectedId === i.id
+        return (
+          <g key={i.id} transform={`translate(${i.position[0]} ${i.position[2]}) rotate(${(-i.rotationY * 180) / Math.PI})`}>
+            <rect x={-e.size[0] * i.scale[0] / 2} y={-e.size[2] * i.scale[2] / 2} width={e.size[0] * i.scale[0]} height={e.size[2] * i.scale[2]}
+              fill={sel ? 'rgba(245,185,66,0.5)' : 'rgba(180,190,205,0.32)'} stroke={sel ? '#f5b942' : '#6b7484'} strokeWidth={px(1)} />
+          </g>
+        )
+      })}
+
+      {/* live feedback for the drawing tools */}
+      {draft && cursor && tool === 'wall' && (
+        <line x1={draft[0]} y1={draft[1]} x2={straighten(draft, cursor)[0]} y2={straighten(draft, cursor)[1]}
+          stroke="#4fb3ff" strokeWidth={0.1} strokeDasharray={`${px(6)} ${px(4)}`} />
+      )}
+      {roomRect && (
+        <rect x={Math.min(roomRect.start[0], roomRect.now[0])} y={Math.min(roomRect.start[1], roomRect.now[1])}
+          width={Math.abs(roomRect.now[0] - roomRect.start[0])} height={Math.abs(roomRect.now[1] - roomRect.start[1])}
+          fill="rgba(79,179,255,0.18)" stroke="#4fb3ff" strokeWidth={px(1.5)} />
+      )}
+      {!mini && cursor && tool !== 'select' && (
+        <circle cx={snap(cursor[0])} cy={snap(cursor[1])} r={px(3)} fill="#4fb3ff" />
+      )}
+
+      {/* click a room in the minimap to walk there */}
+      {mini && level.rooms.map((r) => {
+        const c = centroid(r.polygon)
+        return <circle key={r.id} cx={c[0]} cy={c[1]} r={0.25} fill="transparent"
+          onPointerDown={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]])} />
+      })}
     </svg>
   )
 }
 
-function ItemFootprint({ item, selected, mini, onDown }: { item: DesignItem; selected: boolean; mini: boolean; onDown: (e: React.PointerEvent) => void }) {
-  const e = CATALOG[item.catalog]
-  if (!e) return null
-  const w = e.size[0] * item.scale[0], d = e.size[2] * item.scale[2]
-  const a = -item.rotationY * 180 / Math.PI
-  return (
-    <g transform={`translate(${item.position[0]} ${item.position[2]}) rotate(${a})`} onPointerDown={onDown} style={{ cursor: mini ? 'default' : 'move' }}>
-      <rect x={-w / 2} y={-d / 2} width={w} height={d} rx={0.05} fill={item.color ?? e.color} fillOpacity={0.85} stroke={selected ? '#f5b942' : '#111'} strokeWidth={selected ? 0.06 : 0.02} />
-      {!mini && <text y={0.07} fontSize="0.18" fill="#111" textAnchor="middle" fontWeight="700">{(item.name ?? e.name).slice(0, 14)}</text>}
-    </g>
-  )
+/** keep near-axis runs exactly axis-aligned — hand-drawn plans should still be square */
+function straighten(a: Vec2, b: Vec2): Vec2 {
+  const dx = b[0] - a[0], dy = b[1] - a[1]
+  if (Math.abs(dx) > Math.abs(dy) * 4) return [snap(b[0]), a[1]]
+  if (Math.abs(dy) > Math.abs(dx) * 4) return [a[0], snap(b[1])]
+  return [snap(b[0]), snap(b[1])]
 }
 
-function PlayerMarker() {
-  const spawn = useStore((s) => s.spawn)
-  const mode = useStore((s) => s.mode)
-  if (!spawn || mode === 'tour') return null
-  return <circle cx={spawn.position[0]} cy={spawn.position[2]} r={0.18} fill="#f5b942" stroke="#111" strokeWidth={0.03} />
+function nearestWall(walls: Wall[], p: Vec2, max: number) {
+  let best: { wall: Wall; offset: number; d: number } | null = null
+  for (const w of walls) {
+    const dx = w.to[0] - w.from[0], dy = w.to[1] - w.from[1]
+    const len2 = dx * dx + dy * dy || 1
+    const t = Math.max(0, Math.min(1, ((p[0] - w.from[0]) * dx + (p[1] - w.from[1]) * dy) / len2))
+    const d = Math.hypot(w.from[0] + dx * t - p[0], w.from[1] + dy * t - p[1])
+    if (d < Math.max(max, w.thickness) && (!best || d < best.d)) best = { wall: w, offset: t * Math.sqrt(len2), d }
+  }
+  return best
+}
+
+function hitItem(i: DesignItem, p: Vec2) {
+  const e = CATALOG[i.catalog]
+  if (!e) return false
+  const c = Math.cos(-i.rotationY), s = Math.sin(-i.rotationY)
+  const dx = p[0] - i.position[0], dz = p[1] - i.position[2]
+  const lx = dx * c - dz * s, lz = dx * s + dz * c
+  return Math.abs(lx) <= (e.size[0] * i.scale[0]) / 2 && Math.abs(lz) <= (e.size[2] * i.scale[2]) / 2
 }

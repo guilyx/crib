@@ -311,6 +311,7 @@ export function House() {
   const curIdx = plan.levels.findIndex((l) => l.id === levelId)
   const roofVisible = showRoof && (!dollhouse || curIdx === plan.levels.length - 1) && !(dollhouse)
   const dw = plan.site.driveway
+  const hasDriveway = dw.length >= 3 // a fresh project has a bare site until one is drawn
   const dxs = dw.map((p) => p[0]), dys = dw.map((p) => p[1])
   return (
     <group>
@@ -329,6 +330,7 @@ export function House() {
       {showExterior && groundGeo && (
         <>
           <mesh geometry={groundGeo} material={groundMat} position={[0, plan.site.groundZ, 0]} receiveShadow />
+          {hasDriveway && <>
           <mesh material={driveMat} position={[(Math.min(...dxs) + Math.max(...dxs)) / 2, plan.site.drivewayZ, (Math.min(...dys) + Math.max(...dys)) / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[Math.max(...dxs) - Math.min(...dxs), Math.max(...dys) - Math.min(...dys)]} />
           </mesh>
@@ -340,6 +342,7 @@ export function House() {
           <mesh position={[plan.footprint.width / 2, plan.levels[0].elevation - 0.3, plan.footprint.depth / 2]}>
             <boxGeometry args={[plan.footprint.width, 0.6, plan.footprint.depth]} /><meshStandardMaterial color="#c9c5bd" />
           </mesh>
+          </>}
         </>
       )}
     </group>
