@@ -31,7 +31,11 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) { e.preventDefault(); duplicateItem(selectedId) }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void s.save() }
       if (s.mode === 'design') {
-        if (e.key === 'Delete' || e.key === 'Backspace') { if (selectedId) removeItem(selectedId) }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (selectedId?.startsWith('wall:')) s.removeWall(selectedId.slice(5))
+          else if (selectedId?.startsWith('opening:')) s.removeOpening(selectedId.slice(8))
+          else if (selectedId) removeItem(selectedId)
+        }
         if (e.key === 'g') setTool('translate')
         if (e.key === 'r') setTool('rotate')
         if (e.key === 's') setTool('scale')

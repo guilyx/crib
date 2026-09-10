@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Box, Copy, Image as ImageIcon, LayoutGrid, Settings2, Sparkles, Trash2, X } from 'lucide-react'
+import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, LayoutGrid, Settings2, Sparkles, Trash2, X } from 'lucide-react'
 import { useStore, centroid, type PanelTab } from '../store/useStore'
 import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
 import { FLOOR_LABELS } from '../lib/materials'
 import { dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
-import type { FloorMaterialId } from '../lib/types'
+import type { FloorMaterialId, OpeningType } from '../lib/types'
+import { effectiveLevel } from '../lib/structure'
 import { Capture } from './Capture'
 
 const TABS: { id: PanelTab; icon: React.ReactNode; label: string }[] = [
@@ -42,6 +43,29 @@ export function SidePanel() {
   )
 }
 
+/** Rendering quality and exposure — the visual half of the app lives behind these two controls. */
+function RenderSettings() {
+  const { quality, exposure, autoExposure, set } = useStore()
+  return (
+    <div className="space-y-1 border-t border-[var(--line)] pt-2">
+      <div className="label">Rendu</div>
+      <div className="flex gap-1">
+        {([['fast', 'Fluide'], ['balanced', 'Équilibré'], ['high', 'Qualité']] as const).map(([q, label]) => (
+          <button key={q} className={`btn flex-1 text-xs ${quality === q ? 'btn-active' : ''}`}
+            onClick={() => { set({ quality: q }); localStorage.setItem('crib:quality', q) }}>{label}</button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-xs pt-1">
+        <span className="label w-16">Exposition</span>
+        <input type="range" min={-1.5} max={1.5} step={0.05} value={Math.log2(exposure)} className="flex-1"
+          onChange={(e) => set({ exposure: 2 ** +e.target.value, autoExposure: false })} />
+        <span className="w-10 text-right">{(Math.log2(exposure) >= 0 ? '+' : '') + Math.log2(exposure).toFixed(1)}</span>
+      </label>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={autoExposure} onChange={(e) => set({ autoExposure: e.target.checked })} />Exposition automatique</label>
+    </div>
+  )
+}
+
 function Rooms() {
   const { plan, levelId, design, setRoom, teleport, hoverRoomId, setHoverRoom, showCeilings, showRoof, showExterior, xray, sun, set } = useStore()
   const level = plan?.levels.find((l) => l.id === levelId)
@@ -56,6 +80,7 @@ function Rooms() {
         <label className="flex items-center gap-2"><input type="checkbox" checked={xray} onChange={(e) => set({ xray: e.target.checked })} />Murs transparents</label>
         <label className="col-span-2 flex items-center gap-2">Soleil<input type="range" min={0.05} max={0.95} step={0.01} value={sun} onChange={(e) => set({ sun: +e.target.value })} className="flex-1" /></label>
       </div>
+      <RenderSettings />
       <div className="label">{level.name} — {level.rooms.length} pièces · {level.rooms.filter((r) => r.type !== 'outdoor').reduce((a, r) => a + polyArea(r.polygon), 0).toFixed(0)} m²</div>
       {level.rooms.map((r) => {
         const o = design.rooms[r.id] ?? {}
@@ -115,10 +140,87 @@ function Catalog() {
   )
 }
 
+/** Wall inspector: knock it through, thicken it, change its height, or hang an opening in it. */
+function WallInspector({ wallId }: { wallId: string }) {
+  const { plan, design, levelId, editWall, removeWall, addOpening } = useStore()
+  const eff = plan ? effectiveLevel(plan, design, levelId) : null
+  const wall = eff?.walls.find((w) => w.id === wallId)
+  const level = plan?.levels.find((l) => l.id === levelId)
+  if (!eff || !wall || !level) return <div className="text-xs text-[var(--muted)]">Ce mur n’est pas sur le niveau courant.</div>
+  const edit = design.walls[wallId] ?? {}
+  const len = Math.hypot(wall.to[0] - wall.from[0], wall.to[1] - wall.from[1])
+  const isAdded = eff?.added.has(wallId)
+  const H = wall.height ?? level.height
+  const openings = eff.openings.filter((o) => o.wall === wallId)
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <BrickWall size={15} className="text-[var(--accent)]" />
+        <span className="font-semibold">{wall.exterior ? 'Mur porteur' : 'Cloison'}</span>
+        <span className="text-[11px] text-[var(--muted)] ml-auto">{len.toFixed(2)} m · {isAdded ? 'ajouté' : wallId}</span>
+      </div>
+      {wall.exterior && <div className="text-[11px] text-amber-300/90 bg-amber-950/40 border border-amber-900/50 rounded px-2 py-1">Mur porteur d’après le plan — à ne pas supprimer sans avis d’un professionnel.</div>}
+      <label className="flex items-center gap-2 text-xs"><span className="label w-20">Épaisseur</span>
+        <input type="range" min={0.05} max={0.5} step={0.01} value={wall.thickness} className="flex-1"
+          onChange={(e) => editWall(wallId, { thickness: +e.target.value })} />
+        <span className="w-12 text-right">{Math.round(wall.thickness * 100)} cm</span></label>
+      <label className="flex items-center gap-2 text-xs"><span className="label w-20">Hauteur</span>
+        <input type="range" min={0.4} max={Math.max(3.2, level.height)} step={0.05} value={H} className="flex-1"
+          onChange={(e) => editWall(wallId, { height: +e.target.value })} />
+        <span className="w-12 text-right">{H.toFixed(2)} m</span></label>
+      {(edit.thickness !== undefined || edit.height !== undefined) && (
+        <button className="btn text-xs" onClick={() => editWall(wallId, { thickness: undefined, height: undefined })}>Rétablir les dimensions du plan</button>
+      )}
+      <div>
+        <div className="label mb-1">Percer</div>
+        <div className="flex gap-1 flex-wrap">
+          {([['door', 'Porte'], ['french', 'Porte-fenêtre'], ['window', 'Fenêtre'], ['hatch', 'Passage']] as const).map(([t, label]) => (
+            <button key={t} className="btn text-xs" onClick={() => addOpening(wallId, len / 2, t)}>+ {label}</button>
+          ))}
+        </div>
+        {openings.length > 0 && <div className="text-[11px] text-[var(--muted)] mt-1">{openings.length} ouverture(s) dans ce mur</div>}
+      </div>
+      <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300"
+        onClick={() => removeWall(wallId)}><Trash2 size={14} />{isAdded ? 'Supprimer le mur' : 'Abattre le mur'}</button>
+    </div>
+  )
+}
+
+/** Opening inspector: resize a window, swap a door for an opening, or brick it up. */
+function OpeningInspector({ openingId }: { openingId: string }) {
+  const { plan, design, levelId, editOpening, removeOpening } = useStore()
+  const eff = plan ? effectiveLevel(plan, design, levelId) : null
+  const o = eff?.openings.find((x) => x.id === openingId)
+  const wall = eff?.walls.find((w) => w.id === o?.wall)
+  if (!eff || !o || !wall) return <div className="text-xs text-[var(--muted)]">Cette ouverture n’est pas sur le niveau courant.</div>
+  const len = Math.hypot(wall.to[0] - wall.from[0], wall.to[1] - wall.from[1])
+  const TYPES: [OpeningType, string][] = [['door', 'Porte'], ['french', 'Porte-fenêtre'], ['window', 'Fenêtre'], ['hatch', 'Passage'], ['glassblock', 'Pavé de verre'], ['garage', 'Porte de garage']]
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2"><DoorOpen size={15} className="text-[var(--accent)]" /><span className="font-semibold">Ouverture</span>
+        <span className="text-[11px] text-[var(--muted)] ml-auto">{eff.added.has(openingId) ? 'ajoutée' : openingId}</span></div>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-20">Type</span>
+        <select className="input" value={o.type} onChange={(e) => editOpening(openingId, { type: e.target.value as OpeningType })}>
+          {TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}
+        </select></div>
+      {([['width', 'Largeur', 0.4, 4], ['height', 'Hauteur', 0.4, 2.6], ['sill', 'Allège', 0, 2], ['offset', 'Position', 0, len]] as const).map(([k, label, min, max]) => (
+        <label key={k} className="flex items-center gap-2 text-xs"><span className="label w-20">{label}</span>
+          <input type="range" min={min} max={max} step={0.01} value={o[k]} className="flex-1"
+            onChange={(e) => editOpening(openingId, { [k]: +e.target.value })} />
+          <span className="w-12 text-right">{o[k].toFixed(2)} m</span></label>
+      ))}
+      <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300"
+        onClick={() => removeOpening(openingId)}><Trash2 size={14} />Murer / supprimer</button>
+    </div>
+  )
+}
+
 function Inspector() {
   const { selectedId, design, updateItem, removeItem, duplicateItem, plan, setTool, tool } = useStore()
+  if (selectedId?.startsWith('wall:')) return <WallInspector wallId={selectedId.slice(5)} />
+  if (selectedId?.startsWith('opening:')) return <OpeningInspector openingId={selectedId.slice(8)} />
   const item = design.items.find((i) => i.id === selectedId)
-  if (!item) return <div className="text-[var(--muted)] text-xs">Sélectionnez un meuble dans la vue 3D ou sur le plan. <br /><br />Raccourcis : G déplacer · R tourner · S échelle · Suppr supprimer · Ctrl+D dupliquer · Ctrl+Z annuler.</div>
+  if (!item) return <div className="text-[var(--muted)] text-xs">Sélectionnez un meuble, un mur ou une ouverture dans la vue 3D. <br /><br />Raccourcis : G déplacer · R tourner · S échelle · W tracer un mur · O percer · Suppr supprimer · Ctrl+D dupliquer · Ctrl+Z annuler.</div>
   const e = CATALOG[item.catalog]
   const num = (v: number) => Math.round(v * 100) / 100
   return (
