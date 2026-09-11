@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Play, Upload, XCircle } from 'lucide-react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
+import { t, useLang } from '../lib/i18n'
 import type { Job, MediaBatch } from '../lib/types'
 
 /** Upload photos/videos and run the reconstruction pipeline (COLMAP → Gaussian splat). */
 export function Capture() {
+  useLang()
   const houseId = useStore((s) => s.houseId)
   const plan = useStore((s) => s.plan)
   const refreshScenes = useStore((s) => s.refreshScenes)
@@ -62,13 +64,13 @@ export function Capture() {
   return (
     <div className="space-y-4">
       <div className="text-xs text-[var(--muted)] leading-relaxed">
-        <b className="text-[var(--text)]">Comment filmer :</b> une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.
+        <b className="text-[var(--text)]">{t('Comment filmer :')}</b> une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.
       </div>
       {sys && <div className={`text-xs rounded-md px-2 py-1 ${sys.cuda && sys.gsplat ? 'bg-green-950 text-green-300' : 'bg-amber-950 text-amber-300'}`}>
         {sys.cuda ? `GPU : ${sys.gpu}` : 'Pas de GPU CUDA détecté'}{sys.gsplat ? ' · gsplat prêt' : ' · gsplat non installé (uv sync --extra gpu)'}</div>}
 
       <section className="space-y-2">
-        <div className="label">1. Envoyer des médias</div>
+        <div className="label">1. {t('Envoyer des médias')}</div>
         <div className="flex gap-1">
           <input className="input" placeholder="nom du lot (ex. salon)" value={batch} onChange={(e) => setBatch(e.target.value)} />
           <button className="btn btn-primary flex items-center gap-1 whitespace-nowrap" onClick={() => fileRef.current?.click()} disabled={progress !== null}>
@@ -89,15 +91,15 @@ export function Capture() {
       </section>
 
       <section className="space-y-2">
-        <div className="label">2. Reconstruire</div>
+        <div className="label">2. {t('Reconstruire')}</div>
         <input className="input" placeholder="nom de la scène (ex. salon)" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="grid grid-cols-2 gap-1 text-xs">
-          <label className="flex flex-col"><span className="label">méthode</span>
+          <label className="flex flex-col"><span className="label">{t('méthode')}</span>
             <select className="input" value={backend} onChange={(e) => setBackend(e.target.value as 'colmap' | 'dust3r')}>
-              <option value="dust3r">DUSt3R — quelques photos</option>
-              <option value="colmap">COLMAP — vidéos / séries denses</option>
+              <option value="dust3r">{t('DUSt3R — quelques photos')}</option>
+              <option value="colmap">{t('COLMAP — vidéos / séries denses')}</option>
             </select></label>
-          <label className="flex flex-col"><span className="label">pièce (placement auto)</span>
+          <label className="flex flex-col"><span className="label">{t('pièce (placement auto)')}</span>
             <select className="input" value={room} onChange={(e) => setRoom(e.target.value)}>
               <option value="">— aucune —</option>
               {plan?.levels.flatMap((l) => l.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} ({l.name.replace('Rez-de-chaussée', 'RDC')})</option>))}
@@ -113,8 +115,8 @@ export function Capture() {
       </section>
 
       <section className="space-y-2">
-        <div className="label">3. Tâches</div>
-        {jobs.length === 0 && <div className="text-xs text-[var(--muted)]">Aucune tâche.</div>}
+        <div className="label">3. {t('Tâches')}</div>
+        {jobs.length === 0 && <div className="text-xs text-[var(--muted)]">{t('Aucune tâche.')}</div>}
         {jobs.map((j) => (
           <div key={j.id} className="rounded-md border border-[var(--line)] bg-[var(--panel-2)] px-2 py-1.5 text-xs space-y-1">
             <div className="flex items-center gap-2">

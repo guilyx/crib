@@ -32,6 +32,8 @@ windows, furnish in 3D, walk through it, render it.
   Gaussian splat you can place inside the model (see *Reconstruction pipeline*).
 * **Take it elsewhere** — export the model as `.glb`, the plan as vector `.svg`, the view as `.png`,
   or the whole project as JSON.
+* **English or French** — the interface ships in both; the toggle sits in the Rooms panel and
+  follows your browser by default.
 
 ## The four modes
 
@@ -167,5 +169,4 @@ data/houses/<id>/
 * GLB import in the catalog, material/texture library, lighting fixtures with real light.
 * Room-scale segmentation of splats (hide the splat of a room you are re-designing).
 * PWA / offline cache of the splats, AR preview on the phone.
-* **English UI** — the interface is French today; the strings are not yet externalised.
 * Non-rectangular rooms drawn directly (walls are already free-form), stair authoring in the editor.

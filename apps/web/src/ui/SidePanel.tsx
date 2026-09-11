@@ -8,6 +8,7 @@ import { polyArea } from '../lib/geometry'
 import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { Capture } from './Capture'
+import { getLang, setLang, t, useLang } from '../lib/i18n'
 
 const TABS: { id: PanelTab; icon: React.ReactNode; label: string }[] = [
   { id: 'rooms', icon: <LayoutGrid size={15} />, label: 'Pièces' },
@@ -18,13 +19,14 @@ const TABS: { id: PanelTab; icon: React.ReactNode; label: string }[] = [
 ]
 
 export function SidePanel() {
+  useLang()
   const { panelTab, setPanel, panelOpen, togglePanel, mode } = useStore()
   if (!panelOpen) return null
   return (
     <div className="absolute z-20 left-0 bottom-0 w-full max-h-[55vh] sm:max-h-none sm:top-[46px] sm:w-[340px] panel !rounded-none sm:!rounded-r-xl flex flex-col bg-[var(--panel)]">
       <div className="flex items-center border-b border-[var(--line)]">
-        {mode === 'capture' ? <div className="px-3 py-2 text-sm font-semibold">Capture & reconstruction</div> : TABS.map((t) => (
-          <button key={t.id} className={`flex-1 flex items-center justify-center gap-1 py-2 text-xs border-b-2 ${panelTab === t.id ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-[var(--muted)]'}`} onClick={() => setPanel(t.id)}>{t.icon}<span className="hidden sm:inline">{t.label}</span></button>
+        {mode === 'capture' ? <div className="px-3 py-2 text-sm font-semibold">{t('Capture & reconstruction')}</div> : TABS.map((tab) => (
+          <button key={tab.id} className={`flex-1 flex items-center justify-center gap-1 py-2 text-xs border-b-2 ${panelTab === tab.id ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-[var(--muted)]'}`} onClick={() => setPanel(tab.id)}>{tab.icon}<span className="hidden sm:inline">{t(tab.label)}</span></button>
         ))}
         <button className="px-2 py-2 text-[var(--muted)] ml-auto" onClick={togglePanel}><X size={16} /></button>
       </div>
@@ -59,18 +61,18 @@ function LevelSettings() {
         <div className="space-y-1 pt-1">
           <input className="input text-xs" value={level.name} onChange={(e) => updateLevel(level.id, { name: e.target.value })} />
           <div className="grid grid-cols-2 gap-1">
-            <label className="flex items-center gap-1 text-xs"><span className="label">Hauteur</span>
+            <label className="flex items-center gap-1 text-xs"><span className="label">{t('Hauteur')}</span>
               <input className="input !py-0.5" type="number" step={0.05} min={1.8} max={6} value={level.height}
                 onChange={(e) => updateLevel(level.id, { height: +e.target.value })} /></label>
-            <label className="flex items-center gap-1 text-xs"><span className="label">Dalle</span>
+            <label className="flex items-center gap-1 text-xs"><span className="label">{t('Dalle')}</span>
               <input className="input !py-0.5" type="number" step={0.02} min={0} max={1} value={level.slab}
                 onChange={(e) => updateLevel(level.id, { slab: +e.target.value })} /></label>
           </div>
           <div className="text-[11px] text-[var(--muted)]">Altitude {level.elevation.toFixed(2)} m — les niveaux s’empilent automatiquement.</div>
           <div className="flex gap-1">
-            <button className="btn flex-1 text-xs" onClick={() => addLevel()}>+ Ajouter un niveau</button>
+            <button className="btn flex-1 text-xs" onClick={() => addLevel()}>{t('+ Ajouter un niveau')}</button>
             <button className="btn text-xs !border-red-900 text-red-300" disabled={plan.levels.length < 2}
-              onClick={() => removeLevel(level.id)}>Supprimer</button>
+              onClick={() => removeLevel(level.id)}>{t('Supprimer')}</button>
           </div>
         </div>
       )}
@@ -115,31 +117,31 @@ function Backdrop() {
 
   return (
     <div className="space-y-1 border-t border-[var(--line)] pt-2">
-      <div className="label">Plan de référence</div>
+      <div className="label">{t('Plan de référence')}</div>
       <label className="btn w-full text-xs flex items-center justify-center gap-1 cursor-pointer">
-        <Upload size={13} />{busy ? 'envoi…' : 'Importer une image de plan'}
+        <Upload size={13} />{t(busy ? 'envoi…' : 'Importer une image de plan')}
         <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void upload(e.target.files)} />
       </label>
       {drawings.length > 0 && (
         <select className="input text-xs" value={backdropId ?? ''} onChange={(e) => useStore.setState({ backdropId: e.target.value || null })}>
-          <option value="">— aucun —</option>
+          <option value="">{t('— aucun —')}</option>
           {drawings.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       )}
       {cur && (
         <div className="space-y-1 pt-1">
-          <label className="flex items-center gap-2 text-xs"><span className="label w-16">Opacité</span>
+          <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Opacité')}</span>
             <input type="range" min={0.1} max={1} step={0.05} value={cur.transform?.opacity ?? 0.6} className="flex-1"
               onChange={(e) => setDrawing(cur.id, { opacity: +e.target.value })} /></label>
-          <label className="flex items-center gap-2 text-xs"><span className="label w-16">Rotation</span>
+          <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Rotation')}</span>
             <input type="range" min={-180} max={180} step={0.5} value={cur.transform?.rotation ?? 0} className="flex-1"
               onChange={(e) => setDrawing(cur.id, { rotation: +e.target.value })} /></label>
           <div className="grid grid-cols-2 gap-1">
             <button className={`btn text-xs ${tool === 'calibrate' ? 'btn-active' : ''}`}
               onClick={() => { setTool('calibrate'); useStore.setState({ calibrate: { a: null, b: null }, mode: 'plan' }) }}>
-              Calibrer l’échelle
+              {t('Calibrer l’échelle')}
             </button>
-            <button className="btn text-xs" onClick={() => setDrawing(cur.id, { hidden: !cur.hidden })}>{cur.hidden ? 'Afficher' : 'Masquer'}</button>
+            <button className="btn text-xs" onClick={() => setDrawing(cur.id, { hidden: !cur.hidden })}>{t(cur.hidden ? 'Afficher' : 'Masquer')}</button>
           </div>
           {tool === 'calibrate' && (
             <div className="text-[11px] bg-sky-950/50 border border-sky-900 rounded p-2 space-y-1">
@@ -147,7 +149,7 @@ function Backdrop() {
               {calibrate.a && !calibrate.b && <>Cliquez le <b>second</b> point.</>}
               {calibrate.a && calibrate.b && (
                 <div className="flex items-center gap-1">
-                  <span>Distance réelle</span>
+                  <span>{t('Distance réelle')}</span>
                   <input className="input !py-0.5 !w-20" autoFocus value={len} placeholder="m" onChange={(e) => setLen(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { applyCalibration(parseFloat(len.replace(',', '.'))); setLen('') } }} />
                   <button className="btn !py-0.5 text-xs" onClick={() => { applyCalibration(parseFloat(len.replace(',', '.'))); setLen('') }}>OK</button>
@@ -155,7 +157,7 @@ function Backdrop() {
               )}
             </div>
           )}
-          <div className="text-[11px] text-[var(--muted)]">Dessinez ensuite les pièces par-dessus (outil Pièce) — le plan reste en fond.</div>
+          <div className="text-[11px] text-[var(--muted)]">{t('Dessinez ensuite les pièces par-dessus (outil Pièce) — le plan reste en fond.')}</div>
         </div>
       )}
     </div>
@@ -164,23 +166,32 @@ function Backdrop() {
 
 /** Rendering quality and exposure — the visual half of the app lives behind these two controls. */
 function RenderSettings() {
+  useLang()
   const { quality, exposure, autoExposure, set } = useStore()
   return (
     <div className="space-y-1 border-t border-[var(--line)] pt-2">
-      <div className="label">Rendu</div>
+      <div className="flex items-center">
+        <div className="label">{t('Rendu')}</div>
+        <div className="ml-auto flex gap-0.5">
+          {(['fr', 'en'] as const).map((l) => (
+            <button key={l} className={`btn !px-1.5 !py-0 text-[10px] ${getLang() === l ? 'btn-active' : ''}`}
+              onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+          ))}
+        </div>
+      </div>
       <div className="flex gap-1">
         {([['fast', 'Fluide'], ['balanced', 'Équilibré'], ['high', 'Qualité']] as const).map(([q, label]) => (
           <button key={q} className={`btn flex-1 text-xs ${quality === q ? 'btn-active' : ''}`}
-            onClick={() => { set({ quality: q }); localStorage.setItem('crib:quality', q) }}>{label}</button>
+            onClick={() => { set({ quality: q }); localStorage.setItem('crib:quality', q) }}>{t(label)}</button>
         ))}
       </div>
       <label className="flex items-center gap-2 text-xs pt-1">
-        <span className="label w-16">Exposition</span>
+        <span className="label w-16">{t('Exposition')}</span>
         <input type="range" min={-1.5} max={1.5} step={0.05} value={Math.log2(exposure)} className="flex-1"
           onChange={(e) => set({ exposure: 2 ** +e.target.value, autoExposure: false })} />
         <span className="w-10 text-right">{(Math.log2(exposure) >= 0 ? '+' : '') + Math.log2(exposure).toFixed(1)}</span>
       </label>
-      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={autoExposure} onChange={(e) => set({ autoExposure: e.target.checked })} />Exposition automatique</label>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={autoExposure} onChange={(e) => set({ autoExposure: e.target.checked })} />{t('Exposition automatique')}</label>
     </div>
   )
 }
@@ -193,11 +204,11 @@ function Rooms() {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-1 text-xs">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showCeilings} onChange={(e) => set({ showCeilings: e.target.checked })} />Plafonds</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showRoof} onChange={(e) => set({ showRoof: e.target.checked })} />Toiture</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showExterior} onChange={(e) => set({ showExterior: e.target.checked })} />Terrain</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={xray} onChange={(e) => set({ xray: e.target.checked })} />Murs transparents</label>
-        <label className="col-span-2 flex items-center gap-2">Soleil<input type="range" min={0.05} max={0.95} step={0.01} value={sun} onChange={(e) => set({ sun: +e.target.value })} className="flex-1" /></label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={showCeilings} onChange={(e) => set({ showCeilings: e.target.checked })} />{t('Plafonds')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={showRoof} onChange={(e) => set({ showRoof: e.target.checked })} />{t('Toiture')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={showExterior} onChange={(e) => set({ showExterior: e.target.checked })} />{t('Terrain')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={xray} onChange={(e) => set({ xray: e.target.checked })} />{t('Murs transparents')}</label>
+        <label className="col-span-2 flex items-center gap-2">{t('Soleil')}<input type="range" min={0.05} max={0.95} step={0.01} value={sun} onChange={(e) => set({ sun: +e.target.value })} className="flex-1" /></label>
       </div>
       <Backdrop />
       <RenderSettings />
@@ -219,10 +230,10 @@ function Rooms() {
             {isOpen && (
               <div className="px-2 pb-2 space-y-2">
                 <div className="flex items-center gap-2"><span className="label w-16">Nom</span><input className="input" value={eff.name} onChange={(e) => setRoom(r.id, { name: e.target.value })} /></div>
-                <div className="flex items-center gap-2"><span className="label w-16">Murs</span><input type="color" value={eff.wallColor} onChange={(e) => setRoom(r.id, { wallColor: e.target.value })} className="h-7 w-10 bg-transparent" />
+                <div className="flex items-center gap-2"><span className="label w-16">{t('Murs')}</span><input type="color" value={eff.wallColor} onChange={(e) => setRoom(r.id, { wallColor: e.target.value })} className="h-7 w-10 bg-transparent" />
                   <div className="flex gap-1 flex-wrap">{['#f4f1ea', '#e8e4dc', '#f3e6e6', '#dfe8ee', '#e3ecdc', '#f2e8d5', '#d6cfc4', '#b8c4d0', '#9aa89a', '#3a3f4a'].map((c) => <button key={c} className="w-5 h-5 rounded border border-black/30" style={{ background: c }} onClick={() => setRoom(r.id, { wallColor: c })} />)}</div>
                 </div>
-                <div className="flex items-center gap-2"><span className="label w-16">Sol</span>
+                <div className="flex items-center gap-2"><span className="label w-16">{t('Sol')}</span>
                   <select className="input" value={eff.floor} onChange={(e) => setRoom(r.id, { floor: e.target.value as FloorMaterialId })}>
                     {Object.entries(FLOOR_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
@@ -246,13 +257,13 @@ function Catalog() {
   return (
     <div className="space-y-2">
       <input className="input" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="flex flex-wrap gap-1">{CATEGORIES.map((c) => <button key={c} className={`btn !px-2 !py-0.5 text-xs ${cat === c && !q ? 'btn-active' : ''}`} onClick={() => { setCat(c); setQ('') }}>{c}</button>)}</div>
-      {placing && <div className="text-xs text-[var(--accent)]">Cliquez sur un sol pour poser « {CATALOG[placing].name} » (Maj = plusieurs). <button className="underline" onClick={() => set({ placing: null })}>annuler</button></div>}
+      <div className="flex flex-wrap gap-1">{CATEGORIES.map((c) => <button key={c} className={`btn !px-2 !py-0.5 text-xs ${cat === c && !q ? 'btn-active' : ''}`} onClick={() => { setCat(c); setQ('') }}>{t(c)}</button>)}</div>
+      {placing && <div className="text-xs text-[var(--accent)]">Cliquez sur un sol pour poser « {CATALOG[placing].name} » (Maj = plusieurs). <button className="underline" onClick={() => set({ placing: null })}>{t('annuler')}</button></div>}
       <div className="grid grid-cols-2 gap-2">
         {list.map((e) => (
           <button key={e.id} className={`text-left rounded-lg border p-2 bg-[var(--panel-2)] hover:border-[var(--accent)] ${placing === e.id ? 'border-[var(--accent)]' : 'border-[var(--line)]'}`}
             onClick={() => { set({ placing: e.id }); if (mode === 'tour') setMode('design') }}>
-            <div className="flex items-center gap-2"><span className="w-4 h-4 rounded" style={{ background: e.color }} /><span className="text-xs font-medium leading-tight">{e.name}</span></div>
+            <div className="flex items-center gap-2"><span className="w-4 h-4 rounded" style={{ background: e.color }} /><span className="text-xs font-medium leading-tight">{t(e.name)}</span></div>
             <div className="text-[10px] text-[var(--muted)] mt-1">{e.size[0]}×{e.size[2]}×{e.size[1]} m</div>
           </button>
         ))}
@@ -267,7 +278,7 @@ function WallInspector({ wallId }: { wallId: string }) {
   const eff = plan ? effectiveLevel(plan, design, levelId) : null
   const wall = eff?.walls.find((w) => w.id === wallId)
   const level = plan?.levels.find((l) => l.id === levelId)
-  if (!eff || !wall || !level) return <div className="text-xs text-[var(--muted)]">Ce mur n’est pas sur le niveau courant.</div>
+  if (!eff || !wall || !level) return <div className="text-xs text-[var(--muted)]">{t('Ce mur n’est pas sur le niveau courant.')}</div>
   const edit = design.walls[wallId] ?? {}
   const len = Math.hypot(wall.to[0] - wall.from[0], wall.to[1] - wall.from[1])
   const isAdded = eff?.added.has(wallId)
@@ -277,11 +288,11 @@ function WallInspector({ wallId }: { wallId: string }) {
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <BrickWall size={15} className="text-[var(--accent)]" />
-        <span className="font-semibold">{wall.exterior ? 'Mur porteur' : 'Cloison'}</span>
+        <span className="font-semibold">{t(wall.exterior ? 'Mur porteur' : 'Cloison')}</span>
         <span className="text-[11px] text-[var(--muted)] ml-auto">{len.toFixed(2)} m · {isAdded ? 'ajouté' : wallId}</span>
       </div>
-      {wall.exterior && <div className="text-[11px] text-amber-300/90 bg-amber-950/40 border border-amber-900/50 rounded px-2 py-1">Mur porteur d’après le plan — à ne pas supprimer sans avis d’un professionnel.</div>}
-      <label className="flex items-center gap-2 text-xs"><span className="label w-20">Longueur</span>
+      {wall.exterior && <div className="text-[11px] text-amber-300/90 bg-amber-950/40 border border-amber-900/50 rounded px-2 py-1">{t('Mur porteur d’après le plan — à ne pas supprimer sans avis d’un professionnel.')}</div>}
+      <label className="flex items-center gap-2 text-xs"><span className="label w-20">{t('Longueur')}</span>
         <input className="input !py-0.5" type="number" step={0.01} min={0.1} value={len.toFixed(2)}
           onChange={(e) => {
             const target = parseFloat(e.target.value)
@@ -292,28 +303,28 @@ function WallInspector({ wallId }: { wallId: string }) {
               [wall.from[0] + (wall.to[0] - wall.from[0]) * k, wall.from[1] + (wall.to[1] - wall.from[1]) * k])
           }} />
         <span className="text-[var(--muted)]">m</span></label>
-      <label className="flex items-center gap-2 text-xs"><span className="label w-20">Épaisseur</span>
+      <label className="flex items-center gap-2 text-xs"><span className="label w-20">{t('Épaisseur')}</span>
         <input type="range" min={0.05} max={0.5} step={0.01} value={wall.thickness} className="flex-1"
           onChange={(e) => editWall(wallId, { thickness: +e.target.value })} />
         <span className="w-12 text-right">{Math.round(wall.thickness * 100)} cm</span></label>
-      <label className="flex items-center gap-2 text-xs"><span className="label w-20">Hauteur</span>
+      <label className="flex items-center gap-2 text-xs"><span className="label w-20">{t('Hauteur')}</span>
         <input type="range" min={0.4} max={Math.max(3.2, level.height)} step={0.05} value={H} className="flex-1"
           onChange={(e) => editWall(wallId, { height: +e.target.value })} />
         <span className="w-12 text-right">{H.toFixed(2)} m</span></label>
       {(edit.thickness !== undefined || edit.height !== undefined) && (
-        <button className="btn text-xs" onClick={() => editWall(wallId, { thickness: undefined, height: undefined })}>Rétablir les dimensions du plan</button>
+        <button className="btn text-xs" onClick={() => editWall(wallId, { thickness: undefined, height: undefined })}>{t('Rétablir les dimensions du plan')}</button>
       )}
       <div>
-        <div className="label mb-1">Percer</div>
+        <div className="label mb-1">{t('Percer')}</div>
         <div className="flex gap-1 flex-wrap">
-          {([['door', 'Porte'], ['french', 'Porte-fenêtre'], ['window', 'Fenêtre'], ['hatch', 'Passage']] as const).map(([t, label]) => (
-            <button key={t} className="btn text-xs" onClick={() => addOpening(wallId, len / 2, t)}>+ {label}</button>
+          {([['door', 'Porte'], ['french', 'Porte-fenêtre'], ['window', 'Fenêtre'], ['hatch', 'Passage']] as const).map(([kind, label]) => (
+            <button key={kind} className="btn text-xs" onClick={() => addOpening(wallId, len / 2, kind)}>+ {t(label)}</button>
           ))}
         </div>
-        {openings.length > 0 && <div className="text-[11px] text-[var(--muted)] mt-1">{openings.length} ouverture(s) dans ce mur</div>}
+        {openings.length > 0 && <div className="text-[11px] text-[var(--muted)] mt-1">{openings.length} {t('ouverture(s) dans ce mur')}</div>}
       </div>
       <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300"
-        onClick={() => removeWall(wallId)}><Trash2 size={14} />{isAdded ? 'Supprimer le mur' : 'Abattre le mur'}</button>
+        onClick={() => removeWall(wallId)}><Trash2 size={14} />{t(isAdded ? 'Supprimer le mur' : 'Abattre le mur')}</button>
     </div>
   )
 }
@@ -324,16 +335,16 @@ function OpeningInspector({ openingId }: { openingId: string }) {
   const eff = plan ? effectiveLevel(plan, design, levelId) : null
   const o = eff?.openings.find((x) => x.id === openingId)
   const wall = eff?.walls.find((w) => w.id === o?.wall)
-  if (!eff || !o || !wall) return <div className="text-xs text-[var(--muted)]">Cette ouverture n’est pas sur le niveau courant.</div>
+  if (!eff || !o || !wall) return <div className="text-xs text-[var(--muted)]">{t('Cette ouverture n’est pas sur le niveau courant.')}</div>
   const len = Math.hypot(wall.to[0] - wall.from[0], wall.to[1] - wall.from[1])
   const TYPES: [OpeningType, string][] = [['door', 'Porte'], ['french', 'Porte-fenêtre'], ['window', 'Fenêtre'], ['hatch', 'Passage'], ['glassblock', 'Pavé de verre'], ['garage', 'Porte de garage']]
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2"><DoorOpen size={15} className="text-[var(--accent)]" /><span className="font-semibold">Ouverture</span>
+      <div className="flex items-center gap-2"><DoorOpen size={15} className="text-[var(--accent)]" /><span className="font-semibold">{t('Ouverture')}</span>
         <span className="text-[11px] text-[var(--muted)] ml-auto">{eff.added.has(openingId) ? 'ajoutée' : openingId}</span></div>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-20">Type</span>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-20">{t('Type')}</span>
         <select className="input" value={o.type} onChange={(e) => editOpening(openingId, { type: e.target.value as OpeningType })}>
-          {TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}
+          {TYPES.map(([ty, l]) => <option key={ty} value={ty}>{t(l)}</option>)}
         </select></div>
       {([['width', 'Largeur', 0.4, 4], ['height', 'Hauteur', 0.4, 2.6], ['sill', 'Allège', 0, 2], ['offset', 'Position', 0, len]] as const).map(([k, label, min, max]) => (
         <label key={k} className="flex items-center gap-2 text-xs"><span className="label w-20">{label}</span>
@@ -342,7 +353,7 @@ function OpeningInspector({ openingId }: { openingId: string }) {
           <span className="w-12 text-right">{o[k].toFixed(2)} m</span></label>
       ))}
       <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300"
-        onClick={() => removeOpening(openingId)}><Trash2 size={14} />Murer / supprimer</button>
+        onClick={() => removeOpening(openingId)}><Trash2 size={14} />{t('Murer / supprimer')}</button>
     </div>
   )
 }
@@ -352,32 +363,32 @@ function RoomInspector({ roomId }: { roomId: string }) {
   const { plan, levelId, updateRoomPlan, removeRoom, design, setRoom, teleport } = useStore()
   const level = plan?.levels.find((l) => l.id === levelId)
   const room = level?.rooms.find((r) => r.id === roomId)
-  if (!room || !level) return <div className="text-xs text-[var(--muted)]">Cette pièce n’est pas sur le niveau courant.</div>
+  if (!room || !level) return <div className="text-xs text-[var(--muted)]">{t('Cette pièce n’est pas sur le niveau courant.')}</div>
   const ov = design.rooms[roomId] ?? {}
   const TYPES: [Room['type'], string][] = [['living', 'Séjour'], ['bedroom', 'Chambre'], ['kitchen', 'Cuisine'], ['bathroom', 'Salle de bain'],
     ['wc', 'WC'], ['corridor', 'Couloir'], ['stairs', 'Escalier'], ['storage', 'Rangement'], ['laundry', 'Buanderie'], ['garage', 'Garage'], ['outdoor', 'Extérieur']]
   const c = centroid(room.polygon)
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2"><LayoutGrid size={15} className="text-[var(--accent)]" /><span className="font-semibold">Pièce</span>
+      <div className="flex items-center gap-2"><LayoutGrid size={15} className="text-[var(--accent)]" /><span className="font-semibold">{t('Pièce')}</span>
         <span className="text-[11px] text-[var(--muted)] ml-auto">{polyArea(room.polygon).toFixed(1)} m²</span></div>
       <input className="input" value={ov.name ?? room.name} onChange={(e) => updateRoomPlan(roomId, { name: e.target.value })} />
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Type</span>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Type')}</span>
         <select className="input" value={room.type} onChange={(e) => updateRoomPlan(roomId, { type: e.target.value as Room['type'] })}>
-          {TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}
+          {TYPES.map(([ty, l]) => <option key={ty} value={ty}>{t(l)}</option>)}
         </select></div>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Sol</span>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Sol')}</span>
         <select className="input" value={ov.floor ?? room.floor} onChange={(e) => setRoom(roomId, { floor: e.target.value as FloorMaterialId })}>
           {Object.entries(FLOOR_LABELS).map(([id, l]) => <option key={id} value={id}>{l}</option>)}
         </select></div>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Murs</span>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Murs')}</span>
         <input type="color" className="h-7 w-10 bg-transparent" value={ov.wallColor ?? room.wallColor}
           onChange={(e) => setRoom(roomId, { wallColor: e.target.value })} />
         <label className="flex items-center gap-1 ml-2"><input type="checkbox" checked={ov.ceiling ?? room.ceiling}
-          onChange={(e) => setRoom(roomId, { ceiling: e.target.checked })} />Plafond</label></div>
-      <button className="btn w-full text-xs" onClick={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]])}>Visiter cette pièce</button>
+          onChange={(e) => setRoom(roomId, { ceiling: e.target.checked })} />{t('Plafond')}</label></div>
+      <button className="btn w-full text-xs" onClick={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]])}>{t('Visiter cette pièce')}</button>
       <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeRoom(roomId)}>
-        <Trash2 size={14} />Supprimer la pièce</button>
+        <Trash2 size={14} />{t('Supprimer la pièce')}</button>
     </div>
   )
 }
@@ -394,25 +405,25 @@ function Inspector() {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2"><input className="input" value={item.name ?? e?.name ?? ''} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} /></div>
-      <div className="flex gap-1">{(['translate', 'rotate', 'scale'] as const).map((t) => <button key={t} className={`btn flex-1 text-xs ${tool === t ? 'btn-active' : ''}`} onClick={() => setTool(t)}>{t === 'translate' ? 'Déplacer' : t === 'rotate' ? 'Tourner' : 'Échelle'}</button>)}</div>
+      <div className="flex gap-1">{(['translate', 'rotate', 'scale'] as const).map((x) => <button key={x} className={`btn flex-1 text-xs ${tool === x ? 'btn-active' : ''}`} onClick={() => setTool(x)}>{t(x === 'translate' ? 'Déplacer' : x === 'rotate' ? 'Tourner' : 'Échelle')}</button>)}</div>
       <div className="grid grid-cols-3 gap-1 text-xs">
         {(['x', 'y', 'z'] as const).map((ax, i) => (
           <label key={ax} className="flex flex-col"><span className="label">{ax}</span><input className="input" type="number" step={0.05} value={num(item.position[i])} onChange={(ev) => { const p = [...item.position] as [number, number, number]; p[i] = +ev.target.value; updateItem(item.id, { position: p }) }} /></label>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-xs"><span className="label w-16">Rotation</span><input type="range" min={-180} max={180} step={5} value={Math.round(item.rotationY * 180 / Math.PI)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} className="flex-1" /><span className="w-10 text-right">{Math.round(item.rotationY * 180 / Math.PI)}°</span></label>
-      <label className="flex items-center gap-2 text-xs"><span className="label w-16">Taille</span><input type="range" min={0.5} max={2} step={0.05} value={item.scale[0]} onChange={(ev) => { const s = +ev.target.value; updateItem(item.id, { scale: [s, s, s] }) }} className="flex-1" /><span className="w-10 text-right">{Math.round(item.scale[0] * 100)}%</span></label>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Couleur</span><input type="color" value={item.color ?? e?.color ?? '#888888'} onChange={(ev) => updateItem(item.id, { color: ev.target.value })} className="h-7 w-10 bg-transparent" />
-        {item.color && <button className="btn !py-0.5 text-xs" onClick={() => updateItem(item.id, { color: undefined })}>défaut</button>}</div>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">Niveau</span>
+      <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Rotation')}</span><input type="range" min={-180} max={180} step={5} value={Math.round(item.rotationY * 180 / Math.PI)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} className="flex-1" /><span className="w-10 text-right">{Math.round(item.rotationY * 180 / Math.PI)}°</span></label>
+      <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Taille')}</span><input type="range" min={0.5} max={2} step={0.05} value={item.scale[0]} onChange={(ev) => { const s = +ev.target.value; updateItem(item.id, { scale: [s, s, s] }) }} className="flex-1" /><span className="w-10 text-right">{Math.round(item.scale[0] * 100)}%</span></label>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Couleur')}</span><input type="color" value={item.color ?? e?.color ?? '#888888'} onChange={(ev) => updateItem(item.id, { color: ev.target.value })} className="h-7 w-10 bg-transparent" />
+        {item.color && <button className="btn !py-0.5 text-xs" onClick={() => updateItem(item.id, { color: undefined })}>{t('défaut')}</button>}</div>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Niveau')}</span>
         <select className="input" value={item.level} onChange={(ev) => { const l = plan?.levels.find((x) => x.id === ev.target.value); if (l) updateItem(item.id, { level: l.id, position: [item.position[0], l.elevation, item.position[2]] }) }}>
           {plan?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select></div>
       {e && <div className="text-[11px] text-[var(--muted)]">{e.name} · {e.size[0]}×{e.size[2]} m, h {e.size[1]} m</div>}
-      <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>Aligner contre le mur le plus proche</button>
+      <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>{t('Aligner contre le mur le plus proche')}</button>
       <div className="flex gap-1">
-        <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />Dupliquer</button>
-        <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeItem(item.id)}><Trash2 size={14} />Supprimer</button>
+        <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />{t('Dupliquer')}</button>
+        <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeItem(item.id)}><Trash2 size={14} />{t('Supprimer')}</button>
       </div>
     </div>
   )
@@ -425,8 +436,8 @@ function Scenes() {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-1 text-xs">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showSplats} onChange={(e) => set({ showSplats: e.target.checked })} />Afficher les splats</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showModel} onChange={(e) => set({ showModel: e.target.checked })} />Afficher la maquette</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={showSplats} onChange={(e) => set({ showSplats: e.target.checked })} />{t('Afficher les splats')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={showModel} onChange={(e) => set({ showModel: e.target.checked })} />{t('Afficher la maquette')}</label>
       </div>
       {scenes.length === 0 && <div className="text-xs text-[var(--muted)]">Aucune reconstruction. Allez dans <button className="underline" onClick={() => setMode('capture')}>Capture</button> pour envoyer des vidéos/photos et lancer le pipeline.</div>}
       {scenes.map((sc) => {
@@ -442,11 +453,11 @@ function Scenes() {
             {!ready && <div className="text-[11px] text-[var(--muted)]">{sc.status?.message ?? sc.status?.state}</div>}
             {ready && (
               <>
-                <div className="label">Alignement sur la maquette</div>
+                <div className="label">{t('Alignement sur la maquette')}</div>
                 <div className="flex gap-1 flex-wrap">
                   <button className={`btn text-xs ${selectedId === `scene:${sc.id}` ? 'btn-active' : ''}`} onClick={() => { select(`scene:${sc.id}`); setTool('translate'); setMode('design') }}>Gizmo</button>
                   {level && <button className="btn text-xs" title="Pose le sol estimé du splat sur le sol du niveau courant" onClick={() => setScene(sc.id, { position: [tf.position[0], level.elevation + (sc.transform?.position[1] ?? 0) * (tf.scale / (sc.transform?.scale ?? 1)), tf.position[2]] })}>Poser sur {level.name.replace('Rez-de-chaussée', 'RDC')}</button>}
-                  <button className="btn text-xs" onClick={() => setScene(sc.id, { position: sc.transform?.position ?? [0, 0, 0], rotation: [0, 0, 0], scale: sc.transform?.scale ?? 1 })}>Réinit.</button>
+                  <button className="btn text-xs" onClick={() => setScene(sc.id, { position: sc.transform?.position ?? [0, 0, 0], rotation: [0, 0, 0], scale: sc.transform?.scale ?? 1 })}>{t('Réinit.')}</button>
                   <button className="btn text-xs" onClick={() => { const c = centroidOf(tf); teleport(levelId, [c[0], c[1] + 1.6, c[2]], 0) }}>Visiter</button>
                 </div>
                 <div className="grid grid-cols-3 gap-1 text-xs">

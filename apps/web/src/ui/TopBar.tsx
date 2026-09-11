@@ -2,6 +2,7 @@ import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo
 import { useState } from 'react'
 import { useStore, type Mode, type Tool } from '../store/useStore'
 import { exportGLB, exportPlanSVG, exportProjectJSON, exportViewPNG } from '../lib/exporters'
+import { t, useLang } from '../lib/i18n'
 
 const MODES: { id: Mode; label: string; icon: React.ReactNode }[] = [
   { id: 'tour', label: 'Visite', icon: <Compass size={16} /> },
@@ -22,6 +23,7 @@ const TOOLS: { id: Tool; icon: React.ReactNode; title: string }[] = [
 
 /** Everything that leaves the app: model, plan sheet, current view, project file. */
 function ExportMenu() {
+  useLang()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
   const { plan, design, mode } = useStore()
@@ -32,22 +34,22 @@ function ExportMenu() {
   }
   return (
     <div className="relative">
-      <button className="btn flex items-center gap-1" onClick={() => setOpen(!open)} title="Exporter"><Download size={15} /></button>
+      <button className="btn flex items-center gap-1" onClick={() => setOpen(!open)} title={t('Exporter')}><Download size={15} /></button>
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-9 z-40 panel p-1 w-56 text-xs">
             <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('glb', () => exportGLB(name))}>
-              {busy === 'glb' ? 'export…' : 'Modèle 3D (.glb)'}<div className="text-[10px] text-[var(--muted)]">Blender, SketchUp, Twinmotion…</div>
+              {busy === 'glb' ? 'export…' : t('Modèle 3D (.glb)')}<div className="text-[10px] text-[var(--muted)]">{t('Blender, SketchUp, Twinmotion…')}</div>
             </button>
             <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" disabled={mode === 'plan'} onClick={() => void run('png', () => exportViewPNG(name))}>
-              Vue 3D (.png)<div className="text-[10px] text-[var(--muted)]">la vue courante, pleine résolution</div>
+              {t('Vue 3D (.png)')}<div className="text-[10px] text-[var(--muted)]">{t('la vue courante, pleine résolution')}</div>
             </button>
             <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('svg', () => exportPlanSVG(name))}>
-              Plan 2D (.svg)<div className="text-[10px] text-[var(--muted)]">vectoriel, imprimable à l’échelle</div>
+              {t('Plan 2D (.svg)')}<div className="text-[10px] text-[var(--muted)]">{t('vectoriel, imprimable à l’échelle')}</div>
             </button>
             <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('json', () => exportProjectJSON(name, { plan, design }))}>
-              Projet (.json)<div className="text-[10px] text-[var(--muted)]">plan + aménagement</div>
+              {t('Projet (.json)')}<div className="text-[10px] text-[var(--muted)]">{t('plan + aménagement')}</div>
             </button>
           </div>
         </>
@@ -57,17 +59,18 @@ function ExportMenu() {
 }
 
 export function TopBar() {
+  useLang()
   const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, renderMode } = useStore()
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto">
-      <button className="btn !px-2" onClick={togglePanel} title="Panneau"><Menu size={16} /></button>
+      <button className="btn !px-2" onClick={togglePanel} title={t('Panneau')}><Menu size={16} /></button>
       <div className="flex items-center gap-1 font-bold tracking-wide text-[var(--accent)] pr-1">CRIB</div>
-      <button className="btn flex items-center gap-1" onClick={() => useStore.setState({ projectsOpen: true })} title="Projets">
+      <button className="btn flex items-center gap-1" onClick={() => useStore.setState({ projectsOpen: true })} title={t('Projets')}>
         <FolderOpen size={15} /><span className="hidden md:inline max-w-[160px] truncate">{houses.find((h) => h.id === houseId)?.name ?? 'Projets'}</span>
       </button>
       <div className="flex gap-1">
         {MODES.map((m) => (
-          <button key={m.id} className={`btn flex items-center gap-1 ${mode === m.id ? 'btn-active' : ''}`} onClick={() => setMode(m.id)}>{m.icon}<span className="hidden sm:inline">{m.label}</span></button>
+          <button key={m.id} className={`btn flex items-center gap-1 ${mode === m.id ? 'btn-active' : ''}`} onClick={() => setMode(m.id)}>{m.icon}<span className="hidden sm:inline">{t(m.label)}</span></button>
         ))}
       </div>
       {plan && (
@@ -77,13 +80,13 @@ export function TopBar() {
             <button key={l.id} className={`btn !px-2 ${levelId === l.id ? 'btn-active' : ''}`} onClick={() => setLevel(l.id)}>{l.name.replace('Rez-de-chaussée', 'RDC')}</button>
           ))}
           {(mode === 'plan' || mode === 'design') && (
-            <button className="btn !px-1.5" title="Ajouter un niveau" onClick={() => useStore.getState().addLevel()}><Plus size={14} /></button>
+            <button className="btn !px-1.5" title={t('Ajouter un niveau')} onClick={() => useStore.getState().addLevel()}><Plus size={14} /></button>
           )}
         </div>
       )}
       {(mode === 'design' || mode === 'plan') && (
         <div className="flex gap-1 pl-2 border-l border-[var(--line)]">
-          {TOOLS.map((t) => <button key={t.id} title={t.title} className={`btn !px-2 ${tool === t.id ? 'btn-active' : ''}`} onClick={() => setTool(t.id)}>{t.icon}</button>)}
+          {TOOLS.map((tool_) => <button key={tool_.id} title={t(tool_.title)} className={`btn !px-2 ${tool === tool_.id ? 'btn-active' : ''}`} onClick={() => setTool(tool_.id)}>{tool_.icon}</button>)}
           <button className="btn !px-2" onClick={undo} disabled={!history.length} title="Annuler (Ctrl+Z)"><Undo2 size={15} /></button>
           <button className="btn !px-2" onClick={redo} disabled={!future.length} title="Rétablir (Ctrl+Y)"><Redo2 size={15} /></button>
         </div>
@@ -92,11 +95,11 @@ export function TopBar() {
         <ExportMenu />
         <button className={`btn flex items-center gap-1 ${renderMode ? 'btn-primary' : ''}`}
           onClick={() => useStore.setState({ renderMode: !renderMode })}
-          title="Rendu photoréaliste de la vue courante (path tracing)">
+          title={t('Rendu photoréaliste de la vue courante (path tracing)')}>
           <Aperture size={15} /><span className="hidden lg:inline">Rendu</span>
         </button>
-        <span className="text-xs text-[var(--muted)] hidden md:inline">{saving ? 'enregistrement…' : dirty ? 'modifié' : 'enregistré'}</span>
-        <button className={`btn !px-2 ${dirty ? 'btn-primary' : ''}`} onClick={() => void save()} title="Enregistrer"><Save size={15} /></button>
+        <span className="text-xs text-[var(--muted)] hidden md:inline">{t(saving ? 'enregistrement…' : dirty ? 'modifié' : 'enregistré')}</span>
+        <button className={`btn !px-2 ${dirty ? 'btn-primary' : ''}`} onClick={() => void save()} title={t('Enregistrer')}><Save size={15} /></button>
       </div>
     </div>
   )

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Aperture, Download, X } from 'lucide-react'
 import { useStore } from '../store/useStore'
+import { t, useLang } from '../lib/i18n'
 
 /** Progress + controls shown while the path tracer converges. */
 export function RenderHud() {
+  useLang()
   const { renderMode, renderProgress, renderBusy, renderSamples, exposure } = useStore()
   const [saved, setSaved] = useState(false)
   useEffect(() => { setSaved(false) }, [renderMode])
@@ -29,26 +31,26 @@ export function RenderHud() {
       <Aperture size={15} className="text-[var(--accent)]" />
       <div className="w-44">
         <div className="flex justify-between mb-1">
-          <span>{renderBusy ? 'préparation de la scène…' : pct >= 100 ? 'rendu terminé' : 'rendu en cours'}</span>
+          <span>{t(renderBusy ? 'préparation de la scène…' : pct >= 100 ? 'rendu terminé' : 'rendu en cours')}</span>
           <span className="text-[var(--muted)] tabular-nums">{pct}%</span>
         </div>
         <div className="h-1.5 rounded bg-[var(--line)] overflow-hidden">
           <div className="h-full bg-[var(--accent)] transition-[width] duration-200" style={{ width: `${pct}%` }} />
         </div>
       </div>
-      <label className="flex items-center gap-1 text-[var(--muted)]" title="Exposition">
+      <label className="flex items-center gap-1 text-[var(--muted)]" title={t('Exposition')}>
         EV
         <input type="range" min={-2} max={2} step={0.1} value={Math.log2(exposure)} className="w-20"
           onChange={(e) => useStore.setState({ exposure: 2 ** Number(e.target.value), autoExposure: false })} />
       </label>
       <select className="input !w-auto !py-0.5" value={renderSamples}
         onChange={(e) => useStore.setState({ renderSamples: Number(e.target.value), renderMode: false })}>
-        <option value={120}>aperçu · 120</option>
-        <option value={320}>standard · 320</option>
-        <option value={900}>fin · 900</option>
+        <option value={120}>{t('aperçu · 120')}</option>
+        <option value={320}>{t('standard · 320')}</option>
+        <option value={900}>{t('fin · 900')}</option>
       </select>
-      <button className="btn !px-2" onClick={savePng} title="Enregistrer en PNG"><Download size={14} />{saved ? ' ✓' : ''}</button>
-      <button className="btn !px-2" onClick={() => useStore.setState({ renderMode: false })} title="Quitter le rendu"><X size={14} /></button>
+      <button className="btn !px-2" onClick={savePng} title={t('Enregistrer en PNG')}><Download size={14} />{saved ? ' ✓' : ''}</button>
+      <button className="btn !px-2" onClick={() => useStore.setState({ renderMode: false })} title={t('Quitter le rendu')}><X size={14} /></button>
     </div>
   )
 }
