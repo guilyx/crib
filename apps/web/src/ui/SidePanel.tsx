@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, LayoutGrid, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { useStore, centroid, type PanelTab } from '../store/useStore'
 import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
 import { FLOOR_LABELS } from '../lib/materials'
@@ -39,6 +39,41 @@ export function SidePanel() {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Name a level, set its ceiling height and slab, or remove it. */
+function LevelSettings() {
+  const { plan, levelId, updateLevel, removeLevel, addLevel } = useStore()
+  const level = plan?.levels.find((l) => l.id === levelId)
+  const [open, setOpen] = useState(false)
+  if (!plan || !level) return null
+  return (
+    <div className="border-t border-[var(--line)] pt-2">
+      <button className="label flex items-center gap-1 w-full" onClick={() => setOpen(!open)}>
+        <Layers size={12} />Niveau — {level.name}
+        <span className="ml-auto text-[var(--muted)]">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="space-y-1 pt-1">
+          <input className="input text-xs" value={level.name} onChange={(e) => updateLevel(level.id, { name: e.target.value })} />
+          <div className="grid grid-cols-2 gap-1">
+            <label className="flex items-center gap-1 text-xs"><span className="label">Hauteur</span>
+              <input className="input !py-0.5" type="number" step={0.05} min={1.8} max={6} value={level.height}
+                onChange={(e) => updateLevel(level.id, { height: +e.target.value })} /></label>
+            <label className="flex items-center gap-1 text-xs"><span className="label">Dalle</span>
+              <input className="input !py-0.5" type="number" step={0.02} min={0} max={1} value={level.slab}
+                onChange={(e) => updateLevel(level.id, { slab: +e.target.value })} /></label>
+          </div>
+          <div className="text-[11px] text-[var(--muted)]">Altitude {level.elevation.toFixed(2)} m — les niveaux s’empilent automatiquement.</div>
+          <div className="flex gap-1">
+            <button className="btn flex-1 text-xs" onClick={() => addLevel()}>+ Ajouter un niveau</button>
+            <button className="btn text-xs !border-red-900 text-red-300" disabled={plan.levels.length < 2}
+              onClick={() => removeLevel(level.id)}>Supprimer</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -166,6 +201,7 @@ function Rooms() {
       </div>
       <Backdrop />
       <RenderSettings />
+      <LevelSettings />
       <div className="label">{level.name} — {level.rooms.length} pièces · {level.rooms.filter((r) => r.type !== 'outdoor').reduce((a, r) => a + polyArea(r.polygon), 0).toFixed(0)} m²</div>
       {level.rooms.map((r) => {
         const o = design.rooms[r.id] ?? {}
@@ -245,6 +281,17 @@ function WallInspector({ wallId }: { wallId: string }) {
         <span className="text-[11px] text-[var(--muted)] ml-auto">{len.toFixed(2)} m · {isAdded ? 'ajouté' : wallId}</span>
       </div>
       {wall.exterior && <div className="text-[11px] text-amber-300/90 bg-amber-950/40 border border-amber-900/50 rounded px-2 py-1">Mur porteur d’après le plan — à ne pas supprimer sans avis d’un professionnel.</div>}
+      <label className="flex items-center gap-2 text-xs"><span className="label w-20">Longueur</span>
+        <input className="input !py-0.5" type="number" step={0.01} min={0.1} value={len.toFixed(2)}
+          onChange={(e) => {
+            const target = parseFloat(e.target.value)
+            if (!Number.isFinite(target) || target < 0.1) return
+            // stretch the wall about its start, keeping its direction
+            const k = target / Math.max(len, 1e-6)
+            useStore.getState().moveWall(wallId, wall.from,
+              [wall.from[0] + (wall.to[0] - wall.from[0]) * k, wall.from[1] + (wall.to[1] - wall.from[1]) * k])
+          }} />
+        <span className="text-[var(--muted)]">m</span></label>
       <label className="flex items-center gap-2 text-xs"><span className="label w-20">Épaisseur</span>
         <input type="range" min={0.05} max={0.5} step={0.01} value={wall.thickness} className="flex-1"
           onChange={(e) => editWall(wallId, { thickness: +e.target.value })} />

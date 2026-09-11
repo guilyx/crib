@@ -33,14 +33,14 @@ windows, furnish in 3D, walk through it, render it.
 * **Take it elsewhere** — export the model as `.glb`, the plan as vector `.svg`, the view as `.png`,
   or the whole project as JSON.
 
-## What it does today
+## The four modes
 
 | Mode | |
 |---|---|
-| **Visite** (tour) | First-person walkthrough of the parametric model + splats. WASD/ZQSD + mouse (pointer lock) on desktop, joystick + drag-look on phones. Stairs are walkable ramps, doors are passable, walls block. Mini-map bottom right. |
-| **Design** | Dollhouse view (levels above the current one are cut away). Catalog of ~50 parametric furniture pieces (beds, sofas, kitchen units, bathroom fixtures, car…), click-to-place, move/rotate/scale gizmos with snapping, per-room wall colour & floor material (parquet, tiles, retro pattern…), ceilings/roof/terrain toggles, x-ray walls, sun slider, measuring tape, undo/redo, autosave. |
-| **Plan** | 2D SVG plan of the current level with walls, doors, windows, stairs, room areas and furniture footprints; drag furniture, double-click a room to teleport into it. |
-| **Capture** | Upload photos/videos, launch the reconstruction pipeline, follow job progress, then align the resulting splat on the model (position/rotation/scale). |
+| **Plan** | The drawing board. Trace an imported plan, draw rooms and walls on a 5 cm grid with endpoint snapping, drag walls and their endpoints, click a wall to cut a door or window, pan/zoom, live dimensions and room areas. |
+| **Design** | Dollhouse view (levels above the current one are cut away). Place furniture from the catalog, move/rotate/scale with snapping, set floors and paint per room, toggle ceilings/roof/terrain, x-ray walls, move the sun, measure, undo/redo, autosave. |
+| **Visite** (tour) | First-person walkthrough. WASD/ZQSD + mouse (pointer lock) on desktop, joystick + drag-look on phones; `F` for free flight. Stairs are ramps, doors are passable, walls block. |
+| **Capture** | Optional: upload photos/videos of a real room, run the reconstruction pipeline, follow progress, then align the resulting splat on the model. |
 
 The house in `data/houses/lrsy` was digitised by hand from the five architect drawings
 (`digitize_plan.py` → `plan.json`): 2 levels, 27 rooms, 60+ walls/openings with the real dimensions,
@@ -167,3 +167,5 @@ data/houses/<id>/
 * GLB import in the catalog, material/texture library, lighting fixtures with real light.
 * Room-scale segmentation of splats (hide the splat of a room you are re-designing).
 * PWA / offline cache of the splats, AR preview on the phone.
+* **English UI** — the interface is French today; the strings are not yet externalised.
+* Non-rectangular rooms drawn directly (walls are already free-form), stair authoring in the editor.

@@ -36,6 +36,8 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [cursor, setCursor] = useState<Vec2 | null>(null)
+  /** vertices of a room being drawn point by point (a click without a drag starts one) */
+  const [poly, setPoly] = useState<Vec2[]>([])
   const houseId = useStore((s) => s.houseId)
   const backdropId = useStore((s) => s.backdropId)
   const calibrate = useStore((s) => s.calibrate)
@@ -165,18 +167,36 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
     }
   }
 
-  const onUp = () => {
+  /** turn a closed outline into a room plus its walls */
+  const commitRoom = (pts: Vec2[]) => {
+    if (pts.length < 3) return
+    const st = useStore.getState()
+    st.addRoom(pts)
+    for (let i = 0; i < pts.length; i++) st.addWall(pts[i], pts[(i + 1) % pts.length], { thickness: 0.1 })
+    st.setTool('select')
+    setPoly([])
+  }
+
+  const onUp = (e?: React.PointerEvent) => {
+    if (drag?.kind === 'room') {
+      const moved = Math.hypot(drag.now[0] - drag.start[0], drag.now[1] - drag.start[1])
+      if (moved < 0.25) {
+        // a click rather than a drag: start (or extend) a point-by-point outline
+        const p = drag.start
+        setDrag(null)
+        if (poly.length >= 3 && Math.hypot(p[0] - poly[0][0], p[1] - poly[0][1]) < 0.35) commitRoom(poly)
+        else setPoly([...poly, p])
+        return
+      }
+    }
+    void e
     if (drag?.kind === 'room') {
       const [a, b] = [drag.start, drag.now]
       const w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1])
       if (w > 0.5 && h > 0.5) {
         const x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1])
-        const poly: Vec2[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-        const st = useStore.getState()
-        st.addRoom(poly)
-        // a room you draw comes with its four walls, which is what "draw a room" means
-        for (let i = 0; i < 4; i++) st.addWall(poly[i], poly[(i + 1) % 4], { thickness: 0.1 })
-        st.setTool('select')
+        // a room you draw comes with its walls, which is what "draw a room" means
+        commitRoom([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
       }
     }
     setDrag(null)
@@ -190,13 +210,23 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
     setView({ x: p[0] - (p[0] - view.x) * k, y: p[1] - (p[1] - view.y) * k, w: view.w * k, h: view.h * k })
   }
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!poly.length) return
+      if (e.key === 'Enter') commitRoom(poly)
+      if (e.key === 'Escape') setPoly([])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   const draft = useStore.getState().wallDraft
   const roomRect = drag?.kind === 'room' ? drag : null
 
   return (
     <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-full select-none"
       style={{ touchAction: 'none', cursor: tool === 'select' ? 'default' : 'crosshair' }}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => onUp()}
       onWheel={onWheel} onContextMenu={(e) => e.preventDefault()}>
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
@@ -283,6 +313,15 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         <rect x={Math.min(roomRect.start[0], roomRect.now[0])} y={Math.min(roomRect.start[1], roomRect.now[1])}
           width={Math.abs(roomRect.now[0] - roomRect.start[0])} height={Math.abs(roomRect.now[1] - roomRect.start[1])}
           fill="rgba(79,179,255,0.18)" stroke="#4fb3ff" strokeWidth={px(1.5)} />
+      )}
+      {poly.length > 0 && (
+        <g>
+          <polyline points={[...poly, ...(cursor ? [cursor] : [])].map((p) => p.join(',')).join(' ')}
+            fill="rgba(79,179,255,0.12)" stroke="#4fb3ff" strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`} />
+          {poly.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={px(i === 0 ? 5 : 3.5)} fill="#4fb3ff" />)}
+          <text x={poly[0][0]} y={poly[0][1] - 0.3} textAnchor="middle" fill="#4fb3ff" fontSize={view.w / 70}
+            style={{ pointerEvents: 'none' }}>{poly.length < 3 ? 'cliquez les angles' : 'Entrée ou 1er point pour fermer'}</text>
+        </g>
       )}
       {calibrate.a && (
         <g>

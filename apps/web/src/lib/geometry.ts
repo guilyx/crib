@@ -207,8 +207,14 @@ export function roofGeometry(plan: HousePlan) {
 
 export function groundGeometry(plan: HousePlan) {
   const { width, depth } = plan.footprint
+  // Punch the ground where the building actually stands. Using the abstract footprint rectangle
+  // left a hole around anything drawn by hand, showing the sky through the lawn.
+  const ground = plan.levels[0]
+  const building: Vec2[][] = ground?.rooms.length
+    ? ground.rooms.map((r) => r.polygon)
+    : [[[0, 0], [width, 0], [width, depth], [0, depth]]]
   // a project without a driveway has no hole for one — an empty polygon would crash Path
-  const holes: Vec2[][] = [[[0, 0], [width, 0], [width, depth], [0, depth]], plan.site.driveway]
+  const holes: Vec2[][] = [...building, plan.site.driveway]
   const s = new THREE.Shape(plan.site.lot.map(v2))
   for (const h of holes) if (h.length >= 3) s.holes.push(new THREE.Path(h.map(v2)))
   const g = new THREE.ShapeGeometry(s)
