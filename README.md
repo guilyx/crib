@@ -1,16 +1,37 @@
 # CRIB
 
-**Your house as a digital twin.** CRIB turns a set of photos / walkthrough videos (and optionally the
-architect's floor plans) of a house into an explorable 3D model you can tour on a laptop or a phone,
-then furnish, repaint and re-floor it — an interior-design sandbox on top of a Gaussian-splat capture.
+**Draw your home, furnish it, and render it photoreal — entirely on your own machine.**
 
-```
-apps/web/      React + three.js app (tour · design · plan · capture)          pnpm dev
-backend/       FastAPI API + reconstruction pipeline (COLMAP → gsplat)       uv run crib-api
-data/houses/   one folder per house: plan.json, design.json, photos, plans, scenes
-```
+CRIB is a local-first interior design app. Trace an existing floor plan (or draw from scratch),
+knock walls through, furnish room by room, walk inside it, and produce a path-traced image. No
+account, no cloud, no upload: the API, the renderer and the reconstruction pipeline all run on your
+laptop, and your plans and photos never leave it.
 
-<p align="center"><a href="docs/promo.mp4"><img src="docs/promo-poster.jpg" width="720" alt="CRIB promo video"></a><br><sub>▶ <a href="docs/promo.mp4">docs/promo.mp4</a> — 52 s, recorded from the app in <code>?demo</code> mode</sub></p>
+https://github.com/guilyx/crib/raw/main/docs/demo-app.mp4
+
+[▶ 55-second demo](docs/demo-app.mp4) — import a plan, set its scale, trace the rooms, cut doors and
+windows, furnish in 3D, walk through it, render it.
+
+| Draw | Furnish | Render |
+|---|---|---|
+| ![plan editor](docs/shot-plan.png) | ![design](docs/shot-design.png) | ![render](docs/shot-render.png) |
+
+## What it does
+
+* **Trace a plan** — import the estate agent's PDF export or a photo of the architect's drawing,
+  pick two points on a known length, type the distance, and draw the building over it to the
+  centimetre.
+* **Author the building** — rooms, walls, doors, windows, levels. Knock a wall through, thicken it,
+  move an endpoint, add a storey. One undo history across the whole project.
+* **Furnish** — 50+ parametric pieces that need no downloads, snapping their backs to walls; floor
+  materials and wall colours per room; a measuring tape.
+* **See it properly** — a real-time PBR view with image-based lighting and ambient occlusion, and a
+  progressive path-traced render with real bounce light, camera-metered exposure and PNG export.
+* **Walk it** — first-person on desktop or phone, with a free-fly camera when you want it.
+* **Keep your photos** — an optional pipeline turns phone photos or video of a real room into a
+  Gaussian splat you can place inside the model (see *Reconstruction pipeline*).
+* **Take it elsewhere** — export the model as `.glb`, the plan as vector `.svg`, the view as `.png`,
+  or the whole project as JSON.
 
 ## What it does today
 

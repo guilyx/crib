@@ -119,30 +119,32 @@ export function PathTrace() {
     if (pt.samples >= targetSamples) return
     pt.renderSample()
 
-    // Meter the frame like a camera: a room lit only through its windows is genuinely dark in
-    // absolute terms, and a photograph of it is not. Once a few samples are in, read the centre of
-    // the render, and set the exposure so the average lands on middle grey.
+    // Meter the frame like a camera. A mean over the centre exposes for whatever is in the middle
+    // — usually the window — and crushes the room to black, so take a low percentile of the
+    // luminance across a wide patch instead: bright windows are a small part of it.
     if (!metered.current && pt.samples >= 6) {
       metered.current = true
       try {
         const t = pt.target
-        const n = 96
-        const x = Math.max(0, Math.floor(t.width / 2 - n / 2))
-        const y = Math.max(0, Math.floor(t.height / 2 - n / 2))
-        const buf = new Float32Array(n * n * 4)
-        gl.readRenderTargetPixels(t, x, y, n, n, buf)
-        let sum = 0
-        let count = 0
-        for (let i = 0; i < n * n; i++) {
-          const w = buf[i * 4 + 3] || 1 // the tracer accumulates colour * samples in alpha
-          const l = (buf[i * 4] * 0.2126 + buf[i * 4 + 1] * 0.7152 + buf[i * 4 + 2] * 0.0722) / w
-          if (Number.isFinite(l)) { sum += l; count++ }
+        const w = Math.min(512, t.width)
+        const h = Math.min(512, t.height)
+        const x = Math.max(0, Math.floor((t.width - w) / 2))
+        const y = Math.max(0, Math.floor((t.height - h) / 2))
+        const buf = new Float32Array(w * h * 4)
+        gl.readRenderTargetPixels(t, x, y, w, h, buf)
+        const lums: number[] = []
+        for (let i = 0; i < w * h; i += 3) {
+          const a = buf[i * 4 + 3] || 1
+          const l = (buf[i * 4] * 0.2126 + buf[i * 4 + 1] * 0.7152 + buf[i * 4 + 2] * 0.0722) / a
+          if (Number.isFinite(l)) lums.push(l)
         }
-        const mean = count ? sum / count : 0.18
-        const gain = Math.min(24, Math.max(0.4, 0.22 / Math.max(mean, 1e-4)))
+        lums.sort((p, q) => p - q)
+        const pick = lums.length ? lums[Math.floor(lums.length * 0.45)] : 0.18
+        const gain = Math.min(30, Math.max(0.5, 0.16 / Math.max(pick, 1e-4)))
         useStore.setState({ renderGain: gain })
       } catch { /* metering is best-effort */ }
     }
+
     // Monte-Carlo noise falls as 1/sqrt(samples): smooth hard early so the preview is readable,
     // then back off so the converged render keeps its detail.
     const d = denoiser.current
