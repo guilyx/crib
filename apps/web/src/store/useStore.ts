@@ -244,7 +244,9 @@ export const useStore = create<State>((set, get) => {
         if (s) { pos = [s.position[0], position[1], s.position[1]]; rotationY = s.rotationY }
       }
       commit((d) => {
-        d.items.push({ id, catalog: catalogId, level: get().levelId, position: pos, rotationY, scale: [1, 1, 1], name: entry?.name })
+        // no name stored: the catalog name is shown (and translated) at render, and the user can
+        // still override it per item
+        d.items.push({ id, catalog: catalogId, level: get().levelId, position: pos, rotationY, scale: [1, 1, 1] })
         return d
       })
       set({ selectedId: id, panelTab: 'inspector' })
@@ -324,10 +326,30 @@ export const useStore = create<State>((set, get) => {
       set({ selectedId: `wall:${id}`, panelTab: 'inspector' })
       return id
     },
+    /** Move a wall and take the rooms with it: a room's outline and the walls around it are two
+     *  views of the same corner, so dragging one must not leave the floor behind. */
     moveWall: (wallId, from, to) => commitPlan((p) => {
       for (const l of p.levels) {
         const w = l.walls.find((x) => x.id === wallId)
-        if (w) { w.from = from; w.to = to }
+        if (!w) continue
+        const moves: [Vec2, Vec2][] = [[w.from, from], [w.to, to]]
+        w.from = from
+        w.to = to
+        for (const [old, next] of moves) {
+          if (Math.hypot(old[0] - next[0], old[1] - next[1]) < 1e-9) continue
+          for (const room of l.rooms) {
+            for (const pt of room.polygon) {
+              if (Math.hypot(pt[0] - old[0], pt[1] - old[1]) < 0.02) { pt[0] = next[0]; pt[1] = next[1] }
+            }
+          }
+          // other walls that shared the corner keep sharing it
+          for (const other of l.walls) {
+            if (other.id === wallId) continue
+            for (const end of ['from', 'to'] as const) {
+              if (Math.hypot(other[end][0] - old[0], other[end][1] - old[1]) < 0.02) other[end] = [next[0], next[1]]
+            }
+          }
+        }
       }
     }),
     editOpening: (openingId, patch) => commitPlan((p) => {

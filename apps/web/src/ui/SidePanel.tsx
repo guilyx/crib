@@ -404,7 +404,7 @@ function Inspector() {
   const num = (v: number) => Math.round(v * 100) / 100
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2"><input className="input" value={item.name ?? e?.name ?? ''} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} /></div>
+      <div className="flex items-center gap-2"><input className="input" value={item.name ?? (e ? t(e.name) : '')} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} /></div>
       <div className="flex gap-1">{(['translate', 'rotate', 'scale'] as const).map((x) => <button key={x} className={`btn flex-1 text-xs ${tool === x ? 'btn-active' : ''}`} onClick={() => setTool(x)}>{t(x === 'translate' ? 'Déplacer' : x === 'rotate' ? 'Tourner' : 'Échelle')}</button>)}</div>
       <div className="grid grid-cols-3 gap-1 text-xs">
         {(['x', 'y', 'z'] as const).map((ax, i) => (
@@ -419,7 +419,7 @@ function Inspector() {
         <select className="input" value={item.level} onChange={(ev) => { const l = plan?.levels.find((x) => x.id === ev.target.value); if (l) updateItem(item.id, { level: l.id, position: [item.position[0], l.elevation, item.position[2]] }) }}>
           {plan?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select></div>
-      {e && <div className="text-[11px] text-[var(--muted)]">{e.name} · {e.size[0]}×{e.size[2]} m, h {e.size[1]} m</div>}
+      {e && <div className="text-[11px] text-[var(--muted)]">{t(e.name)} · {e.size[0]}×{e.size[2]} m, h {e.size[1]} m</div>}
       <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>{t('Aligner contre le mur le plus proche')}</button>
       <div className="flex gap-1">
         <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />{t('Dupliquer')}</button>

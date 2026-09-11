@@ -107,6 +107,14 @@ const EN: Record<string, string> = {
   'pièce (placement auto)': 'room (auto placement)', 'degré SH': 'SH degree',
   'Astuce : utilisez l’outil Mesurer sur une porte (0,80 m) ou une pièce connue pour trouver l’échelle.':
     'Tip: measure a door (0.80 m) or a known room to work out the scale.',
+  '(optionnel) Importez une image de plan dans le panneau, puis « Calibrer l’échelle ».':
+    '(optional) Import a plan image in the panel, then “Set the scale”.',
+  'Outil': 'Tool',
+  ': glissez un rectangle par pièce (les murs suivent).': ': drag a rectangle per room (the walls follow).',
+  'Passez en': 'Switch to', 'pour meubler, puis': 'to furnish, then',
+  'pour une image photoréaliste.': 'for a photoreal image.',
+  'P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler':
+    'P room · W wall · O opening · G/R/S move, rotate, scale · M measure · Ctrl+Z undo',
   // misc
   'Chargement…': 'Loading…', 'ok': 'ok', 'annuler': 'cancel', 'Rechercher': 'Search',
   'Aucune ouverture': 'No opening',

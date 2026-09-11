@@ -46,7 +46,7 @@ export function Welcome() {
           </button>
         </div>
         <div className="text-xs text-[var(--muted)] flex items-center gap-2">
-          <Keyboard size={14} />P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler
+          <Keyboard size={14} />{t('P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler')}
         </div>
       </div>
     </div>
@@ -65,9 +65,9 @@ export function EmptyHint() {
       <button className="absolute top-1 right-1 text-[var(--muted)]" onClick={() => setClosed(true)}><X size={13} /></button>
       <div className="font-semibold mb-1">{t('Ce projet est vide — trois étapes :')}</div>
       <ol className="space-y-1 text-[var(--muted)]">
-        <li><b className="text-[var(--text)]">1.</b> (optionnel) Importez une image de plan dans le panneau, puis « Calibrer l’échelle ».</li>
-        <li><b className="text-[var(--text)]">2.</b> Outil <button className={`btn !py-0 !px-1 ${tool === 'room' ? 'btn-active' : ''}`} onClick={() => { setTool('room'); useStore.setState({ mode: 'plan' }) }}>Pièce</button> : glissez un rectangle par pièce (les murs suivent).</li>
-        <li><b className="text-[var(--text)]">3.</b> Passez en <b className="text-[var(--text)]">Design</b> pour meubler, puis <b className="text-[var(--text)]">Rendu</b> pour une image photoréaliste.</li>
+        <li><b className="text-[var(--text)]">1.</b> {t('(optionnel) Importez une image de plan dans le panneau, puis « Calibrer l’échelle ».')}</li>
+        <li><b className="text-[var(--text)]">2.</b> {t('Outil')} <button className={`btn !py-0 !px-1 ${tool === 'room' ? 'btn-active' : ''}`} onClick={() => { setTool('room'); useStore.setState({ mode: 'plan' }) }}>{t('Pièce')}</button>{t(': glissez un rectangle par pièce (les murs suivent).')}</li>
+        <li><b className="text-[var(--text)]">3.</b> {t('Passez en')} <b className="text-[var(--text)]">{t('Design')}</b> {t('pour meubler, puis')} <b className="text-[var(--text)]">{t('Rendu')}</b> {t('pour une image photoréaliste.')}</li>
       </ol>
     </div>
   )
