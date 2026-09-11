@@ -205,7 +205,7 @@ function RenderSettings() {
 }
 
 function Rooms() {
-  const { plan, levelId, design, setRoom, teleport, hoverRoomId, setHoverRoom, showCeilings, showRoof, showExterior, xray, sun, set } = useStore()
+  const { plan, levelId, design, setRoom, teleport, hoverRoomId, setHoverRoom, showCeilings, showRoof, showExterior, xray, sun, lights, set } = useStore()
   const level = plan?.levels.find((l) => l.id === levelId)
   const [open, setOpen] = useState<string | null>(null)
   if (!plan || !level) return null
@@ -216,6 +216,11 @@ function Rooms() {
         <label className="flex items-center gap-2"><input type="checkbox" checked={showRoof} onChange={(e) => set({ showRoof: e.target.checked })} />{t('Toiture')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={showExterior} onChange={(e) => set({ showExterior: e.target.checked })} />{t('Terrain')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={xray} onChange={(e) => set({ xray: e.target.checked })} />{t('Murs transparents')}</label>
+        <label className="col-span-2 flex items-center gap-2">{t('Lumières')}
+          <select className="input !py-0.5" value={lights} onChange={(e) => set({ lights: e.target.value as 'auto' | 'on' | 'off' })}>
+            <option value="auto">{t('auto')}</option><option value="on">{t('allumées')}</option><option value="off">{t('éteintes')}</option>
+          </select>
+        </label>
         <label className="col-span-2 flex items-center gap-2">{t('Soleil')}<input type="range" min={0.05} max={0.95} step={0.01} value={sun} onChange={(e) => set({ sun: +e.target.value })} className="flex-1" /></label>
       </div>
       <Backdrop />

@@ -2,15 +2,58 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Gizmo } from './Gizmo'
 import { useStore } from '../store/useStore'
-import { CATALOG, type CatalogEntry } from '../lib/catalog'
+import { CATALOG, type CatalogEntry, type Material } from '../lib/catalog'
 import type { DesignItem } from '../lib/types'
 import type { ThreeEvent } from '@react-three/fiber'
 
-const matCache = new Map<string, THREE.MeshStandardMaterial>()
-function mat(color: string, rough = 0.7) {
-  const k = `${color}|${rough}`
-  let m = matCache.get(k)
-  if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02 }); matCache.set(k, m) }
+const matCache = new Map<string, THREE.Material>()
+
+/**
+ * Furniture finishes. Flat colours are what makes a 3D room look like a diagram; upholstery with
+ * sheen, wood with a little clear coat, brushed metal and glossy ceramic are what make it look
+ * photographed — and they cost nothing at runtime.
+ */
+function mat(color: string, rough = 0.7, kind: Material = 'matte'): THREE.Material {
+  const key = `${color}|${rough}|${kind}`
+  const hit = matCache.get(key)
+  if (hit) return hit
+  const c = new THREE.Color(color)
+  let m: THREE.Material
+  switch (kind) {
+    case 'fabric':
+      m = new THREE.MeshPhysicalMaterial({
+        color, roughness: 0.96, metalness: 0, envMapIntensity: 0.75,
+        sheen: 0.55, sheenRoughness: 0.8, sheenColor: c.clone().lerp(new THREE.Color('#ffffff'), 0.45),
+      })
+      break
+    case 'wood':
+      m = new THREE.MeshPhysicalMaterial({
+        color, roughness: 0.45, metalness: 0, envMapIntensity: 1,
+        clearcoat: 0.3, clearcoatRoughness: 0.35,
+      })
+      break
+    case 'metal':
+      m = new THREE.MeshStandardMaterial({ color, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.3 })
+      break
+    case 'ceramic':
+      m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.08, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.3 })
+      break
+    case 'glass':
+      m = new THREE.MeshPhysicalMaterial({ color: '#eaf2ff', roughness: 0.04, metalness: 0, transmission: 0.94, thickness: 0.01, ior: 1.5 })
+      break
+    case 'screen':
+      m = new THREE.MeshPhysicalMaterial({ color: '#0a0c11', roughness: 0.14, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 })
+      break
+    case 'gloss':
+      m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.2, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 1.2 })
+      break
+    case 'plant':
+      m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, sheen: 0.3, sheenRoughness: 0.5, envMapIntensity: 0.9 })
+      break
+    default:
+      m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, envMapIntensity: 0.9 })
+  }
+  matCache.set(key, m)
   return m
 }
 
@@ -20,7 +63,9 @@ export function CatalogModel({ entry, color }: { entry: CatalogEntry; color?: st
     <group>
       {entry.parts.map((p, i) => {
         const c = p.tint ? tint : (p.color ?? '#999')
-        const m = c.startsWith('rgba') ? new THREE.MeshStandardMaterial({ color: '#000', transparent: true, opacity: 0.15 }) : mat(c, p.rough ?? 0.7)
+        const m = c.startsWith('rgba')
+          ? new THREE.MeshStandardMaterial({ color: '#000', transparent: true, opacity: 0.15 })
+          : mat(c, p.rough ?? 0.7, p.mat ?? 'matte')
         return p.kind === 'box' ? (
           <mesh key={i} position={p.pos} material={m} castShadow receiveShadow><boxGeometry args={p.size} /></mesh>
         ) : (

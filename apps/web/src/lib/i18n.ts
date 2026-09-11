@@ -38,7 +38,7 @@ const EN: Record<string, string> = {
   'Fluide': 'Fast', 'Équilibré': 'Balanced', 'Qualité': 'Quality', 'Exposition': 'Exposure',
   'Exposition automatique': 'Auto exposure',
   'rendu en cours': 'rendering', 'rendu terminé': 'render complete', 'préparation de la scène…': 'preparing the scene…',
-  'aperçu · 120': 'preview · 120', 'standard · 320': 'standard · 320', 'fin · 900': 'fine · 900',
+  'aperçu · 150 (~45 s)': 'preview · 150 (~45 s)', 'standard · 500 (~2 min)': 'standard · 500 (~2 min)', 'fin · 1500 (~7 min)': 'fine · 1500 (~7 min)',
   'Enregistrer en PNG': 'Save as PNG', 'Quitter le rendu': 'Exit render',
   // inspector — walls & openings
   'Mur porteur': 'Load-bearing wall', 'Cloison': 'Partition', 'Ouverture': 'Opening',
@@ -119,6 +119,7 @@ const EN: Record<string, string> = {
   'lecture du plan…': 'reading the plan…',
   'Détecte murs, pièces et ouvertures sur le plan importé': 'Detects walls, rooms and openings on the imported plan',
   'calibrez d’abord le plan de référence': 'calibrate the reference plan first',
+  'Lumières': 'Lights', 'auto': 'auto', 'allumées': 'on', 'éteintes': 'off',
   // misc
   'Chargement…': 'Loading…', 'ok': 'ok', 'annuler': 'cancel', 'Rechercher': 'Search',
   'Aucune ouverture': 'No opening',

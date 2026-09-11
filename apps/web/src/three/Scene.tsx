@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore'
 import { House } from './House'
 import { Furniture } from './Furniture'
 import { Splats } from './Splat'
+import { Fixtures } from './Fixtures'
 import { FirstPersonControls, OrbitView } from './Controls'
 import { DemoRig } from './DemoRig'
 import { Post, Rendering } from './Rendering'
@@ -52,6 +53,7 @@ export function Scene() {
       <Rendering />
       <Suspense fallback={null}>
         {showModel && <House />}
+        <Fixtures />
         <Furniture />
         <Splats />
         <Measure />

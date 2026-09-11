@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Sky } from '@react-three/drei'
 import { EffectComposer, SSAO, Bloom, SMAA } from '@react-three/postprocessing'
 import { BlendFunction } from 'postprocessing'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { skyEnvironment, sunDirection } from '../lib/sky'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useStore } from '../store/useStore'
 import type { Level } from '../lib/types'
@@ -12,29 +12,40 @@ import { effectiveLevel } from '../lib/structure'
 import { placeOpenings } from '../lib/geometry'
 
 /**
- * Image-based lighting. A prefiltered RoomEnvironment stands in for the bounce light of a real
- * interior: without it every PBR surface falls back to flat direct lighting and the rooms read as
- * CAD. Generated in-process, so nothing is downloaded and it works offline.
+ * Image-based lighting from the same physical sky the path tracer uses, prefiltered for real-time
+ * shading. Ambient light in a room is sky light: taking it from the actual sky means the editor
+ * and the final render agree on colour, and the cool-from-above / warm-from-the-ground split that
+ * makes surfaces read as real comes out for free.
  */
 function IBL() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const sun = useStore((s) => s.sun)
+  const rendering = useStore((s) => s.renderMode)
   useEffect(() => {
+    if (rendering) return  // the tracer installs its own, unfiltered environment
+    // the sun is the directional light below; the map carries sky and ground bounce only
+    const sky = skyEnvironment(sunDirection(sun), { size: 256, sunDisc: false, normalize: true, neutralize: 0.62 })
     const pmrem = new THREE.PMREMGenerator(gl)
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04)
+    const env = pmrem.fromEquirectangular(sky)
     scene.environment = env.texture
-    return () => { env.dispose(); pmrem.dispose(); scene.environment = null }
-  }, [gl, scene])
-  useEffect(() => {
-    scene.environmentIntensity = 0.18 + 0.32 * Math.max(0, Math.sin(sun * Math.PI))
-  }, [scene, sun])
+    scene.environmentIntensity = 0.22 + 0.5 * Math.max(0, Math.sin(sun * Math.PI))
+    return () => {
+      env.dispose()
+      pmrem.dispose()
+      sky.dispose()
+      scene.environment = null
+    }
+  }, [gl, scene, sun, rendering])
   return null
 }
 
 /** Sun + sky, with the shadow camera fitted to the house so the shadow map is not wasted on empty ground. */
 function Sun() {
   const sun = useStore((s) => s.sun)
+  // the path tracer works in the sky model's radiance units, where the sun is far brighter than a
+  // raster key light
+  const rendering = useStore((s) => s.renderMode)
   const plan = useStore((s) => s.plan)
   const quality = useStore((s) => s.quality)
   const ang = sun * Math.PI
@@ -48,7 +59,7 @@ function Sun() {
     <>
       <directionalLight
         position={[cx + dir.x, dir.y, cz + dir.z]} target-position={[cx, 0, cz]}
-        intensity={1.5 * (0.12 + 0.88 * day)} color={day > 0.35 ? '#fff6e8' : '#ffd9b0'}
+        intensity={(rendering ? 7.5 : 1.5) * (0.12 + 0.88 * day)} color={day > 0.35 ? '#fff6e8' : '#ffd9b0'}
         castShadow shadow-mapSize={[res, res]} shadow-bias={-0.0002} shadow-normalBias={0.035}>
         <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 1, 140]} />
       </directionalLight>

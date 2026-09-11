@@ -52,6 +52,7 @@ interface State {
   showSplats: boolean
   showPhotosInRooms: boolean
   xray: boolean
+  lights: 'auto' | 'on' | 'off' // ceiling fittings; auto turns them on as the sun drops
   quality: Quality
   exposure: number
   autoExposure: boolean
@@ -64,6 +65,7 @@ interface State {
   renderProgress: number
   renderBusy: boolean
   renderGain: number // metered exposure gain for the path-traced view
+  denoise: boolean
   sun: number // 0..1 time of day
   spawn: Spawn | null
   placing: string | null // catalog id being placed by clicking on a floor
@@ -165,10 +167,10 @@ export const useStore = create<State>((set, get) => {
     mode: 'tour', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
     panelTab: 'rooms', projectsOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
-    showPhotosInRooms: true, xray: false, sun: 0.45,
+    showPhotosInRooms: true, xray: false, lights: 'auto', sun: 0.45,
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
     backdropId: null, calibrate: { a: null, b: null }, generating: false,
-    renderMode: false, renderSamples: 320, renderProgress: 0, renderBusy: false, renderGain: 1, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
+    renderMode: false, renderSamples: 500, renderProgress: 0, renderBusy: false, renderGain: 1, denoise: true, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
     measure: { a: null, b: null }, pointerLocked: false,
 
     init: async () => {

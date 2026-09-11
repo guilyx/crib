@@ -45,9 +45,9 @@ export function RenderHud() {
       </label>
       <select className="input !w-auto !py-0.5" value={renderSamples}
         onChange={(e) => useStore.setState({ renderSamples: Number(e.target.value), renderMode: false })}>
-        <option value={120}>{t('aperçu · 120')}</option>
-        <option value={320}>{t('standard · 320')}</option>
-        <option value={900}>{t('fin · 900')}</option>
+        <option value={150}>{t('aperçu · 150 (~45 s)')}</option>
+        <option value={500}>{t('standard · 500 (~2 min)')}</option>
+        <option value={1500}>{t('fin · 1500 (~7 min)')}</option>
       </select>
       <button className="btn !px-2" onClick={savePng} title={t('Enregistrer en PNG')}><Download size={14} />{saved ? ' ✓' : ''}</button>
       <button className="btn !px-2" onClick={() => useStore.setState({ renderMode: false })} title={t('Quitter le rendu')}><X size={14} /></button>

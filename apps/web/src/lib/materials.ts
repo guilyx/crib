@@ -131,14 +131,41 @@ function tiles(ctx: CanvasRenderingContext2D, s: number, color: string, grout: s
   }
 }
 
+/**
+ * Smooth, multi-octave value noise — not per-pixel random.
+ *
+ * White noise looks fine as a colour map and catastrophic as a height field: deriving a normal map
+ * from it makes every texel its own micro-facet, which reads as permanent grain on walls (and
+ * survives any amount of path tracing, because it is real geometry detail, not sampling noise).
+ * Real plaster undulates over centimetres, so the noise is built from a few smooth octaves.
+ */
 function noise(ctx: CanvasRenderingContext2D, s: number, color: string, amount: number, seed = 11) {
-  const r = rnd(seed)
   ctx.fillStyle = color
   ctx.fillRect(0, 0, s, s)
+  const field = new Float32Array(s * s)
+  let weight = 0
+  for (const [cells, gain] of [[4, 1], [8, 0.55], [16, 0.3], [32, 0.16]] as const) {
+    const r = rnd(seed + cells)
+    const grid = new Float32Array((cells + 1) * (cells + 1))
+    for (let i = 0; i < grid.length; i++) grid[i] = r() - 0.5
+    const step = s / cells
+    for (let y = 0; y < s; y++) {
+      const gy = y / step, y0 = Math.floor(gy), fy = gy - y0
+      const sy = fy * fy * (3 - 2 * fy)
+      for (let x = 0; x < s; x++) {
+        const gx = x / step, x0 = Math.floor(gx), fx = gx - x0
+        const sx = fx * fx * (3 - 2 * fx)
+        const a = grid[y0 * (cells + 1) + x0], b = grid[y0 * (cells + 1) + x0 + 1]
+        const c = grid[(y0 + 1) * (cells + 1) + x0], d = grid[(y0 + 1) * (cells + 1) + x0 + 1]
+        field[y * s + x] += gain * ((a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy)
+      }
+    }
+    weight += gain
+  }
   const img = ctx.getImageData(0, 0, s, s)
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = (r() - 0.5) * amount
-    img.data[i] += v; img.data[i + 1] += v; img.data[i + 2] += v
+  for (let i = 0; i < s * s; i++) {
+    const v = (field[i] / weight) * amount
+    img.data[i * 4] += v; img.data[i * 4 + 1] += v; img.data[i * 4 + 2] += v
   }
   ctx.putImageData(img, 0, 0)
 }
@@ -155,14 +182,14 @@ export function floorTexture(id: FloorMaterialId): THREE.Texture {
       c.fillStyle = 'rgba(230,200,160,0.55)'
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) c.fillRect(i * t + 4, j * t + 4, t - 8, t - 8)
     })
-    case 'concrete': return canvasTexture(id, 256, 3, (c, s) => noise(c, s, '#9a9a96', 40))
-    case 'carpet': return canvasTexture(id, 256, 1, (c, s) => noise(c, s, '#b9a98f', 24, 9))
+    case 'concrete': return canvasTexture(id, 512, 3, (c, s) => noise(c, s, '#9a9a96', 34))
+    case 'carpet': return canvasTexture(id, 512, 1.2, (c, s) => noise(c, s, '#b9a98f', 20, 9))
     case 'stone': return canvasTexture(id, 512, 1.5, (c, s) => tiles(c, s, '#a89f92', '#7d766c', 3, 26, 21))
   }
 }
 
 export function wallTexture(): THREE.Texture {
-  return canvasTexture('wall', 128, 1, (c, s) => noise(c, s, '#ffffff', 10, 4))
+  return canvasTexture('wall', 256, 2.5, (c, s) => noise(c, s, '#ffffff', 7, 4))
 }
 
 export const materials = {
@@ -227,7 +254,7 @@ export function wallMaterial(color: string, opts: { xray?: boolean } = {}): THRE
   const m = new THREE.MeshStandardMaterial({
     color,
     map: wallTexture(),
-    normalMap: derivedNormal('wall', 0.8) ?? undefined,
+    normalMap: derivedNormal('wall', 0.35) ?? undefined,
     roughness: 0.95,
     metalness: 0,
     envMapIntensity: 0.9,

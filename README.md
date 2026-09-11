@@ -96,18 +96,33 @@ levels above the one you are working on.
 
 ## Rendering
 
-Two paths share one scene:
+Two renderers share one scene, one sky and one set of materials, so the editor previews what the
+final image will look like.
 
-* **Real time** — PBR materials whose normal and roughness maps are derived from the procedural
-  textures, image-based lighting from a prefiltered `RoomEnvironment` (generated in-process, no
-  asset downloads), a sun fitted to the footprint, soft area lights just inside every window,
-  screen-space ambient occlusion, bloom and ACES tone mapping with auto exposure. Three quality
-  presets (*Fluide / Équilibré / Qualité*).
-* **Rendu** (the aperture button) — a progressive **path trace** of the current view via
-  `three-gpu-pathtracer`: real bounce light, soft shadows and glossy reflections, converging in a
-  few seconds on a laptop GPU. Exposure is metered from the frame like a camera, an edge-aware
-  denoiser tracks the sample count, and the result can be saved as a PNG. Sky dome, splats and
-  gizmos are excluded from the trace; glazing becomes an aperture so rooms are lit cleanly.
+**Light.** A Preetham sky is evaluated per texel into an environment map from the sun position, and
+both renderers light the room from it — the cool light from above and warm bounce from the ground
+that make surfaces read as real. The real-time view neutralises it slightly to stand in for the
+bounce light it cannot compute; the tracer uses it raw and computes the bounce for real. The sun
+stays an analytic directional light in both: a solar disc is a fraction of a texel across, and no
+amount of importance sampling resolves that without fireflies. Every room also gets a ceiling
+fitting — emissive geometry, so the tracer lights the room from the shade itself — on automatically
+as the sun drops.
+
+**Materials.** Floors, walls and ceilings carry normal and roughness maps derived from smooth
+multi-octave noise (white noise makes every texel a micro-facet, which reads as permanent grain),
+plus clear coat on polished floors and skirting along the walls. Furniture is tagged by material —
+upholstery with sheen, wood with a little clear coat, brushed metal, glossy ceramic, real
+transmissive glass — which is most of the difference between a render and a diagram.
+
+**Real time** — PBR, image-based lighting, soft area light at every window, screen-space ambient
+occlusion, bloom, ACES tone mapping with auto exposure, three quality presets.
+
+**Rendu** (the aperture button) — a progressive **path trace** of the current view via
+`three-gpu-pathtracer`: real bounce light, soft shadows, glossy reflections. Outlier pixels are
+clamped against their neighbours before an edge-aware denoise whose strength tracks the sample
+count, exposure is metered from a percentile of the frame (a mean exposes for the window and
+crushes the room), and the result saves as a PNG. Preview ≈ 45 s, standard ≈ 2 min, fine ≈ 7 min on
+a laptop GPU.
 
 ## Reconstruction pipeline
 
