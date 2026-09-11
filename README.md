@@ -164,9 +164,10 @@ data/houses/<id>/
 
 ## Roadmap ideas
 
-* Auto-digitise plans (wall detection on the scans) instead of the hand-made generator.
+* Auto-digitise plans (wall detection on the scan) so tracing becomes one click.
 * Splat-to-plan auto alignment (ICP between splat floor/walls and the plan).
 * GLB import in the catalog, material/texture library, lighting fixtures with real light.
 * Room-scale segmentation of splats (hide the splat of a room you are re-designing).
 * PWA / offline cache of the splats, AR preview on the phone.
-* Non-rectangular rooms drawn directly (walls are already free-form), stair authoring in the editor.
+* Stair authoring in the editor (stairs currently come from a surveyed plan).
+* Drag furniture straight from the catalogue into the 3D view; copy/paste and multi-select.
