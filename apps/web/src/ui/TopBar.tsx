@@ -96,7 +96,7 @@ export function TopBar() {
         <button className={`btn flex items-center gap-1 ${renderMode ? 'btn-primary' : ''}`}
           onClick={() => useStore.setState({ renderMode: !renderMode })}
           title={t('Rendu photoréaliste de la vue courante (path tracing)')}>
-          <Aperture size={15} /><span className="hidden lg:inline">Rendu</span>
+          <Aperture size={15} /><span className="hidden lg:inline">{t('Rendu')}</span>
         </button>
         <span className="text-xs text-[var(--muted)] hidden md:inline">{t(saving ? 'enregistrement…' : dirty ? 'modifié' : 'enregistré')}</span>
         <button className={`btn !px-2 ${dirty ? 'btn-primary' : ''}`} onClick={() => void save()} title={t('Enregistrer')}><Save size={15} /></button>

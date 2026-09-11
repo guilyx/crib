@@ -57,6 +57,7 @@ interface State {
   autoExposure: boolean
   wallDraft: Vec2 | null // first click of the wall tool
   backdropId: string | null // reference drawing being traced in the 2D editor
+  generating: boolean // the plan is being read off the drawing
   calibrate: { a: Vec2 | null; b: Vec2 | null } // two points picked on the backdrop to set its scale
   renderMode: boolean // progressive path-traced render of the current view
   renderSamples: number
@@ -104,6 +105,7 @@ interface State {
   removeLevel: (levelId: string) => void
   setDrawing: (id: string, patch: Partial<NonNullable<HousePlan['drawings'][number]['transform']>> & { hidden?: boolean }) => void
   applyCalibration: (realMetres: number) => void
+  generateFromDrawing: () => Promise<string>
   createProject: (name: string, copyFrom?: string) => Promise<string>
   renameProject: (name: string) => Promise<void>
   deleteProject: (id: string) => Promise<void>
@@ -165,7 +167,7 @@ export const useStore = create<State>((set, get) => {
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
     showPhotosInRooms: true, xray: false, sun: 0.45,
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
-    backdropId: null, calibrate: { a: null, b: null },
+    backdropId: null, calibrate: { a: null, b: null }, generating: false,
     renderMode: false, renderSamples: 320, renderProgress: 0, renderBusy: false, renderGain: 1, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
     measure: { a: null, b: null }, pointerLocked: false,
 
@@ -458,6 +460,32 @@ export const useStore = create<State>((set, get) => {
         y: calibrate.a[1] - (calibrate.a[1] - t.y) * k,
       })
       set({ calibrate: { a: null, b: null }, tool: 'select' })
+    },
+    /** Read the calibrated reference drawing and lay the level out from it, in one undo step. */
+    generateFromDrawing: async () => {
+      const { houseId, plan, backdropId, levelId } = get()
+      const d = plan?.drawings.find((x) => x.id === backdropId)
+      if (!houseId || !plan || !d?.transform) return 'calibrez d’abord le plan de référence'
+      set({ generating: true })
+      try {
+        const r = await api.vectorize(houseId, {
+          drawing: d.id, metresPerPx: d.transform.scale, origin: [d.transform.x, d.transform.y],
+        })
+        commitPlan((p) => {
+          const l = p.levels.find((x) => x.id === levelId)
+          if (!l) return
+          l.walls = r.walls as Level['walls']
+          l.rooms = r.rooms as Level['rooms']
+          l.openings = r.openings as Level['openings']
+        })
+        set({ selectedId: null })
+        return r.notes.join(' · ')
+      } catch (e) {
+        set({ error: (e as Error).message })
+        return (e as Error).message
+      } finally {
+        set({ generating: false })
+      }
     },
     // ---- projects --------------------------------------------------------------------------
     createProject: async (name, copyFrom) => {

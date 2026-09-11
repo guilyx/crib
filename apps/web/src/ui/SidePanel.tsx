@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
 import { useStore, centroid, type PanelTab } from '../store/useStore'
 import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
 import { FLOOR_LABELS } from '../lib/materials'
@@ -85,9 +85,10 @@ function LevelSettings() {
  * drawing, tell the app how long one known wall is, and draw the building straight over it.
  */
 function Backdrop() {
-  const { plan, houseId, backdropId, calibrate, setDrawing, applyCalibration, setTool, tool } = useStore()
+  const { plan, houseId, backdropId, calibrate, setDrawing, applyCalibration, setTool, tool, generating, generateFromDrawing } = useStore()
   const [busy, setBusy] = useState(false)
   const [len, setLen] = useState('')
+  const [note, setNote] = useState('')
   const drawings = plan?.drawings ?? []
   const cur = drawings.find((d) => d.id === backdropId)
   if (!houseId) return null
@@ -136,6 +137,13 @@ function Backdrop() {
           <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Rotation')}</span>
             <input type="range" min={-180} max={180} step={0.5} value={cur.transform?.rotation ?? 0} className="flex-1"
               onChange={(e) => setDrawing(cur.id, { rotation: +e.target.value })} /></label>
+          <button className="btn btn-primary w-full text-xs flex items-center justify-center gap-1"
+            disabled={generating || !cur.transform}
+            title={t('Détecte murs, pièces et ouvertures sur le plan importé')}
+            onClick={async () => { const msg = await generateFromDrawing(); setNote(msg) }}>
+            <Wand2 size={13} />{generating ? t('lecture du plan…') : t('Générer le plan (murs, pièces, ouvertures)')}
+          </button>
+          {note && <div className="text-[11px] text-[var(--muted)]">{note}</div>}
           <div className="grid grid-cols-2 gap-1">
             <button className={`btn text-xs ${tool === 'calibrate' ? 'btn-active' : ''}`}
               onClick={() => { setTool('calibrate'); useStore.setState({ calibrate: { a: null, b: null }, mode: 'plan' }) }}>

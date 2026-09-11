@@ -21,6 +21,8 @@ export const api = {
   design: (id: string) => j<Design>(`/api/houses/${id}/design`),
   saveDesign: (id: string, d: Design) => j<{ ok: boolean; savedAt: number }>(`/api/houses/${id}/design`, json('PUT', d)),
   photos: (id: string) => j<string[]>(`/api/houses/${id}/photos`),
+  vectorize: (id: string, body: { drawing: string; metresPerPx: number; origin: [number, number] }) =>
+    j<{ walls: unknown[]; rooms: unknown[]; openings: unknown[]; notes: string[] }>(`/api/houses/${id}/vectorize`, json('POST', body)),
   uploadDrawings: (id: string, files: File[]) => {
     const fd = new FormData()
     for (const f of files) fd.append('files', f)

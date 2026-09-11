@@ -234,6 +234,42 @@ async def upload_drawing(house_id: str, files: list[UploadFile]):
     return {"saved": saved}
 
 
+class VectorizeRequest(BaseModel):
+    drawing: str                      # id of an imported reference drawing
+    metresPerPx: float                # from the drawing's calibration in the editor
+    origin: tuple[float, float] = (0.0, 0.0)
+    minWall: float = 0.06
+    maxWall: float = 0.60
+    debug: bool = False
+
+
+@app.post("/api/houses/{house_id}/vectorize")
+def vectorize_plan(house_id: str, req: VectorizeRequest):
+    """Read a reference drawing and return the walls, rooms and openings it contains.
+
+    Nothing is written: the app applies the result as a normal (undoable) plan edit, so a bad
+    detection is one Ctrl+Z away.
+    """
+    from crib.pipeline.vectorize import Options, as_level_patch, vectorize
+
+    house = _house(house_id)
+    plan = json.loads((house / "plan.json").read_text())
+    drawing = next((d for d in plan.get("drawings", []) if d.get("id") == req.drawing), None)
+    if not drawing:
+        raise HTTPException(404, "drawing not found")
+    path = house / drawing["file"]
+    if not path.exists():
+        raise HTTPException(404, "drawing file missing")
+    if req.metresPerPx <= 0:
+        raise HTTPException(400, "calibrate the drawing first")
+    try:
+        res = vectorize(path, Options(metres_per_px=req.metresPerPx, origin=tuple(req.origin),
+                                      min_wall_m=req.minWall, max_wall_m=req.maxWall, debug=req.debug))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return as_level_patch(res)
+
+
 @app.get("/api/houses/{house_id}/media")
 def list_media(house_id: str):
     d = _house(house_id) / "media"

@@ -18,9 +18,13 @@ windows, furnish in 3D, walk through it, render it.
 
 ## What it does
 
-* **Trace a plan** — import the estate agent's PDF export or a photo of the architect's drawing,
-  pick two points on a known length, type the distance, and draw the building over it to the
-  centimetre.
+* **Generate a floor from its plan** — import the drawing, set its scale, press *Generate*: walls,
+  rooms and openings are read off the image and become an editable plan. On a clean CAD or
+  estate-agent sheet it recovers the whole floor (11/11 rooms and 94% of the floor area on our
+  reference house); on a photographed hand-drawn plan it gets you a partial draft, and you trace
+  the rest.
+* **Or trace it yourself** — the imported drawing stays under the grid: pick two points on a known
+  length, type the distance, and draw the building over it to the centimetre.
 * **Author the building** — rooms, walls, doors, windows, levels. Knock a wall through, thicken it,
   move an endpoint, add a storey. One undo history across the whole project.
 * **Furnish** — 50+ parametric pieces that need no downloads, snapping their backs to walls; floor

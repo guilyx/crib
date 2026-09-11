@@ -115,6 +115,10 @@ const EN: Record<string, string> = {
   'pour une image photoréaliste.': 'for a photoreal image.',
   'P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler':
     'P room · W wall · O opening · G/R/S move, rotate, scale · M measure · Ctrl+Z undo',
+  'Générer le plan (murs, pièces, ouvertures)': 'Generate the plan (walls, rooms, openings)',
+  'lecture du plan…': 'reading the plan…',
+  'Détecte murs, pièces et ouvertures sur le plan importé': 'Detects walls, rooms and openings on the imported plan',
+  'calibrez d’abord le plan de référence': 'calibrate the reference plan first',
   // misc
   'Chargement…': 'Loading…', 'ok': 'ok', 'annuler': 'cancel', 'Rechercher': 'Search',
   'Aucune ouverture': 'No opening',
