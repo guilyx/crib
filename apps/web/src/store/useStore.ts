@@ -691,8 +691,9 @@ export function startSpot(plan: HousePlan, design: Design, level: Level): Spawn 
     for (let i = 0, j = r.polygon.length - 1; i < r.polygon.length; j = i++) a += (r.polygon[j][0] + r.polygon[i][0]) * (r.polygon[j][1] - r.polygon[i][1])
     return Math.abs(a / 2)
   }
-  const room = level.rooms.find((r) => /hall/i.test(r.name)) ?? level.rooms.find((r) => r.type === 'living')
-    ?? level.rooms.reduce<Room | undefined>((best, r) => (!best || area(r) > area(best) ? r : best), undefined)
+  // the biggest of each: a traced plan types every room as a living room
+  const biggest = (rooms: Room[]) => rooms.reduce<Room | undefined>((best, r) => (!best || area(r) > area(best) ? r : best), undefined)
+  const room = biggest(level.rooms.filter((r) => /hall/i.test(r.name))) ?? biggest(level.rooms.filter((r) => r.type === 'living')) ?? biggest(level.rooms)
   // a brand-new project has no rooms yet: stand in the middle of the site
   let at: [number, number] = [plan.footprint.width / 2, plan.footprint.depth / 2], yaw = 0
   if (room) {

@@ -179,36 +179,77 @@ async function drag(x, y, dx, dy, s, button = 'left') {
   }
   await page.mouse.up({ button })
 }
-/** A point on each room's floor that the cursor would really hit (not a wall, a window or a
- *  label in front of it), biggest rooms first. Asks the 3D scene itself. */
-const floorSpots = () => page.evaluate(() => {
-  const { camera, scene, raycaster, gl } = window.__cribR3F
-  const V = camera.position.constructor
-  const rect = gl.domElement.getBoundingClientRect()
-  const floors = []
-  scene.traverse((o) => { if (o.isMesh && o.name.startsWith('floor:')) floors.push(o) })
-  const out = []
-  for (const f of floors) {
-    if (!f.geometry.boundingBox) f.geometry.computeBoundingBox()
-    const b = f.geometry.boundingBox.clone().applyMatrix4(f.matrixWorld)
-    const w = b.max.x - b.min.x, d = b.max.z - b.min.z, c = b.getCenter(new V())
-    const pos = f.geometry.attributes.position, idx = f.geometry.index
-    let area = 0 // the floor's real area (an L-shaped room has a big bounding box)
-    for (let i = 0; i < (idx ? idx.count : pos.count); i += 3) {
-      const [a, e, g] = [0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k))
-      area += Math.abs((pos.getX(e) - pos.getX(a)) * (pos.getZ(g) - pos.getZ(a)) - (pos.getX(g) - pos.getX(a)) * (pos.getZ(e) - pos.getZ(a))) / 2
-    }
-    for (const [u, v] of [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.25, 0.2], [-0.25, 0.2], [0.25, -0.2], [-0.25, -0.2]]) {
-      const ndc = new V(c.x + u * w, c.y, c.z + v * d).project(camera)
-      raycaster.setFromCamera({ x: ndc.x, y: ndc.y }, camera)
-      const hit = raycaster.intersectObjects(scene.children, true).find((h) => h.object.visible)
-      const x = rect.left + ((ndc.x + 1) / 2) * rect.width, y = rect.top + ((1 - ndc.y) / 2) * rect.height
-      const label = document.elementFromPoint(x, y)?.closest('[data-room-label], .panel, button')
-      if (hit?.object === f && !label && x > 360 && x < 1400 && y > 70 && y < 640) { out.push({ x, y, area }); break }
+// Room geometry, asked of the 3D scene itself: where a floor is on screen, and a point on it that
+// the cursor would really land on (not a wall, a window or a label in front of it).
+await page.evaluate(() => {
+  const R = () => window.__cribR3F
+  window.__recFloors = () => {
+    const out = []
+    R().scene.traverse((o) => { if (o.isMesh && o.name.startsWith('floor:')) out.push(o) })
+    return out.map((f) => {
+      if (!f.geometry.boundingBox) f.geometry.computeBoundingBox()
+      const b = f.geometry.boundingBox.clone().applyMatrix4(f.matrixWorld)
+      const pos = f.geometry.attributes.position, idx = f.geometry.index
+      let area = 0 // the real area: an L-shaped room has a big bounding box
+      for (let i = 0; i < (idx ? idx.count : pos.count); i += 3) {
+        const [a, e, g] = [0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k))
+        area += Math.abs((pos.getX(e) - pos.getX(a)) * (pos.getZ(g) - pos.getZ(a)) - (pos.getX(g) - pos.getX(a)) * (pos.getZ(e) - pos.getZ(a))) / 2
+      }
+      return { f, b, area }
+    }).sort((p, q) => q.area - p.area)
+  }
+  const screen = (x, y, z) => {
+    const { camera, gl } = R(), r = gl.domElement.getBoundingClientRect()
+    const p = new camera.position.constructor(x, y, z).project(camera)
+    return { ndc: p, x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }
+  }
+  /** The n-th biggest floor: its bounds in metres and its extent on screen. */
+  window.__recRoom = (n) => {
+    const fl = window.__recFloors()[n]
+    if (!fl) return null
+    const b = fl.b, pts = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.max.z]].map(([x, z]) => screen(x, b.max.y, z))
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y)
+    return {
+      minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, y: b.max.y,
+      x: (Math.min(...xs) + Math.max(...xs)) / 2, y2: (Math.min(...ys) + Math.max(...ys)) / 2,
+      size: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)),
     }
   }
-  return out.sort((a, b) => b.area - a.area)
+  /** Screen point at (u, v) across the n-th biggest floor, nudged until that floor is what the
+   *  cursor hits there; null if it is hidden. */
+  window.__recPoint = (n, u, v, spread = 0.05) => {
+    const { camera, raycaster, scene } = R()
+    const fl = window.__recFloors()[n]
+    if (!fl) return null
+    const { f, b } = fl
+    for (const [du, dv] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const x = b.min.x + (u + du * spread) * (b.max.x - b.min.x), z = b.min.z + (v + dv * spread) * (b.max.z - b.min.z)
+      const s = screen(x, b.max.y, z)
+      raycaster.setFromCamera({ x: s.ndc.x, y: s.ndc.y }, camera)
+      const hit = raycaster.intersectObjects(scene.children, true).find((h) => h.object.visible)
+      const over = document.elementFromPoint(s.x, s.y)
+      const covered = !over || over.tagName !== 'CANVAS'
+      if (hit?.object === f && !covered && s.x > 360 && s.x < 1400 && s.y > 70 && s.y < 640) return { x: s.x, y: s.y, wx: x, wz: z, cam: camera.position.distanceTo(hit.point) }
+    }
+    return null
+  }
 })
+const roomPoint = async (n, u, v, spread = 0.05) => {
+  for (const k of [1, 2, 3]) {
+    const p = await page.evaluate(([n, u, v, s]) => window.__recPoint(n, u, v, s), [n, u, v, spread * k])
+    if (p) return p
+  }
+  return null
+}
+const roomInfo = (n) => page.evaluate((n) => window.__recRoom(n), n)
+/** A point of the canvas near (x, y) with nothing over it, for the wheel. */
+const bare = (x, y) => page.evaluate(([x, y]) => {
+  for (let r = 0; r < 200; r += 12) for (let a = 0; a < 6.3; a += 0.8) {
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r
+    if (document.elementFromPoint(px, py)?.tagName === 'CANVAS') return [px, py]
+  }
+  return [x, y]
+}, [x, y])
 
 // ---- the film ---------------------------------------------------------------------------------
 // 1. the welcome screen, then "Start from a plan"
@@ -269,31 +310,44 @@ await hold(1.1)
 await clickOn(page.locator('button[title="Warm"]').first(), 0.6)
 await hold(1.3)
 
-// 7. furnish: bring the three biggest rooms to the middle (right-drag pans) and come closer
+// 7. furnish the living room: bring it to the middle (a right-drag pans), come closer, then a
+// sofa against the far wall, a coffee table and an armchair
 log('furnish')
 caption(6, 'Furnish it')
 {
-  const f = (await floorSpots()).slice(0, 3)
-  const mx = f.reduce((m, p) => m + p.x, 0) / f.length, my = f.reduce((m, p) => m + p.y, 0) / f.length
-  await drag(mx, my, 780 - mx, 390 - my, 1.0, 'right')
-  await moveTo(780, 390, 0.3)
-  for (let i = 0; i < 13; i++) { await page.mouse.wheel(0, -120); await tick() }
+  const grip = await roomPoint(0, 0.5, 0.5, 0.12)
+  await drag(grip.x, grip.y, 720 - grip.x, 405 - grip.y, 1.0, 'right')
+  const [wx, wy] = await bare(720, 405)
+  await moveTo(wx, wy, 0.3)
+  for (let i = 0; i < 30 && (await roomInfo(0)).size < 620; i++) { await page.mouse.wheel(0, -120); await tick() }
   await tick(sec(0.3))
 }
+// the wall the camera sees best is the one farthest from it
+const sides = [[0.5, 0.1, 0, 1], [0.5, 0.9, 0, -1], [0.1, 0.5, 1, 0], [0.9, 0.5, -1, 0]] // u, v, and the way into the room
+let wall = null
+for (const [u, v, nx, nz] of sides) {
+  const p = await roomPoint(0, u, v)
+  if (p && (!wall || p.cam > wall.p.cam)) wall = { u, v, nx, nz, p }
+}
 const furnitureTab = page.getByRole('button', { name: 'Furniture', exact: true })
-/** Opens a category, picks an item, and drops it in the n-th biggest room. */
-async function place(category, item, n) {
+/** Opens a category, picks an item, and drops it at (u, v) across the living room. */
+async function place(category, item, u, v) {
   await clickOn(furnitureTab, 0.6)
   await clickOn(page.getByRole('button', { name: category, exact: true }), 0.6)
   await clickOn(page.getByRole('button', { name: item }).first(), 0.6)
-  const spots = await floorSpots()
-  const s = spots[Math.min(n, spots.length - 1)]
+  const s = await roomPoint(0, u, v)
   await click(s.x, s.y, 0.9)
   await hold(0.6)
 }
-await place('Lounge', /3-seat sofa/, 0)
-await place('Bedroom', /Double bed 140/, 1)
-await place('Dining', /Table for 6/, 2)
+const living = await roomInfo(0)
+{
+  const { u, v, nx, nz } = wall
+  // offsets in metres, into the room (n) and along the wall (t)
+  const at = (into, along) => [u + (nx * into + nz * along) / (living.maxX - living.minX), v + (nz * into + nx * along) / (living.maxZ - living.minZ)]
+  await place('Lounge', /3-seat sofa/, u, v)
+  await place('Lounge', /Coffee table/, ...at(1.3, 0))
+  await place('Lounge', /Armchair/, ...at(1.6, 1.7))
+}
 await page.keyboard.press('Escape') // done placing: nothing selected
 await moveTo(1380, 160, 0.4)
 await hold(0.8)
@@ -303,7 +357,7 @@ log('render')
 caption(7, 'Render it, photoreal')
 const target = preview ? 8 : 150
 await page.evaluate((n) => window.__cribStore.setState({ renderSamples: n }), target)
-await clickOn(page.getByRole('button', { name: /^Render/ }).first(), 0.8)
+await clickOn(page.getByRole('button', { name: /^Render/ }).first(), 0.8, () => (window.__cribPT?.samples ?? 0) >= 1)
 const samples = () => page.evaluate(() => window.__cribPT?.samples ?? 0)
 for (let i = 0; (await samples()) < target; i++) {
   for (let k = 1; k < Math.min(10, 1 + i); k++) await page.evaluate((dt) => window.__step(dt), DT)
@@ -335,15 +389,21 @@ await hold(1.8)
 // 10. walk through it
 log('tour')
 caption(9, 'Walk through it')
+await page.evaluate(({ nx, nz, depth }) => {
+  const st = window.__cribStore.getState()
+  const sofa = st.design.items[0], level = st.plan.levels.find((l) => l.id === sofa.level)
+  const back = Math.min(3.2, depth - 1.2)
+  window.__cribStore.setState({ spawn: { level: sofa.level, position: [sofa.position[0] + nx * back, level.elevation + 1.62, sofa.position[2] + nz * back], yaw: Math.atan2(nx, nz) } })
+}, { nx: wall.nx, nz: wall.nz, depth: wall.nx ? living.maxX - living.minX : living.maxZ - living.minZ })
 await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8, () => !!document.querySelector('canvas'))
 await tick(sec(0.6))
-await page.keyboard.down('KeyD')
-await hold(1.6)
-await page.keyboard.up('KeyD')
 await page.keyboard.down('KeyW')
-await hold(0.8)
+await hold(0.5)
 await page.keyboard.up('KeyW')
-await hold(0.3)
+await page.keyboard.down('KeyD')
+await hold(1.1)
+await page.keyboard.up('KeyD')
+await hold(0.4)
 
 // 11. on a phone
 log('phone')
