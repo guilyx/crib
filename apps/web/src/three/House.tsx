@@ -255,6 +255,7 @@ const Railing = memo(function Railing({ room, footprint, y }: { room: Room; foot
 
 function LevelView({ level, above, plan, current, showCeil }: { level: Level; above?: Level; plan: HousePlan; current: boolean; showCeil: boolean }) {
   const mode = useStore((s) => s.mode)
+  const rendering = useStore((s) => s.renderMode)
   const placing = useStore((s) => s.placing)
   const tool = useStore((s) => s.tool)
   const addItem = useStore((s) => s.addItem)
@@ -311,7 +312,8 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
         <Railing key={r.id} room={r} footprint={plan.footprint} y={level.elevation} />
       ))}
       {current && <WallDraft level={level} />}
-      {mode !== 'tour' && current && level.rooms.map((r) => <RoomLabel key={r.id} room={r} elevation={level.elevation} />)}
+      {/* a render is a picture of the home: no editing labels over it */}
+      {mode !== 'tour' && !rendering && current && level.rooms.map((r) => <RoomLabel key={r.id} room={r} elevation={level.elevation} />)}
     </group>
   )
 }

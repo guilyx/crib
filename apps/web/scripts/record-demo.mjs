@@ -400,14 +400,12 @@ await page.evaluate(({ nx, nz, depth }) => {
 }, { nx: wall.nx, nz: wall.nz, depth: wall.nx ? living.maxX - living.minX : living.maxZ - living.minZ })
 await page.evaluate(() => { window.__cribDebug = '' })
 await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8, () => !!window.__cribDebug) // walking: drawn at least once
-await tick(sec(0.6))
-await page.keyboard.down('KeyW')
-await hold(0.5)
-await page.keyboard.up('KeyW')
-await page.keyboard.down('KeyD')
-await hold(1.1)
-await page.keyboard.up('KeyD')
-await hold(0.4)
+await tick(sec(0.7))
+const sideways = wall.nx === 0 ? 'KeyD' : 'KeyA' // slide along the room, towards the dining table
+await page.keyboard.down(sideways)
+await hold(1.4)
+await page.keyboard.up(sideways)
+await hold(0.6)
 
 // 11. on a phone
 log('phone')
