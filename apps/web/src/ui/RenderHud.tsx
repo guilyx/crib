@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Aperture, Download, X } from 'lucide-react'
-import { useStore } from '../store/useStore'
+import { useStore, useStorePick } from '../store/useStore'
 import { t, useLang } from '../lib/i18n'
 
 /** Progress + controls shown while the path tracer converges. */
 export function RenderHud() {
   useLang()
-  const { renderMode, renderProgress, renderBusy, renderSamples, exposure } = useStore()
+  const { renderMode, renderProgress, renderBusy, renderSamples, exposure } = useStorePick('renderMode', 'renderProgress', 'renderBusy', 'renderSamples', 'exposure')
   const [saved, setSaved] = useState(false)
   useEffect(() => { setSaved(false) }, [renderMode])
   if (!renderMode) return null

@@ -8,6 +8,7 @@
     scenes/<name>/     one reconstruction: images/, colmap/, splat.ply, scene.json, log.txt
 """
 from __future__ import annotations
+
 import os
 from pathlib import Path
 

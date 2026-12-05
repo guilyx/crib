@@ -11,15 +11,20 @@ export interface EffectiveLevel {
   edited: Set<string>
 }
 
-const cache = new WeakMap<Design, Map<string, { level: Level; out: EffectiveLevel }>>()
+/** Keyed on the level and on the four structural parts of the design it reads — not on the design
+ *  itself, which changes every time a chair moves. With structural sharing in the store, the same
+ *  inputs mean the same output object, so selectors built on this do not re-render on furniture
+ *  edits. */
+interface Entry { walls: Design['walls']; addedWalls: Design['addedWalls']; openings: Design['openings']; addedOpenings: Design['addedOpenings']; out: EffectiveLevel }
+const cache = new WeakMap<Level, Entry>()
+const EMPTY_LEVEL: EffectiveLevel = { walls: [], openings: [], added: new Set(), edited: new Set() }
 
 export function effectiveLevel(plan: HousePlan, design: Design, levelId: string): EffectiveLevel {
   const level = plan.levels.find((l) => l.id === levelId)
-  if (!level) return { walls: [], openings: [], added: new Set(), edited: new Set() }
-  let byLevel = cache.get(design)
-  if (!byLevel) { byLevel = new Map(); cache.set(design, byLevel) }
-  const hit = byLevel.get(levelId)
-  if (hit && hit.level === level) return hit.out
+  if (!level) return EMPTY_LEVEL
+  const hit = cache.get(level)
+  if (hit && hit.walls === design.walls && hit.addedWalls === design.addedWalls &&
+      hit.openings === design.openings && hit.addedOpenings === design.addedOpenings) return hit.out
 
   const wallEdits = design.walls ?? {}
   const openingEdits = design.openings ?? {}
@@ -59,7 +64,7 @@ export function effectiveLevel(plan: HousePlan, design: Design, levelId: string)
   }
 
   const out: EffectiveLevel = { walls, openings, added, edited }
-  byLevel.set(levelId, { level, out })
+  cache.set(level, { walls: design.walls, addedWalls: design.addedWalls, openings: design.openings, addedOpenings: design.addedOpenings, out })
   return out
 }
 

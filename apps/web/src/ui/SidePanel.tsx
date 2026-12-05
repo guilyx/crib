@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, lazy, Suspense } from 'react'
 import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
-import { useStore, centroid, type PanelTab } from '../store/useStore'
+import { useStore, centroid, type PanelTab, useStorePick } from '../store/useStore'
 import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
 import { FLOOR_LABELS } from '../lib/materials'
 import { api, dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
 import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
-import { Capture } from './Capture'
 import { getLang, setLang, t, useLang } from '../lib/i18n'
+
+// the capture / reconstruction screen is its own chunk: most sessions never open it
+const Capture = lazy(() => import('./Capture').then((m) => ({ default: m.Capture })))
 
 const TABS: { id: PanelTab; icon: React.ReactNode; label: string }[] = [
   { id: 'rooms', icon: <LayoutGrid size={15} />, label: 'Pièces' },
@@ -20,7 +22,7 @@ const TABS: { id: PanelTab; icon: React.ReactNode; label: string }[] = [
 
 export function SidePanel() {
   useLang()
-  const { panelTab, setPanel, panelOpen, togglePanel, mode } = useStore()
+  const { panelTab, setPanel, panelOpen, togglePanel, mode } = useStorePick('panelTab', 'setPanel', 'panelOpen', 'togglePanel', 'mode')
   if (!panelOpen) return null
   return (
     <div className="absolute z-20 left-0 bottom-0 w-full max-h-[55vh] sm:max-h-none sm:top-[46px] sm:w-[340px] panel !rounded-none sm:!rounded-r-xl flex flex-col bg-[var(--panel)]">
@@ -31,7 +33,7 @@ export function SidePanel() {
         <button className="px-2 py-2 text-[var(--muted)] ml-auto" onClick={togglePanel}><X size={16} /></button>
       </div>
       <div className="scroll flex-1 p-3 text-sm">
-        {mode === 'capture' ? <Capture /> : (
+        {mode === 'capture' ? <Suspense fallback={null}><Capture /></Suspense> : (
           <>
             {panelTab === 'rooms' && <Rooms />}
             {panelTab === 'catalog' && <Catalog />}
@@ -47,7 +49,7 @@ export function SidePanel() {
 
 /** Name a level, set its ceiling height and slab, or remove it. */
 function LevelSettings() {
-  const { plan, levelId, updateLevel, removeLevel, addLevel } = useStore()
+  const { plan, levelId, updateLevel, removeLevel, addLevel } = useStorePick('plan', 'levelId', 'updateLevel', 'removeLevel', 'addLevel')
   const level = plan?.levels.find((l) => l.id === levelId)
   const [open, setOpen] = useState(false)
   if (!plan || !level) return null
@@ -85,7 +87,7 @@ function LevelSettings() {
  * drawing, tell the app how long one known wall is, and draw the building straight over it.
  */
 function Backdrop() {
-  const { plan, houseId, backdropId, calibrate, setDrawing, applyCalibration, setTool, tool, generating, generateFromDrawing } = useStore()
+  const { plan, houseId, backdropId, calibrate, setDrawing, applyCalibration, setTool, tool, generating, generateFromDrawing } = useStorePick('plan', 'houseId', 'backdropId', 'calibrate', 'setDrawing', 'applyCalibration', 'setTool', 'tool', 'generating', 'generateFromDrawing')
   const [busy, setBusy] = useState(false)
   const [len, setLen] = useState('')
   const [note, setNote] = useState('')
@@ -175,7 +177,7 @@ function Backdrop() {
 /** Rendering quality and exposure — the visual half of the app lives behind these two controls. */
 function RenderSettings() {
   useLang()
-  const { quality, exposure, autoExposure, set } = useStore()
+  const { quality, exposure, autoExposure, set } = useStorePick('quality', 'exposure', 'autoExposure', 'set')
   return (
     <div className="space-y-1 border-t border-[var(--line)] pt-2">
       <div className="flex items-center">
@@ -205,7 +207,7 @@ function RenderSettings() {
 }
 
 function Rooms() {
-  const { plan, levelId, design, setRoom, teleport, hoverRoomId, setHoverRoom, showCeilings, showRoof, showExterior, xray, sun, lights, set } = useStore()
+  const { plan, levelId, design, setRoom, teleport, hoverRoomId, setHoverRoom, showCeilings, showRoof, showExterior, xray, sun, lights, set } = useStorePick('plan', 'levelId', 'design', 'setRoom', 'teleport', 'hoverRoomId', 'setHoverRoom', 'showCeilings', 'showRoof', 'showExterior', 'xray', 'sun', 'lights', 'set')
   const level = plan?.levels.find((l) => l.id === levelId)
   const [open, setOpen] = useState<string | null>(null)
   if (!plan || !level) return null
@@ -263,7 +265,7 @@ function Rooms() {
 }
 
 function Catalog() {
-  const { placing, set, setMode, mode } = useStore()
+  const { placing, set, setMode, mode } = useStorePick('placing', 'set', 'setMode', 'mode')
   const [cat, setCat] = useState(CATEGORIES[0])
   const [q, setQ] = useState('')
   const list = useMemo(() => CATALOG_LIST.filter((e) => (q ? e.name.toLowerCase().includes(q.toLowerCase()) : e.category === cat)), [cat, q])
@@ -287,7 +289,7 @@ function Catalog() {
 
 /** Wall inspector: knock it through, thicken it, change its height, or hang an opening in it. */
 function WallInspector({ wallId }: { wallId: string }) {
-  const { plan, design, levelId, editWall, removeWall, addOpening } = useStore()
+  const { plan, design, levelId, editWall, removeWall, addOpening } = useStorePick('plan', 'design', 'levelId', 'editWall', 'removeWall', 'addOpening')
   const eff = plan ? effectiveLevel(plan, design, levelId) : null
   const wall = eff?.walls.find((w) => w.id === wallId)
   const level = plan?.levels.find((l) => l.id === levelId)
@@ -344,7 +346,7 @@ function WallInspector({ wallId }: { wallId: string }) {
 
 /** Opening inspector: resize a window, swap a door for an opening, or brick it up. */
 function OpeningInspector({ openingId }: { openingId: string }) {
-  const { plan, design, levelId, editOpening, removeOpening } = useStore()
+  const { plan, design, levelId, editOpening, removeOpening } = useStorePick('plan', 'design', 'levelId', 'editOpening', 'removeOpening')
   const eff = plan ? effectiveLevel(plan, design, levelId) : null
   const o = eff?.openings.find((x) => x.id === openingId)
   const wall = eff?.walls.find((w) => w.id === o?.wall)
@@ -373,7 +375,7 @@ function OpeningInspector({ openingId }: { openingId: string }) {
 
 /** Room inspector: name it, say what it is, choose its floor and paint, or delete it. */
 function RoomInspector({ roomId }: { roomId: string }) {
-  const { plan, levelId, updateRoomPlan, removeRoom, design, setRoom, teleport } = useStore()
+  const { plan, levelId, updateRoomPlan, removeRoom, design, setRoom, teleport } = useStorePick('plan', 'levelId', 'updateRoomPlan', 'removeRoom', 'design', 'setRoom', 'teleport')
   const level = plan?.levels.find((l) => l.id === levelId)
   const room = level?.rooms.find((r) => r.id === roomId)
   if (!room || !level) return <div className="text-xs text-[var(--muted)]">{t('Cette pièce n’est pas sur le niveau courant.')}</div>
@@ -407,7 +409,7 @@ function RoomInspector({ roomId }: { roomId: string }) {
 }
 
 function Inspector() {
-  const { selectedId, design, updateItem, removeItem, duplicateItem, plan, setTool, tool } = useStore()
+  const { selectedId, design, updateItem, removeItem, duplicateItem, plan, setTool, tool } = useStorePick('selectedId', 'design', 'updateItem', 'removeItem', 'duplicateItem', 'plan', 'setTool', 'tool')
   if (selectedId?.startsWith('room:')) return <RoomInspector roomId={selectedId.slice(5)} />
   if (selectedId?.startsWith('wall:')) return <WallInspector wallId={selectedId.slice(5)} />
   if (selectedId?.startsWith('opening:')) return <OpeningInspector openingId={selectedId.slice(8)} />
@@ -443,7 +445,7 @@ function Inspector() {
 }
 
 function Scenes() {
-  const { scenes, design, setScene, showSplats, showModel, set, refreshScenes, setMode, plan, levelId, selectedId, select, setTool, teleport } = useStore()
+  const { scenes, design, setScene, showSplats, showModel, set, refreshScenes, setMode, plan, levelId, selectedId, select, setTool, teleport } = useStorePick('scenes', 'design', 'setScene', 'showSplats', 'showModel', 'set', 'refreshScenes', 'setMode', 'plan', 'levelId', 'selectedId', 'select', 'setTool', 'teleport')
   const level = plan?.levels.find((l) => l.id === levelId)
   const num = (v: number) => Math.round(v * 100) / 100
   return (

@@ -192,14 +192,25 @@ export function wallTexture(): THREE.Texture {
   return canvasTexture('wall', 256, 2.5, (c, s) => noise(c, s, '#ffffff', 7, 4))
 }
 
+/** One instance per argument: forty windows share one glass material, not forty copies. */
+function shared<A extends unknown[], M extends THREE.Material>(make: (...a: A) => M) {
+  const made = new Map<string, M>()
+  return (...a: A): M => {
+    const k = JSON.stringify(a)
+    let m = made.get(k)
+    if (!m) made.set(k, (m = make(...a)))
+    return m
+  }
+}
+
 export const materials = {
   // real glazing: transmissive rather than merely see-through, so light actually enters the room
   // (the path tracer treats opacity as an occluder, which left interiors black)
-  glass: () => new THREE.MeshPhysicalMaterial({
+  glass: shared(() => new THREE.MeshPhysicalMaterial({
     color: '#ffffff', roughness: 0.03, metalness: 0, transmission: 0.98, thickness: 0.006,
     ior: 1.5, specularIntensity: 1, envMapIntensity: 1, side: THREE.DoubleSide,
-  }),
-  frame: (color = '#4a4f57') => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }),
+  })),
+  frame: shared((color: string = '#4a4f57') => new THREE.MeshStandardMaterial({ color, roughness: 0.6 })),
   roof: () => new THREE.MeshStandardMaterial({ color: '#4d4a47', roughness: 0.9, side: THREE.DoubleSide }),
   ground: () => new THREE.MeshStandardMaterial({ color: '#5f8a4a', roughness: 1 }),
   driveway: () => new THREE.MeshStandardMaterial({ color: '#8b8b86', roughness: 1 }),
@@ -267,7 +278,7 @@ export function wallMaterial(color: string, opts: { xray?: boolean } = {}): THRE
 }
 
 /** Ceiling: flat white, slightly brighter than walls so rooms read correctly under IBL. */
-export const ceilingMaterial = () => new THREE.MeshStandardMaterial({ color: '#f8f7f4', roughness: 1, metalness: 0, envMapIntensity: 0.7, side: THREE.DoubleSide })
+export const ceilingMaterial = shared(() => new THREE.MeshStandardMaterial({ color: '#f8f7f4', roughness: 1, metalness: 0, envMapIntensity: 0.7, side: THREE.DoubleSide }))
 
 /** Skirting board — a small detail that reads as "real interior" more than any texture. */
-export const skirtingMaterial = () => new THREE.MeshStandardMaterial({ color: '#f2efe9', roughness: 0.55, envMapIntensity: 1.0 })
+export const skirtingMaterial = shared(() => new THREE.MeshStandardMaterial({ color: '#f2efe9', roughness: 0.55, envMapIntensity: 1.0 }))

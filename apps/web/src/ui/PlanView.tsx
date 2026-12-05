@@ -171,8 +171,10 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   const commitRoom = (pts: Vec2[]) => {
     if (pts.length < 3) return
     const st = useStore.getState()
-    st.addRoom(pts)
-    for (let i = 0; i < pts.length; i++) st.addWall(pts[i], pts[(i + 1) % pts.length], { thickness: 0.1 })
+    st.batch(() => {
+      st.addRoom(pts)
+      for (let i = 0; i < pts.length; i++) st.addWall(pts[i], pts[(i + 1) % pts.length], { thickness: 0.1 })
+    })
     st.setTool('select')
     setPoly([])
   }
@@ -199,6 +201,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         commitRoom([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
       }
     }
+    if (drag) useStore.getState().endGesture() // the next drag is its own undo step
     setDrag(null)
   }
 

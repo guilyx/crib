@@ -5,6 +5,7 @@ scene.json carries an initial transform that puts the reconstruction upright (me
 plan is done interactively and stored in design.json.
 """
 from __future__ import annotations
+
 import json
 from pathlib import Path
 
@@ -123,12 +124,12 @@ def export(scene: Path, status: Status, name: str, room: str | None = None):
         qv[i] = 0.25 * s
         qv[j] = (R[j, i] + R[i, j]) / s
         qv[k] = (R[k, i] + R[i, k]) / s
-        quat = qv + [(R[k, j] - R[j, k]) / s]
+        quat = [*qv, (R[k, j] - R[j, k]) / s]
     yaw, position, elevation = 0.0, [0.0, 0.0, 0.0], 0.0
     if room:
         try:
             yaw, position, elevation = room_placement(scene, room, R, center, scale, g["means"])
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print("room placement failed:", e)
     stats = json.loads((scene / "train_stats.json").read_text()) if (scene / "train_stats.json").exists() else {}
     meta = {

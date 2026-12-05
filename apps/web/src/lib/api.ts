@@ -17,9 +17,9 @@ export const api = {
   renameHouse: (id: string, name: string) => j<{ ok: boolean; name: string }>(`/api/houses/${id}`, json('PATCH', { name })),
   deleteHouse: (id: string) => j<{ ok: boolean }>(`/api/houses/${id}`, { method: 'DELETE' }),
   plan: (id: string) => j<HousePlan>(`/api/houses/${id}/plan`),
-  savePlan: (id: string, plan: HousePlan) => j(`/api/houses/${id}/plan`, json('PUT', plan)),
+  savePlan: (id: string, plan: HousePlan, opts: { keepalive?: boolean } = {}) => j(`/api/houses/${id}/plan`, { ...json('PUT', plan), ...opts }),
   design: (id: string) => j<Design>(`/api/houses/${id}/design`),
-  saveDesign: (id: string, d: Design) => j<{ ok: boolean; savedAt: number }>(`/api/houses/${id}/design`, json('PUT', d)),
+  saveDesign: (id: string, d: Design, opts: { keepalive?: boolean } = {}) => j<{ ok: boolean; savedAt: number }>(`/api/houses/${id}/design`, { ...json('PUT', d), ...opts }),
   photos: (id: string) => j<string[]>(`/api/houses/${id}/photos`),
   vectorize: (id: string, body: { drawing: string; metresPerPx: number; origin: [number, number] }) =>
     j<{ walls: unknown[]; rooms: unknown[]; openings: unknown[]; notes: string[] }>(`/api/houses/${id}/vectorize`, json('POST', body)),

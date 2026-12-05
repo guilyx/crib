@@ -5,26 +5,38 @@ Serves the JSON API under /api, raw house data under /data, and the built web ap
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..paths import DATA_ROOT, HOUSES, JOBS, REPO_ROOT, WEB_DIST, house_dir, scene_dir
+from .security import LocalGuard
 
 app = FastAPI(title="CRIB API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# plan.json / design.json / job logs are verbose JSON: gzip cuts them ~6x on the wire
+app.add_middleware(GZipMiddleware, minimum_size=2048)
+# The app is served from this origin (or through the Vite proxy), so no CORS is needed. A wildcard
+# here would let any website the user visits read their projects; allow origins explicitly if a
+# separate front end must call the API.
+if cors := [o.strip() for o in os.environ.get("CRIB_CORS_ORIGINS", "").split(",") if o.strip()]:
+    app.add_middleware(CORSMiddleware, allow_origins=cors, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(LocalGuard)
 
 MEDIA_EXT = {".jpg", ".jpeg", ".png", ".heic", ".webp", ".mp4", ".mov", ".m4v", ".webm", ".avi"}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp"}
@@ -39,17 +51,24 @@ def _read_json(p: Path, default: Any = None):
 
 
 def _write_json(p: Path, data: Any):
+    """Atomic write: a crash mid-save leaves the previous file, never a truncated one. The temp
+    file is unique so two concurrent saves of the same file cannot interleave."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False))
-    tmp.replace(p)
+    fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=p.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+        os.replace(tmp, p)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def _house(house_id: str) -> Path:
     try:
         d = house_dir(house_id)
     except ValueError:
-        raise HTTPException(400, "bad house id")
+        raise HTTPException(400, "bad house id") from None
     if not d.exists():
         raise HTTPException(404, "house not found")
     return d
@@ -184,7 +203,7 @@ def delete_scene(house_id: str, name: str):
     try:
         d = scene_dir(house_id, name)
     except ValueError:
-        raise HTTPException(400, "bad scene name")
+        raise HTTPException(400, "bad scene name") from None
     if d.exists():
         shutil.rmtree(d)
     return {"ok": True}
@@ -266,7 +285,7 @@ def vectorize_plan(house_id: str, req: VectorizeRequest):
         res = vectorize(path, Options(metres_per_px=req.metresPerPx, origin=tuple(req.origin),
                                       min_wall_m=req.minWall, max_wall_m=req.maxWall, debug=req.debug))
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
     return as_level_patch(res)
 
 
@@ -283,16 +302,20 @@ def list_media(house_id: str):
 
 
 # ----------------------------------------------------------------------------- reconstruction jobs
+SafeName = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+Stage = Literal["ingest", "sfm", "train", "export"]
+
+
 class ReconstructRequest(BaseModel):
-    name: str
-    batches: list[str]
-    fps: float = 2.0
-    max_size: int = 1600
-    iters: int = 7000
-    sh_degree: int = 1
-    stages: list[str] = ["ingest", "sfm", "train", "export"]
-    backend: str = "colmap"  # or "dust3r" for sparse photo sets
-    room: str | None = None  # plan room id to pre-place the splat in
+    name: SafeName
+    batches: list[SafeName] = Field(min_length=1)
+    fps: float = Field(2.0, gt=0, le=30)
+    max_size: int = Field(1600, ge=256, le=8192)
+    iters: int = Field(7000, ge=1, le=200_000)
+    sh_degree: int = Field(1, ge=0, le=3)
+    stages: list[Stage] = ["ingest", "sfm", "train", "export"]
+    backend: Literal["colmap", "dust3r"] = "colmap"  # dust3r for sparse photo sets
+    room: SafeName | None = None  # plan room id to pre-place the splat in
 
 
 def _job_path(job_id: str) -> Path:
@@ -309,7 +332,7 @@ def reconstruct(house_id: str, req: ReconstructRequest):
     try:
         out = scene_dir(house_id, req.name)
     except ValueError:
-        raise HTTPException(400, "scene name: letters, digits, - and _ only")
+        raise HTTPException(400, "scene name: letters, digits, - and _ only") from None
     out.mkdir(parents=True, exist_ok=True)
     JOBS.mkdir(parents=True, exist_ok=True)
     job_id = uuid.uuid4().hex[:12]
@@ -323,8 +346,10 @@ def reconstruct(house_id: str, req: ReconstructRequest):
         cmd += ["--room", req.room]
     for p in inputs:
         cmd += ["--input", str(p)]
-    proc = subprocess.Popen(cmd, stdout=log.open("ab"), stderr=subprocess.STDOUT,
-                            cwd=str(REPO_ROOT / "backend"), env={**os.environ, "PYTHONUNBUFFERED": "1"})
+    with log.open("ab") as out:
+        # own process group, so cancelling stops ffmpeg/COLMAP children too
+        proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                cwd=str(REPO_ROOT / "backend"), env={**os.environ, "PYTHONUNBUFFERED": "1"})
     job = {"id": job_id, "house": house_id, "scene": req.name, "pid": proc.pid, "cmd": cmd,
            "started": time.time(), "status": "running", "log": str(log)}
     _write_json(_job_path(job_id), job)
@@ -366,14 +391,36 @@ def list_jobs():
     return sorted(jobs, key=lambda j: -j["started"])
 
 
-@app.get("/api/jobs/{job_id}")
-def get_job(job_id: str, tail: int = 80):
+def _tail(path: Path, lines: int, chunk: int = 1 << 16) -> list[str]:
+    """Last ``lines`` lines of a file without reading all of it (training logs grow to many MB
+    and the app polls this every second)."""
+    if lines <= 0 or not path.exists():
+        return []
+    with path.open("rb") as f:
+        f.seek(0, os.SEEK_END)
+        pos, buf = f.tell(), b""
+        while pos > 0 and buf.count(b"\n") <= lines:
+            step = min(chunk, pos)
+            pos -= step
+            f.seek(pos)
+            buf = f.read(step) + buf
+    return buf.decode(errors="replace").splitlines()[-lines:]
+
+
+def _job_file(job_id: str) -> Path:
+    if not job_id.isalnum():
+        raise HTTPException(400, "bad job id")
     p = _job_path(job_id)
     if not p.exists():
         raise HTTPException(404, "job not found")
-    job = _refresh(json.loads(p.read_text()))
+    return p
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str, tail: int = 80):
+    job = _refresh(json.loads(_job_file(job_id).read_text()))
     log = Path(job["log"])
-    job["tail"] = log.read_text(errors="replace").splitlines()[-tail:] if log.exists() else []
+    job["tail"] = _tail(log, min(max(tail, 0), 2000))
     status = log.with_name("status.json")
     job["progress"] = json.loads(status.read_text()) if status.exists() else {}
     return job
@@ -381,31 +428,35 @@ def get_job(job_id: str, tail: int = 80):
 
 @app.post("/api/jobs/{job_id}/cancel")
 def cancel_job(job_id: str):
-    p = _job_path(job_id)
-    if not p.exists():
-        raise HTTPException(404, "job not found")
-    job = json.loads(p.read_text())
+    p = _job_file(job_id)
+    job = _refresh(json.loads(p.read_text()))
+    if job["status"] != "running":  # never signal a pid the OS may have handed to someone else
+        return job
     try:
-        os.kill(job["pid"], 15)
-    except ProcessLookupError:
-        pass
+        os.killpg(job["pid"], signal.SIGTERM)  # jobs run in their own session: pgid == pid
+    except (ProcessLookupError, PermissionError):
+        try:
+            os.kill(job["pid"], signal.SIGTERM)
+        except ProcessLookupError:
+            pass
     job["status"] = "cancelled"
     _write_json(p, job)
     return job
 
 
 @app.get("/api/system")
+@functools.cache  # importing torch takes seconds; the answer does not change while we run
 def system_info():
     info = {"cuda": False, "gpu": None, "gsplat": False}
     try:
-        import torch  # noqa
+        import torch
         info["cuda"] = torch.cuda.is_available()
         if info["cuda"]:
             info["gpu"] = torch.cuda.get_device_name(0)
         import gsplat  # noqa
         info["gsplat"] = True
     except Exception:
-        pass
+        return info
     return info
 
 
@@ -414,14 +465,28 @@ DATA_ROOT.mkdir(parents=True, exist_ok=True)
 app.mount("/data", StaticFiles(directory=str(DATA_ROOT)), name="data")
 
 if WEB_DIST.exists():
-    app.mount("/assets", StaticFiles(directory=str(WEB_DIST / "assets")), name="assets")
+    class _Immutable(StaticFiles):
+        """Vite content-hashes every file under /assets: browsers may cache them for good."""
+
+        def file_response(self, *args, **kwargs):
+            resp = super().file_response(*args, **kwargs)
+            resp.headers["cache-control"] = "public, max-age=31536000, immutable"
+            return resp
+
+    app.mount("/assets", _Immutable(directory=str(WEB_DIST / "assets")), name="assets")
+
+    _dist = WEB_DIST.resolve()
 
     @app.get("/{path:path}")
     def spa(path: str):
-        target = WEB_DIST / path
-        if path and target.is_file():
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "no such API route")
+        # resolve, then check containment: "/..%2f..%2fetc/passwd" must not leave the build dir
+        target = (_dist / path).resolve()
+        if path and target.is_relative_to(_dist) and target.is_file():
             return FileResponse(target)
-        return FileResponse(WEB_DIST / "index.html")
+        # index.html must be revalidated so a new build is picked up; hashed assets are immutable
+        return FileResponse(_dist / "index.html", headers={"cache-control": "no-cache"})
 else:
     @app.get("/")
     def root():

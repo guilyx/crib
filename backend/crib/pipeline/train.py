@@ -5,7 +5,10 @@ Designed for small GPUs: images are kept on the CPU and streamed one at a time, 
 of Gaussians is capped by --max-gaussians, SH degree defaults to 1.
 """
 from __future__ import annotations
-import json, math, time
+
+import json
+import math
+import time
 from pathlib import Path
 
 import numpy as np
@@ -73,9 +76,9 @@ def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, ma
     import os
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
-    from PIL import Image
     from gsplat import rasterization
     from gsplat.strategy import MCMCStrategy
+    from PIL import Image
 
     dev = torch.device("cuda")
     und = scene / "colmap" / "undistorted"
@@ -125,6 +128,8 @@ def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, ma
     ckpt = scene / "ckpt"
     ckpt.mkdir(exist_ok=True)
     t0 = time.time()
+    if holdout >= len(cams):
+        raise ValueError(f"--holdout {holdout} leaves no views to train on ({len(cams)} registered)")
     hold = list(range(len(cams)))[len(cams) - holdout:] if holdout else []
     train_idx = [i for i in range(len(cams)) if i not in hold]
     order = torch.randperm(len(train_idx))
@@ -139,7 +144,7 @@ def train(scene: Path, status: Status, iters: int = 7000, sh_degree: int = 1, ma
         cur_sh = min(step // 1000, sh_degree)
         colors = torch.cat([params["sh0"], params["shN"]], 1)
 
-        render, alpha, info = rasterization(
+        render, _alpha, info = rasterization(
             params["means"], params["quats"] / params["quats"].norm(dim=-1, keepdim=True),
             torch.exp(params["scales"]), torch.sigmoid(params["opacities"]), colors,
             viewmat, Kmat, c["w"], c["h"], sh_degree=cur_sh, packed=True, absgrad=False,

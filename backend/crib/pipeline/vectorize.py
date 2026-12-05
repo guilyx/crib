@@ -125,11 +125,11 @@ def _stitch(lines, opt: Options, px: float) -> list[_Line]:
     max_gap = opt.window_range_m[1] / px
     buckets: dict[int, list] = {}
     for ln in lines:
-        buckets.setdefault(int(round(ln[2] / tol)), []).append(ln)
+        buckets.setdefault(round(ln[2] / tol), []).append(ln)
 
     out: list[_Line] = []
-    for _, group in buckets.items():
-        group.sort(key=lambda l: l[0])
+    for group in buckets.values():
+        group.sort(key=lambda seg: seg[0])
         cur = _Line(group[0][0], group[0][1], group[0][2], group[0][3])
         for s0, e0, c0, t0 in group[1:]:
             gap = s0 - cur.end
@@ -234,7 +234,7 @@ def _rooms_from(mask: np.ndarray, opt: Options, px: float) -> list[np.ndarray]:
     than with a square kernel, which would eat into the rooms) closes both without merging rooms
     through wide openings.
     """
-    bridge = max(3, int(round(opt.bridge_m / px)))
+    bridge = max(3, round(opt.bridge_m / px))
     horiz = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (bridge, 1)))
     vert = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (1, bridge)))
     mask = cv2.bitwise_or(horiz, vert)
@@ -286,10 +286,27 @@ def _snap_rooms(polys: list[np.ndarray], walls: list[dict], px: float, tol_m: fl
             pt[1] = nearest(float(pt[1]), hy)
 
 
-def vectorize(image: Path | str, opt: Options) -> Result:
-    img = cv2.imread(str(image), cv2.IMREAD_GRAYSCALE)
-    if img is None:
+def _read_gray(image: Path | str) -> np.ndarray:
+    """Grayscale, with any transparency flattened onto white paper.
+
+    A PNG exported from a drawing tool often has a transparent background; read as plain grayscale
+    its strokes come out black on black and nothing is detected.
+    """
+    raw = cv2.imread(str(image), cv2.IMREAD_UNCHANGED)
+    if raw is None:
         raise ValueError("cannot read the image")
+    if raw.ndim == 3 and raw.shape[2] == 4:
+        if raw.dtype != np.uint8:  # 16-bit PNG
+            raw = (raw / 257.0).astype(np.uint8)
+        alpha = raw[:, :, 3:4].astype(np.float32) / 255.0
+        bgr = raw[:, :, :3].astype(np.float32) * alpha + 255.0 * (1.0 - alpha)
+        return cv2.cvtColor(bgr.astype(np.uint8), cv2.COLOR_BGR2GRAY)
+    # everything else: the plain grayscale read, which also applies a photo's EXIF orientation
+    return cv2.imread(str(image), cv2.IMREAD_GRAYSCALE)
+
+
+def vectorize(image: Path | str, opt: Options) -> Result:
+    img = _read_gray(image)
     scale = min(1.0, MAX_SIDE / max(img.shape))
     if scale < 1.0:
         img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
@@ -309,7 +326,7 @@ def vectorize(image: Path | str, opt: Options) -> Result:
         inverse = cv2.invertAffineTransform(rot)
 
     # long straight strokes only: text, hatching and furniture outlines disappear here
-    run_px = max(6, int(round(opt.min_run_m / px)))
+    run_px = max(6, round(opt.min_run_m / px))
     horiz = cv2.morphologyEx(bw, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (run_px, 1)))
     vert = cv2.morphologyEx(bw, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, run_px)))
     thick = cv2.bitwise_or(horiz, vert)
@@ -317,19 +334,38 @@ def vectorize(image: Path | str, opt: Options) -> Result:
     hr, hg = _walls_from_lines(_lines(horiz, 0, opt, px), 0, opt, px)
     vr, vg = _walls_from_lines(_lines(vert, 1, opt, px), 1, opt, px)
     walls = [_wall_dict(r, 0) for r in hr] + [_wall_dict(r, 1) for r in vr]
-    openings: list[tuple[int, float, float]] = []
-    for index, gaps in enumerate(hg + vg):
-        w = walls[index]
-        base = w["x0"] if w["axis"] == 0 else w["y0"]
-        for lo, hi in gaps:
-            openings.append((index, (lo + hi) / 2 - base, hi - lo))
+    min_opening = opt.door_range_m[0] / px
+    # gap centres in absolute pixels along the wall's axis: snapping below moves wall starts, and
+    # the offset the app reads is measured from the start, so it is only computed afterwards
+    gap_centres: list[tuple[int, float, float]] = [
+        (index, (lo + hi) / 2, hi - lo)
+        for index, gaps in enumerate(hg + vg) for lo, hi in gaps
+        # a sliver in a solid wall is a junction artefact, not a door
+        if hi - lo >= min_opening
+    ]
     _snap_corners(walls, px)
 
     # rooms come from the cleaned wall mask, so furniture and text cannot close a region
     wall_mask = np.zeros_like(thick)
     for w in walls:
         cv2.line(wall_mask, (int(w["x0"]), int(w["y0"])), (int(w["x1"]), int(w["y1"])),
-                 255, max(2, int(round(w["thick"]))))
+                 255, max(2, round(w["thick"])))
+
+    # snapping can pull both ends of a short stub onto the same wall: such a stub still helps close
+    # a room in the mask above, but as a wall of the plan it is a zero-length artefact
+    keep = [math.hypot(w["x1"] - w["x0"], w["y1"] - w["y0"]) >= opt.min_wall_m / px for w in walls]
+    remap = {old: new for new, old in enumerate(i for i, k in enumerate(keep) if k)}
+    walls = [w for w, k in zip(walls, keep, strict=True) if k]
+    openings: list[tuple[int, float, float]] = []
+    for index, centre, width in gap_centres:
+        if index not in remap:
+            continue
+        w = walls[remap[index]]
+        base, end = (w["x0"], w["x1"]) if w["axis"] == 0 else (w["y0"], w["y1"])
+        offset = centre - base
+        if 0 < offset < end - base:
+            openings.append((remap[index], offset, width))
+
     polys = _rooms_from(wall_mask, opt, px)
     _snap_rooms(polys, walls, px)
 

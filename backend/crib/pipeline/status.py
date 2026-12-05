@@ -1,6 +1,8 @@
 """Tiny progress reporter: writes <scene>/status.json which the API polls."""
 from __future__ import annotations
-import json, time
+
+import json
+import time
 from pathlib import Path
 
 

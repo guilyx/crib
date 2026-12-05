@@ -84,7 +84,7 @@ const EN: Record<string, string> = {
   'Baignoire': 'Bathtub', 'Bibliothèque': 'Bookcase', 'Chaise de bureau': 'Desk chair', 'Chaudière': 'Boiler',
   'Cuisinière': 'Cooker', 'Douche 90': 'Shower 90', 'Étagère métal': 'Steel shelving', 'Évier': 'Sink unit',
   'Îlot central': 'Kitchen island', 'Jardinière': 'Planter', 'Lampadaire': 'Floor lamp', 'Lave-linge': 'Washing machine',
-  'Meuble haut 120': 'Wall unit 120', 'Meuble haut 60': 'Wall unit 60', 'Meuble TV + écran 55\"': 'TV unit + 55\" screen',
+  'Meuble haut 120': 'Wall unit 120', 'Meuble haut 60': 'Wall unit 60', 'Meuble TV + écran 55"': 'TV unit + 55" screen',
   'Meuble vasque': 'Vanity unit', 'Miroir sur pied': 'Standing mirror', 'Plante verte': 'Houseplant',
   'Radiateur': 'Radiator', 'Réfrigérateur': 'Fridge', 'Sèche-serviettes': 'Towel radiator',
   'Table de jardin': 'Garden table', 'Tapis 2×3': 'Rug 2×3', 'Tapis rond': 'Round rug', 'Voiture': 'Car',
