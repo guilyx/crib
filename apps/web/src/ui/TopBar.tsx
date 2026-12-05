@@ -1,7 +1,8 @@
 import { Camera, Compass, Layers, Map as MapIcon, Menu, Redo2, Ruler, Save, Undo2, Move3D, RotateCw, Scaling, MousePointer2, Sofa, Aperture, BrickWall, DoorOpen, Square, FolderOpen, Plus, Download } from 'lucide-react'
 import { useState } from 'react'
-import { useStore, type Mode, type Tool } from '../store/useStore'
-import { exportGLB, exportPlanSVG, exportProjectJSON, exportViewPNG } from '../lib/exporters'
+import { useStore, type Mode, type Tool, useStorePick } from '../store/useStore'
+// GLTFExporter and friends load when an export is actually asked for
+const exporters = () => import('../lib/exporters')
 import { t, useLang } from '../lib/i18n'
 
 const MODES: { id: Mode; label: string; icon: React.ReactNode }[] = [
@@ -26,7 +27,7 @@ function ExportMenu() {
   useLang()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
-  const { plan, design, mode } = useStore()
+  const { plan, design, mode } = useStorePick('plan', 'design', 'mode')
   const name = (plan?.name ?? 'crib').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()
   const run = async (label: string, fn: () => void | Promise<void>) => {
     setBusy(label)
@@ -39,16 +40,16 @@ function ExportMenu() {
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-9 z-40 panel p-1 w-56 text-xs">
-            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('glb', () => exportGLB(name))}>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('glb', async () => (await exporters()).exportGLB(name))}>
               {busy === 'glb' ? 'export…' : t('Modèle 3D (.glb)')}<div className="text-[10px] text-[var(--muted)]">{t('Blender, SketchUp, Twinmotion…')}</div>
             </button>
-            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" disabled={mode === 'plan'} onClick={() => void run('png', () => exportViewPNG(name))}>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" disabled={mode === 'plan'} onClick={() => void run('png', async () => (await exporters()).exportViewPNG(name))}>
               {t('Vue 3D (.png)')}<div className="text-[10px] text-[var(--muted)]">{t('la vue courante, pleine résolution')}</div>
             </button>
-            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('svg', () => exportPlanSVG(name))}>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('svg', async () => (await exporters()).exportPlanSVG(name))}>
               {t('Plan 2D (.svg)')}<div className="text-[10px] text-[var(--muted)]">{t('vectoriel, imprimable à l’échelle')}</div>
             </button>
-            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('json', () => exportProjectJSON(name, { plan, design }))}>
+            <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5" onClick={() => void run('json', async () => (await exporters()).exportProjectJSON(name, { plan, design }))}>
               {t('Projet (.json)')}<div className="text-[10px] text-[var(--muted)]">{t('plan + aménagement')}</div>
             </button>
           </div>
@@ -60,7 +61,7 @@ function ExportMenu() {
 
 export function TopBar() {
   useLang()
-  const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, renderMode } = useStore()
+  const { mode, setMode, tool, setTool, plan, levelId, setLevel, undo, redo, history, future, save, dirty, saving, togglePanel, houses, houseId, renderMode } = useStorePick('mode', 'setMode', 'tool', 'setTool', 'plan', 'levelId', 'setLevel', 'undo', 'redo', 'history', 'future', 'save', 'dirty', 'saving', 'togglePanel', 'houses', 'houseId', 'renderMode')
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto">
       <button className="btn !px-2" onClick={togglePanel} title={t('Panneau')}><Menu size={16} /></button>

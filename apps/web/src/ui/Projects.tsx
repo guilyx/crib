@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Copy, FilePlus2, FolderOpen, Pencil, Trash2, X } from 'lucide-react'
-import { useStore } from '../store/useStore'
+import { useStorePick } from '../store/useStore'
 import { t, useLang } from '../lib/i18n'
 
 /** Project switcher: create, duplicate, rename and delete the houses on this machine. */
 export function Projects({ onClose }: { onClose: () => void }) {
   useLang()
-  const { houses, houseId, loadHouse, createProject, renameProject, deleteProject } = useStore()
+  const { houses, houseId, loadHouse, createProject, renameProject, deleteProject } = useStorePick('houses', 'houseId', 'loadHouse', 'createProject', 'renameProject', 'deleteProject')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<string | null>(null)

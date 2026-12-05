@@ -108,7 +108,7 @@ export function preloadPoses() {
       pending.set(key, resolvePose(seg.view.scene, seg.view.camera).then((p) => { poseCache.set(key, p) }).catch(() => { poseCache.set(key, null) }))
     }
   }
-  return Promise.all([...pending.values()])
+  return Promise.all(pending.values())
 }
 
 const curves = new Map<Segment, { pos: THREE.CatmullRomCurve3; look?: THREE.CatmullRomCurve3 }>()

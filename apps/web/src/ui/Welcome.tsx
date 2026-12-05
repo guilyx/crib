@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Compass, FilePlus2, ImagePlus, Keyboard, X } from 'lucide-react'
-import { useStore } from '../store/useStore'
+import { useStore, useStorePick } from '../store/useStore'
 import { t, useLang } from '../lib/i18n'
 
 /**
@@ -9,7 +9,7 @@ import { t, useLang } from '../lib/i18n'
  */
 export function Welcome() {
   useLang()
-  const { houses, createProject, loadHouse } = useStore()
+  const { houses, createProject, loadHouse } = useStorePick('houses', 'createProject', 'loadHouse')
   const [busy, setBusy] = useState('')
   const demo = houses.find((h) => h.id === 'lrsy') ?? houses[0]
 
@@ -56,7 +56,7 @@ export function Welcome() {
 /** Steps shown over an empty project so the first minute is obvious. */
 export function EmptyHint() {
   useLang()
-  const { plan, mode, setTool, tool } = useStore()
+  const { plan, mode, setTool, tool } = useStorePick('plan', 'mode', 'setTool', 'tool')
   const [closed, setClosed] = useState(false)
   const empty = plan?.levels.every((l) => !l.rooms.length)
   if (!empty || closed || mode === 'capture') return null

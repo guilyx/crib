@@ -131,7 +131,7 @@ export function FirstPersonControls() {
         if (!blocked(level, p.x + mx, p.z + mz, feetY + 0.5)) { p.x += mx; p.z += mz; return true }
         return false
       }
-      if (!tryMove(dx, dz)) { tryMove(dx, 0) || tryMove(0, dz) }
+      if (!tryMove(dx, dz) && !tryMove(dx, 0)) tryMove(0, dz) // slide along the wall
       // floor following (stairs act as ramps)
       const fh = floorHeightAt(plan, levelRef.current, p.x, p.z, feetY)
       if (fh.level !== levelRef.current) { levelRef.current = fh.level; useStore.setState({ levelId: fh.level }) }

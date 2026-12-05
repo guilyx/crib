@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import { useStore, centroid } from '../store/useStore'
 import type { Level, Opening, Room, HousePlan, Vec2 } from '../lib/types'
-import { ceilingGeometry, floorGeometry, groundGeometry, placeOpenings, railingEdges, roofGeometry, roomAt, stairBoxes, wallPieces, type Box } from '../lib/geometry'
+import { ceilingGeometry, floorGeometry, groundGeometry, placeOpenings, pointInPoly, railingEdges, roofGeometry, stairBoxes, wallPieces, type Box } from '../lib/geometry'
+import { batchBoxes, boxGeometry, idAtFace, mergeAll, type BoxSpec } from '../lib/merge'
 import { ceilingMaterial, floorMaterial, floorTexture, materials, skirtingMaterial, wallMaterial } from '../lib/materials'
 import { effectiveLevel, projectOnWall } from '../lib/structure'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
@@ -41,36 +42,41 @@ function WallDraft({ level }: { level: Level }) {
 
 function useRoomProps(room: Room) {
   const ov = useStore((s) => s.design.rooms[room.id])
-  return { ...room, ...(ov ?? {}) }
+  return { ...room, ...ov }
 }
 
-function BoxMesh({ b, material }: { b: Box; material: THREE.Material }) {
-  return (
-    <mesh position={b.center} rotation={[0, b.rotY, 0]} material={material} castShadow receiveShadow>
-      <boxGeometry args={b.size} />
-    </mesh>
-  )
-}
+/** All the steps of a level's stairs as one mesh (they share one material). */
+const Stairs = memo(function Stairs({ stairs, material }: { stairs: Level['stairs']; material: THREE.Material }) {
+  const geo = useMemo(() => mergeAll((stairs ?? []).flatMap((s) => stairBoxes(s).map(boxGeometry))), [stairs])
+  useEffect(() => () => geo?.dispose(), [geo])
+  return geo ? <mesh geometry={geo} material={material} castShadow receiveShadow dispose={null} /> : null
+})
 
 /** Walls of one level, each piece split into two skins so each side takes its room's colour.
- *  Pieces carry their wall id so a click selects the wall it belongs to — that is what makes
- *  "knock this wall through" a one-click operation. */
-function Walls({ level, plan }: { level: Level; plan: HousePlan }) {
+ *
+ *  Skins that share a colour are merged into one mesh (and all skirting into another), which turns
+ *  a few hundred draw calls per pass into one per colour. A click or hover still resolves to the
+ *  wall it landed on through the hit triangle — that is what keeps "knock this wall through" a
+ *  one-click operation. The selected / hovered wall is drawn again on top in the highlight colour.
+ */
+function Walls({ level }: { level: Level }) {
   const xray = useStore((s) => s.xray)
   const roomOverrides = useStore((s) => s.design.rooms)
-  const design = useStore((s) => s.design)
   const selectedId = useStore((s) => s.selectedId)
   const mode = useStore((s) => s.mode)
   const tool = useStore((s) => s.tool)
   const select = useStore((s) => s.select)
   const addOpening = useStore((s) => s.addOpening)
+  const placing = useStore((s) => s.placing)
   const [hover, setHover] = useState<string | null>(null)
-  const eff = useMemo(() => effectiveLevel(plan, design, level.id), [plan, design, level.id])
-  const highlight = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f5b942', roughness: 0.7, emissive: '#3a2a05' }), [])
+  const eff = useStore((s) => (s.plan ? effectiveLevel(s.plan, s.design, level.id) : null))
   const skirt = useMemo(() => skirtingMaterial(), [])
 
-  const pieces = useMemo(() => {
-    const out: { box: Box; color: string; wall: string; skirting?: Box }[] = []
+  const { skins, skirting } = useMemo(() => {
+    const skins: (Box & { id: string; color: string })[] = []
+    const skirting: (Box & { id: string })[] = []
+    if (!eff) return { skins, skirting }
+    const roomAtPoint = (x: number, z: number) => level.rooms.find((r) => pointInPoly([x, z], r.polygon)) ?? null
     for (const w of eff.walls) {
       const H = w.height ?? level.height + (w.exterior ? level.slab : 0)
       const nx = -(w.to[1] - w.from[1]), nz = w.to[0] - w.from[0]
@@ -80,89 +86,108 @@ function Walls({ level, plan }: { level: Level; plan: HousePlan }) {
         const onFloor = Math.abs(b.center[1] - b.size[1] / 2 - level.elevation) < 1e-3 && b.size[1] > 0.4
         for (const side of [-1, 1]) {
           const probe: Vec2 = [b.center[0] + n[0] * side * (w.thickness / 2 + 0.08), b.center[2] + n[1] * side * (w.thickness / 2 + 0.08)]
-          const room = roomAt(plan, level.id, probe[0], probe[1])
+          const room = roomAtPoint(probe[0], probe[1])
           const color = room ? (roomOverrides[room.id]?.wallColor ?? room.wallColor) : EXT_COLOR
           const off = side * w.thickness / 4
-          const center: [number, number, number] = [b.center[0] + n[0] * off, b.center[1], b.center[2] + n[1] * off]
-          out.push({
-            wall: w.id, color,
-            box: { center, size: [b.size[0], b.size[1], w.thickness / 2], rotY: b.rotY },
-            // skirting board along the bottom of interior skins: a small thing that reads as a real room
-            skirting: onFloor && room ? {
-              center: [b.center[0] + n[0] * side * (w.thickness / 2 + 0.008), level.elevation + 0.05, b.center[2] + n[1] * side * (w.thickness / 2 + 0.008)],
-              size: [b.size[0], 0.1, 0.016], rotY: b.rotY,
-            } : undefined,
+          skins.push({
+            id: w.id, color, rotY: b.rotY,
+            center: [b.center[0] + n[0] * off, b.center[1], b.center[2] + n[1] * off],
+            size: [b.size[0], b.size[1], w.thickness / 2],
+          })
+          // skirting board along the bottom of interior skins: a small thing that reads as a real room
+          if (onFloor && room) skirting.push({
+            id: w.id, rotY: b.rotY,
+            center: [b.center[0] + n[0] * side * (w.thickness / 2 + 0.008), level.elevation + 0.05, b.center[2] + n[1] * side * (w.thickness / 2 + 0.008)],
+            size: [b.size[0], 0.1, 0.016],
           })
         }
       }
     }
-    return out
-  }, [eff, level, plan, roomOverrides])
+    return { skins, skirting }
+  }, [eff, level, roomOverrides])
 
-  const placing = useStore((s) => s.placing)
+  const batches = useMemo(() => batchBoxes(skins, (b) => b.color), [skins])
+  const skirtGeo = useMemo(() => mergeAll(skirting.map(boxGeometry)), [skirting])
+  useEffect(() => () => { for (const b of batches) b.geometry.dispose() }, [batches])
+  useEffect(() => () => skirtGeo?.dispose(), [skirtGeo])
+
   const editable = mode === 'design'
-  const onWallDown = (e: ThreeEvent<PointerEvent>, wallId: string) => {
-    if (!editable || e.button !== 0) return
+  const onWallDown = (e: ThreeEvent<PointerEvent>, ids: string[]) => {
+    const wallId = idAtFace(ids, e.faceIndex)
+    if (!editable || e.button !== 0 || !wallId) return
     e.stopPropagation()
     if (tool === 'opening') {
-      const w = eff.walls.find((x) => x.id === wallId)
+      const w = eff?.walls.find((x) => x.id === wallId)
       if (w) addOpening(wallId, projectOnWall(w, e.point.x, e.point.z).offset, 'door')
       return
     }
     select(`wall:${wallId}`)
   }
+  const onWallMove = (e: ThreeEvent<PointerEvent>, ids: string[]) => {
+    e.stopPropagation()
+    const wallId = idAtFace(ids, e.faceIndex)
+    if (wallId !== hover) setHover(wallId)
+  }
+
+  const highlighted = selectedId?.startsWith('wall:') ? selectedId.slice(5) : editable && tool !== 'select' ? hover : null
+  const highlight = useMemo(() => skins.filter((b) => b.id === highlighted), [skins, highlighted])
 
   return (
     <>
-      {pieces.map((p, i) => {
-        const on = selectedId === `wall:${p.wall}` || (editable && hover === p.wall && tool !== 'select')
-        return (
-          <group key={i}>
-            <mesh name={`wall:${p.wall}`} position={p.box.center} rotation={[0, p.box.rotY, 0]} castShadow receiveShadow
-              material={on ? highlight : wallMaterial(p.color, { xray })}
-              // while placing, let the click fall through to the floor behind the wall
-              raycast={placing ? () => null : undefined}
-              onPointerDown={(e) => onWallDown(e, p.wall)}
-              onPointerOver={editable ? (e) => { e.stopPropagation(); setHover(p.wall) } : undefined}
-              onPointerOut={editable ? () => setHover(null) : undefined}>
-              <boxGeometry args={p.box.size} />
-            </mesh>
-            {p.skirting && !xray && (
-              <mesh position={p.skirting.center} rotation={[0, p.skirting.rotY, 0]} material={skirt} castShadow receiveShadow>
-                <boxGeometry args={p.skirting.size} />
-              </mesh>
-            )}
-          </group>
-        )
-      })}
+      {batches.map((b) => (
+        <mesh key={b.key} name={`walls:${level.id}`} geometry={b.geometry} castShadow receiveShadow dispose={null}
+          material={wallMaterial(b.key, { xray })}
+          // while placing, let the click fall through to the floor behind the wall
+          raycast={placing ? () => null : undefined}
+          onPointerDown={(e) => onWallDown(e, b.ids)}
+          onPointerMove={editable ? (e) => onWallMove(e, b.ids) : undefined}
+          onPointerOut={editable ? () => setHover(null) : undefined} />
+      ))}
+      {skirtGeo && !xray && <mesh geometry={skirtGeo} material={skirt} castShadow receiveShadow dispose={null} />}
+      {highlight.map((b, i) => (
+        <mesh key={i} position={b.center as [number, number, number]} rotation={[0, b.rotY, 0]} material={HIGHLIGHT}
+          raycast={() => null} userData={{ noPathTrace: true }}>
+          <boxGeometry args={b.size as [number, number, number]} />
+        </mesh>
+      ))}
     </>
   )
 }
 
-function OpeningMesh({ o, center, rotY, thickness }: { o: Opening; center: [number, number, number]; rotY: number; thickness: number }) {
+/** Drawn over the merged walls (polygon offset wins the depth test against the coplanar skin). */
+const HIGHLIGHT = new THREE.MeshStandardMaterial({
+  color: '#f5b942', roughness: 0.7, emissive: '#3a2a05', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+})
+
+const FRAME_HIGHLIGHT = new THREE.MeshStandardMaterial({ color: '#f5b942', emissive: '#3a2a05', roughness: 0.6 })
+
+type OpeningProps = { o: Opening; center: [number, number, number]; rotY: number; thickness: number }
+const sameOpening = (a: OpeningProps, b: OpeningProps) => a.o === b.o && a.rotY === b.rotY && a.thickness === b.thickness &&
+  a.center[0] === b.center[0] && a.center[1] === b.center[1] && a.center[2] === b.center[2]
+
+const OpeningMesh = memo(function OpeningMesh({ o, center, rotY, thickness }: OpeningProps) {
   const selected = useStore((s) => s.selectedId === `opening:${o.id}`)
   const mode = useStore((s) => s.mode)
   const select = useStore((s) => s.select)
-  const base = useMemo(() => materials.frame(o.exterior ? '#f4f4f4' : '#d7d3cc'), [o.exterior])
-  const hi = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f5b942', emissive: '#3a2a05', roughness: 0.6 }), [])
-  const frame = selected ? hi : base
-  const glass = useMemo(() => materials.glass(), [])
+  const frame = selected ? FRAME_HIGHLIGHT : materials.frame(o.exterior ? '#f4f4f4' : '#d7d3cc')
+  const glass = materials.glass()
   const f = 0.06
   const w = o.width, h = o.height, d = thickness + 0.02
+  const glazed = o.type === 'window' || o.type === 'french' || !!o.glazed
+  // jambs, head, sill and mullion are one mesh: one draw call per opening instead of five
+  const frameGeo = useMemo(() => mergeAll([
+    { center: [-w / 2 + f / 2, 0, 0], size: [f, h, d] },
+    { center: [w / 2 - f / 2, 0, 0], size: [f, h, d] },
+    { center: [0, h / 2 - f / 2, 0], size: [w, f, d] },
+    ...(o.sill > 0 ? [{ center: [0, -h / 2 + f / 2, 0], size: [w, f, d + 0.06] } as const] : []),
+    ...(glazed && w > 1 ? [{ center: [0, 0, 0], size: [0.04, h - 2 * f, 0.04] } as const] : []),
+  ].map((b) => boxGeometry(b as BoxSpec)))!, [w, h, d, o.sill > 0, glazed])
+  useEffect(() => () => frameGeo.dispose(), [frameGeo])
   return (
     <group position={center} rotation={[0, rotY, 0]}
       onPointerDown={mode === 'design' ? (e) => { if (e.button === 0) { e.stopPropagation(); select(`opening:${o.id}`) } } : undefined}>
-      {/* jambs + head (+ sill for windows) */}
-      <mesh position={[-w / 2 + f / 2, 0, 0]} material={frame}><boxGeometry args={[f, h, d]} /></mesh>
-      <mesh position={[w / 2 - f / 2, 0, 0]} material={frame}><boxGeometry args={[f, h, d]} /></mesh>
-      <mesh position={[0, h / 2 - f / 2, 0]} material={frame}><boxGeometry args={[w, f, d]} /></mesh>
-      {o.sill > 0 && <mesh position={[0, -h / 2 + f / 2, 0]} material={frame}><boxGeometry args={[w, f, d + 0.06]} /></mesh>}
-      {(o.type === 'window' || o.type === 'french' || o.glazed) && (
-        <>
-          <mesh material={glass} userData={{ noPathTrace: true }}><planeGeometry args={[w - 2 * f, h - 2 * f]} /></mesh>
-          {o.width > 1 && <mesh material={frame}><boxGeometry args={[0.04, h - 2 * f, 0.04]} /></mesh>}
-        </>
-      )}
+      <mesh geometry={frameGeo} material={frame} dispose={null} />
+      {glazed && <mesh material={glass} userData={{ noPathTrace: true }}><planeGeometry args={[w - 2 * f, h - 2 * f]} /></mesh>}
       {o.type === 'glassblock' && (
         <mesh userData={{ noPathTrace: true }}><boxGeometry args={[w - 2 * f, h - 2 * f, thickness]} /><meshPhysicalMaterial color="#eaf4ff" roughness={0.45} transmission={0.85} thickness={thickness} ior={1.5} /></mesh>
       )}
@@ -177,31 +202,35 @@ function OpeningMesh({ o, center, rotY, thickness }: { o: Opening; center: [numb
       )}
     </group>
   )
-}
+}, sameOpening)
 
-function Floor({ room, level, onPick }: { room: Room; level: Level; onPick: (e: ThreeEvent<PointerEvent>, room: Room) => void }) {
+type Pick = (e: ThreeEvent<PointerEvent>, room: Room) => void
+const Floor = memo(function Floor({ room, elevation, holes, onPick }: { room: Room; elevation: number; holes: Level['floorHoles']; onPick: Pick }) {
   const r = useRoomProps(room)
-  const geo = useMemo(() => floorGeometry(room, level), [room, level])
+  // depends on the outline and the holes only: moving a wall elsewhere on the level leaves it be
+  const geo = useMemo(() => floorGeometry(room, { floorHoles: holes } as Level), [room, holes])
+  useEffect(() => () => geo.dispose(), [geo])
   const mat = useMemo(() => floorMaterial(r.floor), [r.floor])
   const setHover = useStore((s) => s.setHoverRoom)
   return (
-    <mesh name={`floor:${room.id}`} geometry={geo} position={[0, level.elevation + 0.001, 0]} receiveShadow material={mat}
+    <mesh name={`floor:${room.id}`} geometry={geo} position={[0, elevation + 0.001, 0]} receiveShadow material={mat} dispose={null}
       onPointerDown={(e) => onPick(e, room)}
       onPointerOver={(e) => { e.stopPropagation(); setHover(room.id) }}
       onPointerMove={(e) => { floorPointer.x = e.point.x; floorPointer.z = e.point.z }}
       onPointerOut={() => setHover(null)} />
   )
-}
+})
 
-function Ceiling({ room, level, above }: { room: Room; level: Level; above?: Level }) {
+const Ceiling = memo(function Ceiling({ room, y, holesAbove }: { room: Room; y: number; holesAbove: Level['floorHoles'] }) {
   const r = useRoomProps(room)
-  const geo = useMemo(() => ceilingGeometry(room, above), [room, above])
-  const mat = useMemo(() => ceilingMaterial(), [])
+  const geo = useMemo(() => ceilingGeometry(room, { floorHoles: holesAbove } as Level), [room, holesAbove])
+  useEffect(() => () => geo.dispose(), [geo])
   if (!r.ceiling) return null
-  return <mesh name={`ceiling:${room.id}`} geometry={geo} position={[0, level.elevation + level.height, 0]} material={mat} receiveShadow />
-}
+  return <mesh name={`ceiling:${room.id}`} geometry={geo} position={[0, y, 0]} material={ceilingMaterial()} receiveShadow dispose={null} />
+})
 
-function Railing({ edges, y }: { edges: [Vec2, Vec2][]; y: number }) {
+const Railing = memo(function Railing({ room, footprint, y }: { room: Room; footprint: HousePlan['footprint']; y: number }) {
+  const edges = useMemo(() => railingEdges(room, { footprint } as HousePlan), [room, footprint])
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.6, roughness: 0.4 }), [])
   return (
     <>
@@ -222,7 +251,7 @@ function Railing({ edges, y }: { edges: [Vec2, Vec2][]; y: number }) {
       })}
     </>
   )
-}
+})
 
 function LevelView({ level, above, plan, current, showCeil }: { level: Level; above?: Level; plan: HousePlan; current: boolean; showCeil: boolean }) {
   const mode = useStore((s) => s.mode)
@@ -233,12 +262,11 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
   const setMeasure = useStore((s) => s.setMeasure)
   const setLevel = useStore((s) => s.setLevel)
   const stairMat = useMemo(() => new THREE.MeshStandardMaterial({ map: floorTexture('tile'), roughness: 0.75, envMapIntensity: 1 }), [])
-  const design = useStore((s) => s.design)
   const wallDraft = useStore((s) => s.wallDraft)
   const addWall = useStore((s) => s.addWall)
-  const eff = useMemo(() => effectiveLevel(plan, design, level.id), [plan, design, level.id])
+  const eff = useStore((s) => effectiveLevel(plan, s.design, level.id))
 
-  const onPick = (e: ThreeEvent<PointerEvent>, _room: Room) => {
+  const onPickNow = (e: ThreeEvent<PointerEvent>) => {
     if (mode === 'tour') return
     e.stopPropagation()
     if (e.button !== 0) return
@@ -264,35 +292,40 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
     }
     select(null)
   }
+  // floors are memoised: hand them a callback that never changes identity but always runs the
+  // latest handler
+  const pickRef = useRef(onPickNow)
+  pickRef.current = onPickNow
+  const onPick = useCallback<Pick>((e) => pickRef.current(e), [])
 
   return (
     <group>
-      <Walls level={level} plan={plan} />
+      <Walls level={level} />
       {eff.walls.flatMap((w) => placeOpenings(w, eff.openings, level.elevation).map((pl) => (
         <OpeningMesh key={pl.opening.id} o={pl.opening} center={pl.center} rotY={pl.rotY} thickness={pl.thickness} />
       )))}
-      {level.rooms.map((r) => <Floor key={r.id} room={r} level={level} onPick={onPick} />)}
-      {showCeil && level.rooms.map((r) => <Ceiling key={r.id} room={r} level={level} above={above} />)}
-      {(level.stairs ?? []).flatMap((s) => stairBoxes(s).map((b, i) => <BoxMesh key={`${s.id}${i}`} b={b} material={stairMat} />))}
+      {level.rooms.map((r) => <Floor key={r.id} room={r} elevation={level.elevation} holes={level.floorHoles} onPick={onPick} />)}
+      {showCeil && level.rooms.map((r) => <Ceiling key={r.id} room={r} y={level.elevation + level.height} holesAbove={above?.floorHoles} />)}
+      <Stairs stairs={level.stairs} material={stairMat} />
       {level.rooms.filter((r) => r.type === 'outdoor').map((r) => (
-        <Railing key={r.id} edges={railingEdges(r, plan)} y={level.elevation} />
+        <Railing key={r.id} room={r} footprint={plan.footprint} y={level.elevation} />
       ))}
       {current && <WallDraft level={level} />}
-      {mode !== 'tour' && current && level.rooms.map((r) => <RoomLabel key={r.id} room={r} level={level} />)}
+      {mode !== 'tour' && current && level.rooms.map((r) => <RoomLabel key={r.id} room={r} elevation={level.elevation} />)}
     </group>
   )
 }
 
-function RoomLabel({ room, level }: { room: Room; level: Level }) {
+const RoomLabel = memo(function RoomLabel({ room, elevation }: { room: Room; elevation: number }) {
   const r = useRoomProps(room)
   const hover = useStore((s) => s.hoverRoomId === room.id)
   const c = centroid(room.polygon)
   return (
-    <Html position={[c[0], level.elevation + 0.05, c[1]]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+    <Html position={[c[0], elevation + 0.05, c[1]]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div style={{ padding: '2px 6px', borderRadius: 6, background: hover ? 'rgba(245,185,66,0.9)' : 'rgba(15,17,21,0.7)', color: hover ? '#111' : '#eee', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 600 }}>{r.name}</div>
     </Html>
   )
-}
+})
 
 export function House() {
   const plan = useStore((s) => s.plan)

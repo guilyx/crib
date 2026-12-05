@@ -76,13 +76,11 @@ function Sun() {
  */
 function WindowLight({ level }: { level: Level }) {
   const quality = useStore((s) => s.quality)
-  const design = useStore((s) => s.design)
-  const plan = useStore((s) => s.plan)
+  const eff = useStore((s) => (s.plan ? effectiveLevel(s.plan, s.design, level.id) : null))
   const sun = useStore((s) => s.sun)
   useEffect(() => { RectAreaLightUniformsLib.init() }, [])
   const lights = useMemo(() => {
-    if (!plan) return []
-    const eff = effectiveLevel(plan, design, level.id)
+    if (!eff) return []
     const out: { pos: [number, number, number]; rotY: number; w: number; h: number }[] = []
     for (const w of eff.walls) {
       for (const pl of placeOpenings(w, eff.openings, level.elevation)) {
@@ -92,7 +90,7 @@ function WindowLight({ level }: { level: Level }) {
       }
     }
     return out.slice(0, quality === 'high' ? 14 : 8)
-  }, [plan, design, level, quality])
+  }, [eff, level, quality])
   const day = Math.max(0.08, Math.sin(sun * Math.PI))
   return (
     <>

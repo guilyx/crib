@@ -1,16 +1,19 @@
-import { Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import * as THREE from 'three'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
 import { useStore } from '../store/useStore'
 import { House } from './House'
 import { Furniture } from './Furniture'
-import { Splats } from './Splat'
 import { Fixtures } from './Fixtures'
 import { FirstPersonControls, OrbitView } from './Controls'
-import { DemoRig } from './DemoRig'
 import { Post, Rendering } from './Rendering'
-import { PathTrace } from './PathTrace'
+
+// Loaded on first use: the path tracer, the splat renderer and the demo rig are most of the
+// bundle and most sessions never touch them.
+const PathTrace = lazy(() => import('./PathTrace').then((m) => ({ default: m.PathTrace })))
+const Splats = lazy(() => import('./Splat').then((m) => ({ default: m.Splats })))
+const DemoRig = lazy(() => import('./DemoRig').then((m) => ({ default: m.DemoRig })))
 
 function Measure() {
   const m = useStore((s) => s.measure)
@@ -43,6 +46,7 @@ export function Scene() {
   const demo = useStore((s) => s.demo)
   const showModel = useStore((s) => s.showModel)
   const render = useStore((s) => s.renderMode)
+  const splats = useStore((s) => s.showSplats && s.scenes.some((sc) => sc.url))
   const isTouch = 'ontouchstart' in window
   return (
     <Canvas shadows={!isTouch} dpr={isTouch ? [1, 1.5] : [1, 2]} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
@@ -55,11 +59,12 @@ export function Scene() {
         {showModel && <House />}
         <Fixtures />
         <Furniture />
-        <Splats />
+        {splats && <Splats />}
         <Measure />
       </Suspense>
-      {demo ? <DemoRig /> : mode === 'tour' ? <FirstPersonControls /> : <OrbitView />}
-      <PathTrace />
+      {demo ? <Suspense fallback={null}><DemoRig /></Suspense> : mode === 'tour' ? <FirstPersonControls /> : <OrbitView />}
+      {/* mounted only while rendering: unmounting restores the scene exactly like switching off */}
+      {render && <Suspense fallback={null}><PathTrace /></Suspense>}
       {!render && <Post />}
     </Canvas>
   )

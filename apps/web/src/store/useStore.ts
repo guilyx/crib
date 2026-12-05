@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
+import { produce, type Draft } from 'immer'
 import { api } from '../lib/api'
 import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
@@ -115,50 +117,101 @@ interface State {
   setScene: (sceneId: string, patch: Partial<SceneTransform>) => void
   undo: () => void
   redo: () => void
-  save: () => Promise<void>
-  savePlan: () => Promise<void>
+  /** Ends a continuous edit (drag, slider): the next edit starts a new undo step. */
+  endGesture: () => void
+  /** Runs several edits as one undo step (a room and the walls drawn with it). */
+  batch: (fn: () => void) => void
+  save: (opts?: SaveOpts) => Promise<void>
+  savePlan: (opts?: SaveOpts) => Promise<void>
   teleport: (levelId: string, position: [number, number, number], yaw?: number) => void
   setMeasure: (p: [number, number, number]) => void
 }
 
+interface SaveOpts { keepalive?: boolean }
+
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let planTimer: ReturnType<typeof setTimeout> | null = null
 
+/** Undo depth. Snapshots share every unchanged branch with their neighbours (immer), so a step
+ *  costs the size of what changed, not a copy of the whole project. */
+const HISTORY = 100
+/** Edits with the same key arriving closer together than this — a drag, a slider, typing in a
+ *  field — are one undo step, the way text editors group keystrokes. */
+const COALESCE_MS = 800
+
+/** Field-level key for coalescing: dragging an item's position and then recolouring it are two
+ *  steps, sixty position updates during one drag are one. */
+const keyOf = (scope: string, id: string, patch: object) => `${scope}:${id}:${Object.keys(patch).sort().join(',')}`
+
+type Recipe<T> = (draft: Draft<T>) => void | Draft<T>
+
 export const useStore = create<State>((set, get) => {
   const snapshot = (): Snapshot => ({ design: get().design, plan: get().plan })
-  const commit = (mutate: (d: Design) => Design) => {
-    const { design, history } = get()
-    const next = mutate(structuredClone(design))
-    set({ design: next, history: [...history.slice(-60), snapshot()], future: [], dirty: true })
+  let lastKey: string | null = null
+  let lastAt = 0
+  let batchDepth = 0
+  let batchRecorded = false
+  /** The history after an edit, or null when the edit extends the burst already on top of it. */
+  const record = (key?: string): Pick<State, 'history' | 'future'> | null => {
+    if (batchDepth > 0) {
+      if (batchRecorded) return null
+      batchRecorded = true
+      key = undefined
+    }
+    const now = performance.now()
+    const extend = key !== undefined && key === lastKey && now - lastAt < COALESCE_MS
+    lastKey = key ?? null
+    lastAt = now
+    return extend ? null : { history: [...get().history.slice(-(HISTORY - 1)), snapshot()], future: [] }
+  }
+  // Immer gives structural sharing: an edit replaces only the objects on the path to what
+  // changed, so moving a chair leaves plan, rooms and walls referentially equal and every
+  // memo / selector downstream of them stays put. (A deep clone per edit made every edit look
+  // like a change to everything.)
+  const commit = (mutate: Recipe<Design>, key?: string) => {
+    const history = record(key)
+    set({ design: produce(get().design, mutate), ...history, dirty: true })
     scheduleSave()
   }
   /** One history entry covering a plan change and the design change that must go with it, so a
    *  single undo puts everything back. */
-  const commitBoth = (mutatePlan: (p: HousePlan) => void, mutateDesign: (d: Design) => Design) => {
-    const { plan, design, history } = get()
+  const commitBoth = (mutatePlan: Recipe<HousePlan>, mutateDesign: Recipe<Design>) => {
+    const { plan, design } = get()
     if (!plan) return
-    const nextPlan = structuredClone(plan)
-    mutatePlan(nextPlan)
-    const nextDesign = mutateDesign(structuredClone(design))
-    set({ plan: nextPlan, design: nextDesign, history: [...history.slice(-60), snapshot()], future: [], dirty: true, planDirty: true })
+    const history = record()
+    set({ plan: produce(plan, mutatePlan), design: produce(design, mutateDesign), ...history, dirty: true, planDirty: true })
     scheduleSave(); schedulePlanSave()
   }
   /** Same, for edits to the building itself (rooms, walls, levels) which live in plan.json. */
-  const commitPlan = (mutate: (p: HousePlan) => HousePlan | void) => {
-    const { plan, history } = get()
+  const commitPlan = (mutate: Recipe<HousePlan>, key?: string) => {
+    const { plan } = get()
     if (!plan) return
-    const draft = structuredClone(plan)
-    const next = mutate(draft) ?? draft
-    set({ plan: next, history: [...history.slice(-60), snapshot()], future: [], planDirty: true })
+    const history = record(key)
+    set({ plan: produce(plan, mutate), ...history, planDirty: true })
     schedulePlanSave()
   }
   const scheduleSave = () => {
     if (saveTimer) clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => void get().save(), 1500)
+    saveTimer = setTimeout(() => { saveTimer = null; void get().save() }, 1500)
   }
   const schedulePlanSave = () => {
     if (planTimer) clearTimeout(planTimer)
-    planTimer = setTimeout(() => void get().savePlan(), 1200)
+    planTimer = setTimeout(() => { planTimer = null; void get().savePlan() }, 1200)
+  }
+  // Saves run one at a time and each sends the state current when it starts: a slow request can
+  // never land after a newer one and overwrite it with older data.
+  let designChain: Promise<void> = Promise.resolve()
+  let planChain: Promise<void> = Promise.resolve()
+
+  // Closing the tab inside the autosave delay used to drop the last edit (and plan edits have no
+  // local backup). Flush on the way out; keepalive lets the request outlive the page.
+  if (typeof window !== 'undefined') {
+    const flush = () => {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; void get().save({ keepalive: true }) }
+      if (planTimer) { clearTimeout(planTimer); planTimer = null; void get().savePlan({ keepalive: true }) }
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush() })
   }
 
   return {
@@ -177,7 +230,9 @@ export const useStore = create<State>((set, get) => {
       try {
         const houses = await api.houses()
         set({ houses })
-        const wanted = new URLSearchParams(location.search).get('house') ?? localStorage.getItem('crib:house') ?? houses[0]?.id
+        // a remembered project may have been deleted since: fall back to the first one
+        const known = (id: string | null) => (id && houses.some((h) => h.id === id) ? id : null)
+        const wanted = known(new URLSearchParams(location.search).get('house')) ?? known(localStorage.getItem('crib:house')) ?? houses[0]?.id
         if (wanted) await get().loadHouse(wanted)
         const m = new URLSearchParams(location.search).get('mode') as Mode | null
         if (m && ['tour', 'design', 'plan', 'capture'].includes(m)) get().setMode(m)
@@ -192,13 +247,9 @@ export const useStore = create<State>((set, get) => {
     },
 
     loadHouse: async (id) => {
-      const plan = await api.plan(id)
-      let design: Design
-      try {
-        design = migrate(await api.design(id))
-      } catch {
-        design = EMPTY
-      }
+      // plan and design in parallel: two round trips cost one
+      const [plan, fetched] = await Promise.all([api.plan(id), api.design(id).catch(() => EMPTY)])
+      let design = migrate(fetched)
       const local = localStorage.getItem(`crib:design:${id}`)
       if (local) {
         const ld = JSON.parse(local) as Design
@@ -209,9 +260,10 @@ export const useStore = create<State>((set, get) => {
       // a brand-new project has no rooms yet: stand in the middle of the site instead of crashing
       const entrance = top.rooms.find((r) => /hall/i.test(r.name)) ?? top.rooms.find((r) => r.type === 'living') ?? top.rooms[0]
       const start: [number, number] = entrance ? centroid(entrance.polygon) : [plan.footprint.width / 2, plan.footprint.depth / 2]
-      const c = freeSpot(migrate(design), top.id, start)
+      design = migrate(design)
+      const c = freeSpot(design, top.id, start)
       set({
-        houseId: id, plan, design: migrate(design), history: [], future: [], dirty: false,
+        houseId: id, plan, design, history: [], future: [], dirty: false, planDirty: false,
         levelId: top.id, selectedId: null,
         spawn: { level: top.id, position: [c[0], top.elevation + 1.62, c[1]], yaw: 0 },
         // a project that carries a reference drawing opens with it visible, ready to trace
@@ -219,7 +271,7 @@ export const useStore = create<State>((set, get) => {
         mode: plan.levels.every((l) => !l.rooms.length) ? 'plan' : get().mode,
         tool: plan.levels.every((l) => !l.rooms.length) ? 'room' : get().tool,
       })
-      await get().refreshScenes()
+      void get().refreshScenes() // splats are optional: do not hold the house back for them
     },
 
     refreshScenes: async () => {
@@ -238,6 +290,7 @@ export const useStore = create<State>((set, get) => {
     set: (patch) => set(patch),
 
     addItem: (catalogId, position, rotationY = 0, snapWalls = true) => {
+      lastKey = null
       const id = uid()
       const entry = CATALOG[catalogId]
       let pos = position
@@ -251,7 +304,6 @@ export const useStore = create<State>((set, get) => {
         // no name stored: the catalog name is shown (and translated) at render, and the user can
         // still override it per item
         d.items.push({ id, catalog: catalogId, level: get().levelId, position: pos, rotationY, scale: [1, 1, 1] })
-        return d
       })
       set({ selectedId: id, panelTab: 'inspector' })
       return id
@@ -259,10 +311,9 @@ export const useStore = create<State>((set, get) => {
     updateItem: (id, patch) => commit((d) => {
       const it = d.items.find((i) => i.id === id)
       if (it) Object.assign(it, patch)
-      return d
-    }),
+    }, keyOf('item', id, patch)),
     removeItem: (id) => {
-      commit((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) }))
+      commit((d) => { d.items = d.items.filter((i) => i.id !== id) })
       if (get().selectedId === id) set({ selectedId: null })
     },
     duplicateItem: (id) => {
@@ -271,7 +322,6 @@ export const useStore = create<State>((set, get) => {
       const nid = uid()
       commit((d) => {
         d.items.push({ ...structuredClone(src), id: nid, position: [src.position[0] + 0.6, src.position[1], src.position[2] + 0.6] })
-        return d
       })
       set({ selectedId: nid })
     },
@@ -286,14 +336,12 @@ export const useStore = create<State>((set, get) => {
       get().updateItem(itemId, { position: [s.position[0], it.position[1], s.position[1]], rotationY: s.rotationY })
     },
     setRoom: (roomId, patch) => commit((d) => {
-      d.rooms[roomId] = { ...(d.rooms[roomId] ?? {}), ...patch }
-      return d
-    }),
+      d.rooms[roomId] = { ...d.rooms[roomId], ...patch }
+    }, keyOf('room', roomId, patch)),
     setScene: (sceneId, patch) => commit((d) => {
       const prev: Partial<SceneTransform> = d.scenes[sceneId] ?? {}
       d.scenes[sceneId] = { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1, visible: true, ...prev, ...patch }
-      return d
-    }),
+    }, keyOf('scene', sceneId, patch)),
     /* Structural edits author the plan itself: the building is one source of truth, and
        "what if we knocked this through" is undo (or a duplicated project), not a parallel layer.
        Legacy designs that carry overrides still render — see lib/structure.ts. */
@@ -305,7 +353,7 @@ export const useStore = create<State>((set, get) => {
           if (patch.height !== undefined) w.height = patch.height
         }
       }
-    }),
+    }, keyOf('wall', wallId, patch)),
     removeWall: (wallId) => {
       commitBoth(
         (p) => {
@@ -316,7 +364,7 @@ export const useStore = create<State>((set, get) => {
           }
         },
         // also clear any legacy override so the wall does not come back
-        (d) => { delete d.walls[wallId]; d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId); return d },
+        (d) => { delete d.walls[wallId]; d.addedWalls = d.addedWalls.filter((w) => w.id !== wallId) },
       )
       if (get().selectedId === `wall:${wallId}`) set({ selectedId: null })
     },
@@ -355,17 +403,17 @@ export const useStore = create<State>((set, get) => {
           }
         }
       }
-    }),
+    }, `wall-move:${wallId}`),
     editOpening: (openingId, patch) => commitPlan((p) => {
       for (const l of p.levels) {
         const o = l.openings.find((x) => x.id === openingId)
         if (o) Object.assign(o, patch)
       }
-    }),
+    }, keyOf('opening', openingId, patch)),
     removeOpening: (openingId) => {
       commitBoth(
         (p) => { for (const l of p.levels) l.openings = l.openings.filter((o) => o.id !== openingId) },
-        (d) => { delete d.openings[openingId]; d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId); return d },
+        (d) => { delete d.openings[openingId]; d.addedOpenings = d.addedOpenings.filter((o) => o.id !== openingId) },
       )
       if (get().selectedId === `opening:${openingId}`) set({ selectedId: null })
     },
@@ -405,7 +453,7 @@ export const useStore = create<State>((set, get) => {
         const r = l.rooms.find((x) => x.id === roomId)
         if (r) Object.assign(r, patch)
       }
-    }),
+    }, keyOf('room-plan', roomId, patch)),
     removeRoom: (roomId) => {
       commitPlan((p) => { for (const l of p.levels) l.rooms = l.rooms.filter((r) => r.id !== roomId) })
       if (get().selectedId === `room:${roomId}`) set({ selectedId: null })
@@ -431,7 +479,7 @@ export const useStore = create<State>((set, get) => {
       // keep the stack consistent: levels sit on top of each other
       let y = p.levels[0].elevation
       for (const lv of p.levels) { lv.elevation = y; y += lv.height + lv.slab }
-    }),
+    }, keyOf('level', levelId, patch)),
     removeLevel: (levelId) => {
       const { plan } = get()
       if (!plan || plan.levels.length <= 1) return
@@ -444,8 +492,9 @@ export const useStore = create<State>((set, get) => {
       if (!d) return
       if (patch.hidden !== undefined) d.hidden = patch.hidden
       const t = d.transform ?? { x: 0, y: 0, scale: 0.01, rotation: 0, opacity: 0.6 }
-      d.transform = { ...t, ...patch }
-    }),
+      const { hidden: _hidden, ...tf } = patch
+      d.transform = { ...t, ...tf }
+    }, keyOf('drawing', id, patch)),
     /** Two clicks on the backdrop plus the real distance between them fix its scale. */
     applyCalibration: (realMetres) => {
       const { calibrate, backdropId, plan } = get()
@@ -509,46 +558,59 @@ export const useStore = create<State>((set, get) => {
       if (get().houseId === id && houses[0]) await get().loadHouse(houses[0].id)
       else if (!houses.length) set({ houseId: null, plan: null })
     },
-    resetStructure: () => commit((d) => ({ ...d, walls: {}, addedWalls: [], openings: {}, addedOpenings: [] })),
+    resetStructure: () => commit((d) => { d.walls = {}; d.addedWalls = []; d.openings = {}; d.addedOpenings = [] }),
     undo: () => {
-      const { history, future } = get()
+      const { history, future, plan, design } = get()
       if (!history.length) return
       const prev = history[history.length - 1]
-      set({ ...prev, history: history.slice(0, -1), future: [snapshot(), ...future], dirty: true, planDirty: true })
-      scheduleSave(); schedulePlanSave()
+      lastKey = null
+      // only what the step actually touched is marked for saving
+      const designChanged = prev.design !== design, planChanged = prev.plan !== plan
+      set({ ...prev, history: history.slice(0, -1), future: [snapshot(), ...future], dirty: get().dirty || designChanged, planDirty: get().planDirty || planChanged })
+      if (designChanged) scheduleSave()
+      if (planChanged) schedulePlanSave()
     },
     redo: () => {
-      const { history, future } = get()
+      const { history, future, plan, design } = get()
       if (!future.length) return
       const next = future[0]
-      set({ ...next, future: future.slice(1), history: [...history, snapshot()], dirty: true, planDirty: true })
-      scheduleSave(); schedulePlanSave()
+      lastKey = null
+      const designChanged = next.design !== design, planChanged = next.plan !== plan
+      set({ ...next, future: future.slice(1), history: [...history, snapshot()], dirty: get().dirty || designChanged, planDirty: get().planDirty || planChanged })
+      if (designChanged) scheduleSave()
+      if (planChanged) schedulePlanSave()
     },
-    savePlan: async () => {
+    endGesture: () => { lastKey = null },
+    batch: (fn) => {
+      if (batchDepth++ === 0) { batchRecorded = false; lastKey = null }
+      try { fn() } finally { if (--batchDepth === 0) lastKey = null }
+    },
+    savePlan: (opts = {}) => (planChain = planChain.then(async () => {
       const { houseId, plan } = get()
       if (!houseId || !plan) return
       try {
-        await api.savePlan(houseId, plan)
-        set({ planDirty: false, error: null })
+        await api.savePlan(houseId, plan, opts)
+        // an edit made while the request was in flight is still unsaved
+        if (get().plan === plan) set({ planDirty: false, error: null })
       } catch (e) {
         set({ error: `plan non enregistré : ${(e as Error).message}` })
       }
-    },
-    save: async () => {
+    })),
+    save: (opts = {}) => (designChain = designChain.then(async () => {
       const { houseId, design } = get()
       if (!houseId) return
       const stamped = { ...design, savedAt: Date.now() / 1000 }
       localStorage.setItem(`crib:design:${houseId}`, JSON.stringify(stamped))
       set({ saving: true })
       try {
-        await api.saveDesign(houseId, stamped)
-        set({ dirty: false, savedAt: stamped.savedAt, error: null })
+        await api.saveDesign(houseId, stamped, opts)
+        set({ savedAt: stamped.savedAt, error: null, ...(get().design === design && { dirty: false }) })
       } catch (e) {
         set({ error: `save failed: ${(e as Error).message}` })
       } finally {
         set({ saving: false })
       }
-    },
+    })),
     teleport: (levelId, position, yaw = 0) => {
       const [x, z] = freeSpot(get().design, levelId, [position[0], position[2]])
       set({ levelId, spawn: { level: levelId, position: [x, position[1], z], yaw }, mode: 'tour' })
@@ -593,18 +655,21 @@ export function pointInPoly(p: [number, number], poly: [number, number][]) {
   return inside
 }
 
-/** effective room props after design overrides */
-export function useRoom(levelId: string, roomId: string) {
-  return useStore((s) => {
-    const level = s.plan?.levels.find((l) => l.id === levelId)
-    const room = level?.rooms.find((r) => r.id === roomId)
-    return room ? { ...room, ...(s.design.rooms[roomId] ?? {}) } : null
-  })
+/** effective walls + openings of a level after structural edits. Stable across edits that do not
+ *  touch the structure (effectiveLevel is memoised on the parts it reads). */
+export function useLevelStructure(levelId: string) {
+  return useStore((s) => (s.plan ? effectiveLevel(s.plan, s.design, levelId) : null))
 }
 
-/** effective walls + openings of a level after structural edits */
-export function useLevelStructure(levelId: string) {
-  const plan = useStore((s) => s.plan)
-  const design = useStore((s) => s.design)
-  return plan ? effectiveLevel(plan, design, levelId) : null
+/**
+ * Subscribe to a few fields of the store. A bare `useStore()` re-renders the component on *every*
+ * change anywhere — each path-tracer progress tick, each frame of a drag, each step of the
+ * auto-exposure — so components pick exactly what they read, compared shallowly.
+ */
+export function useStorePick<K extends keyof State>(...keys: K[]): Pick<State, K> {
+  return useStore(useShallow((s: State) => {
+    const out = {} as Pick<State, K>
+    for (const k of keys) out[k] = s[k]
+    return out
+  }))
 }

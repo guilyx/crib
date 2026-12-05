@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import * as THREE from 'three'
 import { useStore, centroid } from '../store/useStore'
 import type { Level } from '../lib/types'
@@ -11,7 +11,11 @@ import type { Level } from '../lib/types'
  * the room from the shade itself (soft, with a visible source), and a matching point light keeps
  * the real-time view consistent.
  */
-function RoomLight({ pos, on, warm, power }: { pos: [number, number, number]; on: boolean; warm: string; power: number }) {
+type LightProps = { pos: [number, number, number]; on: boolean; warm: string; power: number }
+const sameLight = (a: LightProps, b: LightProps) => a.on === b.on && a.warm === b.warm && a.power === b.power &&
+  a.pos[0] === b.pos[0] && a.pos[1] === b.pos[1] && a.pos[2] === b.pos[2]
+
+const RoomLight = memo(function RoomLight({ pos, on, warm, power }: LightProps) {
   const shade = useMemo(() => new THREE.MeshStandardMaterial({
     color: '#f7f3ea', roughness: 0.6, emissive: new THREE.Color(warm), emissiveIntensity: on ? power : 0,
   }), [on, warm, power])
@@ -23,7 +27,7 @@ function RoomLight({ pos, on, warm, power }: { pos: [number, number, number]; on
       {on && <pointLight color={warm} intensity={power * 0.35} distance={9} decay={2} castShadow={false} />}
     </group>
   )
-}
+}, sameLight)
 
 export function Fixtures() {
   const plan = useStore((s) => s.plan)
@@ -32,7 +36,7 @@ export function Fixtures() {
   const showModel = useStore((s) => s.showModel)
   const lights = useStore((s) => s.lights)
   const sun = useStore((s) => s.sun)
-  const design = useStore((s) => s.design)
+  const roomOverrides = useStore((s) => s.design.rooms)
   if (!plan || !showModel) return null
 
   const on = lights === 'on' || (lights === 'auto' && Math.sin(sun * Math.PI) < 0.35)
@@ -42,7 +46,7 @@ export function Fixtures() {
     <>
       {visible.flatMap((level) =>
         level.rooms
-          .filter((r) => r.type !== 'outdoor' && (design.rooms[r.id]?.ceiling ?? r.ceiling))
+          .filter((r) => r.type !== 'outdoor' && (roomOverrides[r.id]?.ceiling ?? r.ceiling))
           .map((r) => {
             const c = centroid(r.polygon)
             // a bigger room gets a brighter fitting, the way a real one would

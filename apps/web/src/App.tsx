@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Scene } from './three/Scene'
 import { TopBar } from './ui/TopBar'
 import { SidePanel } from './ui/SidePanel'
 import { PlanView } from './ui/PlanView'
 import { Joystick } from './ui/Joystick'
-import { useStore } from './store/useStore'
+import { useStore, useStorePick } from './store/useStore'
 import { t, useLang } from './lib/i18n'
 import { CATALOG } from './lib/catalog'
-import { DemoOverlay } from './ui/DemoOverlay'
-import { installDemoApi } from './demo'
 import { RenderHud } from './ui/RenderHud'
 import { Projects } from './ui/Projects'
 import { EmptyHint, Welcome } from './ui/Welcome'
+
+// ?demo (the cinematic tour used to record the promo) ships as its own chunk
+const DemoOverlay = lazy(() => import('./ui/DemoOverlay').then((m) => ({ default: m.DemoOverlay })))
 
 function DebugHud() {
   const [txt, setTxt] = useState('')
@@ -27,16 +28,19 @@ function ProjectsHost() {
 
 export default function App() {
   useLang()
-  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen, demo, houses } = useStore()
+  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen, demo, houses } = useStorePick('init', 'error', 'mode', 'plan', 'pointerLocked', 'selectedId', 'removeItem', 'duplicateItem', 'undo', 'redo', 'setTool', 'placing', 'panelOpen', 'demo', 'houses')
   const isTouch = 'ontouchstart' in window
-  useEffect(() => { void init(); if (useStore.getState().demo) installDemoApi() }, [init])
+  useEffect(() => {
+    void init()
+    if (useStore.getState().demo) void import('./demo').then((m) => m.installDemoApi())
+  }, [init])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'SELECT') return
       const s = useStore.getState()
       if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null }); if (document.pointerLockElement) document.exitPointerLock() }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo() }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) { e.preventDefault(); duplicateItem(selectedId) }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void s.save() }
@@ -71,7 +75,7 @@ export default function App() {
       {!demo && <SidePanel />}
       {!demo && <RenderHud />}
       {!demo && <ProjectsHost />}
-      {demo && plan && <DemoOverlay />}
+      {demo && plan && <Suspense fallback={null}><DemoOverlay /></Suspense>}
       {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>{t('ok')}</button></div>}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">{t('Chargement…')}</div>}
       {!demo && plan && <EmptyHint />}
