@@ -192,13 +192,19 @@ const floorSpots = () => page.evaluate(() => {
     if (!f.geometry.boundingBox) f.geometry.computeBoundingBox()
     const b = f.geometry.boundingBox.clone().applyMatrix4(f.matrixWorld)
     const w = b.max.x - b.min.x, d = b.max.z - b.min.z, c = b.getCenter(new V())
+    const pos = f.geometry.attributes.position, idx = f.geometry.index
+    let area = 0 // the floor's real area (an L-shaped room has a big bounding box)
+    for (let i = 0; i < (idx ? idx.count : pos.count); i += 3) {
+      const [a, e, g] = [0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k))
+      area += Math.abs((pos.getX(e) - pos.getX(a)) * (pos.getZ(g) - pos.getZ(a)) - (pos.getX(g) - pos.getX(a)) * (pos.getZ(e) - pos.getZ(a))) / 2
+    }
     for (const [u, v] of [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.25, 0.2], [-0.25, 0.2], [0.25, -0.2], [-0.25, -0.2]]) {
       const ndc = new V(c.x + u * w, c.y, c.z + v * d).project(camera)
       raycaster.setFromCamera({ x: ndc.x, y: ndc.y }, camera)
       const hit = raycaster.intersectObjects(scene.children, true).find((h) => h.object.visible)
       const x = rect.left + ((ndc.x + 1) / 2) * rect.width, y = rect.top + ((1 - ndc.y) / 2) * rect.height
       const label = document.elementFromPoint(x, y)?.closest('[data-room-label], .panel, button')
-      if (hit?.object === f && !label && x > 360 && x < 1400 && y > 70 && y < 640) { out.push({ x, y, area: w * d }); break }
+      if (hit?.object === f && !label && x > 360 && x < 1400 && y > 70 && y < 640) { out.push({ x, y, area }); break }
     }
   }
   return out.sort((a, b) => b.area - a.area)
@@ -247,9 +253,9 @@ await hold(2.4)
 
 // 5. the same building in 3D, and a look around
 log('3d')
-caption(4, 'That’s your home, in 3D')
 await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8,
   () => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
+caption(4, 'That’s your home, in 3D')
 await tick(sec(0.6))
 await drag(1320, 110, -300, 20, 1.6) // grab the sky: a drag that starts on a wall would select it
 await hold(0.6)
@@ -263,18 +269,17 @@ await hold(1.1)
 await clickOn(page.locator('button[title="Warm"]').first(), 0.6)
 await hold(1.3)
 
-// 7. furnish, closer in
+// 7. furnish: bring the three biggest rooms to the middle (right-drag pans) and come closer
 log('furnish')
 caption(6, 'Furnish it')
-await moveTo(900, 420, 0.5)
-for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -120); await tick(2) }
-await tick(sec(0.4))
-{ // bring the house out from under the panel
-  const f = await floorSpots()
-  const mid = f.reduce((m, p) => m + p.x, 0) / Math.max(1, f.length)
-  if (mid < 860) await drag(1100, 300, Math.min(260, 890 - mid), 0, 0.9, 'right')
+{
+  const f = (await floorSpots()).slice(0, 3)
+  const mx = f.reduce((m, p) => m + p.x, 0) / f.length, my = f.reduce((m, p) => m + p.y, 0) / f.length
+  await drag(mx, my, 780 - mx, 390 - my, 1.0, 'right')
+  await moveTo(780, 390, 0.3)
+  for (let i = 0; i < 13; i++) { await page.mouse.wheel(0, -120); await tick() }
+  await tick(sec(0.3))
 }
-await hold(0.3)
 const furnitureTab = page.getByRole('button', { name: 'Furniture', exact: true })
 /** Opens a category, picks an item, and drops it in the n-th biggest room. */
 async function place(category, item, n) {
@@ -289,18 +294,47 @@ async function place(category, item, n) {
 await place('Lounge', /3-seat sofa/, 0)
 await place('Bedroom', /Double bed 140/, 1)
 await place('Dining', /Table for 6/, 2)
-await moveTo(1380, 160, 0.4) // off the furniture: no hover outline
-await hold(1.0)
+await page.keyboard.press('Escape') // done placing: nothing selected
+await moveTo(1380, 160, 0.4)
+await hold(0.8)
 
-// 8. the plan draws it as furniture, not boxes
+// 8. a path-traced render of that view: the samples sped up, then the finished picture
+log('render')
+caption(7, 'Render it, photoreal')
+const target = preview ? 8 : 150
+await page.evaluate((n) => window.__cribStore.setState({ renderSamples: n }), target)
+await clickOn(page.getByRole('button', { name: /^Render/ }).first(), 0.8)
+const samples = () => page.evaluate(() => window.__cribPT?.samples ?? 0)
+for (let i = 0; (await samples()) < target; i++) {
+  for (let k = 1; k < Math.min(10, 1 + i); k++) await page.evaluate((dt) => window.__step(dt), DT)
+  await tick()
+  if (i % 5 === 0) log(`render: ${(await samples()).toFixed(0)} samples`)
+}
+await hold(2.0)
+await clickOn(page.getByRole('button', { name: /^Render/ }).first(), 0.6) // back to the live view
+
+// 9. the plan draws it as furniture, not boxes
 log('plan')
-caption(7, 'The plan draws real furniture')
+caption(8, 'The plan draws real furniture')
 await clickOn(page.getByRole('button', { name: /^Plan/ }).first(), 0.8)
-await hold(2.2)
+{ // zoom in on the sofa
+  const at = await page.evaluate(() => {
+    const it = window.__cribStore.getState().design.items[0]
+    const svg = [...document.querySelectorAll('svg')].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0]
+    const m = svg?.getScreenCTM()
+    if (!it || !m) return null
+    const p = new DOMPoint(it.position[0], it.position[2]).matrixTransform(m)
+    return [p.x, p.y]
+  })
+  const [zx, zy] = at && at[0] > 360 && at[0] < 1400 && at[1] > 60 && at[1] < 700 ? at : [880, 400]
+  await moveTo(zx, zy, 0.6)
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -100); await tick(2) }
+}
+await hold(1.8)
 
-// 9. walk through it
+// 10. walk through it
 log('tour')
-caption(8, 'Walk through it')
+caption(9, 'Walk through it')
 await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8, () => !!document.querySelector('canvas'))
 await tick(sec(0.6))
 await page.keyboard.down('KeyD')
@@ -310,20 +344,6 @@ await page.keyboard.down('KeyW')
 await hold(0.8)
 await page.keyboard.up('KeyW')
 await hold(0.3)
-
-// 10. a path-traced render: the samples sped up, then the finished picture
-log('render')
-caption(9, 'Render it, photoreal')
-const target = preview ? 16 : 150
-await page.evaluate((n) => window.__cribStore.setState({ renderSamples: n }), target)
-await clickOn(page.getByRole('button', { name: /Render/ }).first(), 0.8)
-const samples = () => page.evaluate(() => window.__cribPT?.samples ?? 0)
-for (let i = 0; (await samples()) < target; i++) {
-  for (let k = 1; k < Math.min(10, 1 + i); k++) await page.evaluate((dt) => window.__step(dt), DT)
-  await tick()
-  if (i % 5 === 0) log(`render: ${(await samples()).toFixed(0)} samples`)
-}
-await hold(1.8)
 
 // 11. on a phone
 log('phone')
