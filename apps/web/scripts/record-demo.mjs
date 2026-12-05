@@ -319,11 +319,14 @@ caption(6, 'Furnish it')
   await drag(grip.x, grip.y, 720 - grip.x, 405 - grip.y, 1.0, 'right')
   const [wx, wy] = await bare(720, 405)
   await moveTo(wx, wy, 0.3)
-  for (let i = 0; i < 30 && (await roomInfo(0)).size < 620; i++) { await page.mouse.wheel(0, -120); await tick() }
+  for (let i = 0; i < 30 && (await roomInfo(0)).size < 580; i++) { await page.mouse.wheel(0, -120); await tick() }
   await tick(sec(0.3))
 }
-// the wall the camera sees best is the one farthest from it
-const sides = [[0.5, 0.1, 0, 1], [0.5, 0.9, 0, -1], [0.1, 0.5, 1, 0], [0.9, 0.5, -1, 0]] // u, v, and the way into the room
+// a long wall, the one the camera sees best (the farther one)
+const living = await roomInfo(0)
+const sides = living.maxX - living.minX >= living.maxZ - living.minZ
+  ? [[0.5, 0.1, 0, 1], [0.5, 0.9, 0, -1]] // u, v, and the way into the room
+  : [[0.1, 0.5, 1, 0], [0.9, 0.5, -1, 0]]
 let wall = null
 for (const [u, v, nx, nz] of sides) {
   const p = await roomPoint(0, u, v)
@@ -339,14 +342,14 @@ async function place(category, item, u, v) {
   await click(s.x, s.y, 0.9)
   await hold(0.6)
 }
-const living = await roomInfo(0)
 {
   const { u, v, nx, nz } = wall
-  // offsets in metres, into the room (n) and along the wall (t)
+  // metres from the middle of that wall: into the room, and along it
   const at = (into, along) => [u + (nx * into + nz * along) / (living.maxX - living.minX), v + (nz * into + nx * along) / (living.maxZ - living.minZ)]
-  await place('Lounge', /3-seat sofa/, u, v)
-  await place('Lounge', /Coffee table/, ...at(1.3, 0))
-  await place('Lounge', /Armchair/, ...at(1.6, 1.7))
+  await place('Lounge', /3-seat sofa/, ...at(0, -1.6))
+  await place('Lounge', /Coffee table/, ...at(1.3, -1.6))
+  await place('Lounge', /Armchair/, ...at(1.5, 0.1))
+  await place('Dining', /Table for 6/, ...at(1.7, 2.4))
 }
 await page.keyboard.press('Escape') // done placing: nothing selected
 await moveTo(1380, 160, 0.4)
@@ -395,7 +398,8 @@ await page.evaluate(({ nx, nz, depth }) => {
   const back = Math.min(3.2, depth - 1.2)
   window.__cribStore.setState({ spawn: { level: sofa.level, position: [sofa.position[0] + nx * back, level.elevation + 1.62, sofa.position[2] + nz * back], yaw: Math.atan2(nx, nz) } })
 }, { nx: wall.nx, nz: wall.nz, depth: wall.nx ? living.maxX - living.minX : living.maxZ - living.minZ })
-await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8, () => !!document.querySelector('canvas'))
+await page.evaluate(() => { window.__cribDebug = '' })
+await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8, () => !!window.__cribDebug) // walking: drawn at least once
 await tick(sec(0.6))
 await page.keyboard.down('KeyW')
 await hold(0.5)
