@@ -214,14 +214,15 @@ caption(4, 'That’s your home, in 3D')
 await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8)
 await until(() => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
 await tick(sec(0.6))
-await moveTo(980, 430, 0.5)
+await moveTo(1320, 110, 0.6) // grab the sky: a drag that starts on a wall would select it
 await page.mouse.down()
-for (let i = 1; i <= sec(1.6); i++) { cur.x = 980 - i * (260 / sec(1.6)); cur.y = 430 + i * (30 / sec(1.6)); await page.mouse.move(cur.x, cur.y); await tick() }
+for (let i = 1; i <= sec(1.6); i++) { cur.x = 1320 - i * (300 / sec(1.6)); cur.y = 110 + i * (20 / sec(1.6)); await page.mouse.move(cur.x, cur.y); await tick() }
 await page.mouse.up()
 await hold(0.8)
 
 // 6. one click for a style
 caption(5, 'One click styles the whole floor')
+await clickOn(page.getByRole('button', { name: 'Rooms', exact: true }), 0.6)
 await clickOn(page.locator('button[title="Warm"]').first(), 0.9)
 await hold(1.6)
 

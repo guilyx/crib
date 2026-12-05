@@ -168,7 +168,7 @@ export function OrbitView() {
     if (fresh) { ctl.target.copy(aim); aimed.current = { level: l.id, at: aim } }
     const cam = camera as THREE.PerspectiveCamera
     const half = Math.min(cam.fov / 2, THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect)))
-    const fit = (radius / Math.sin(THREE.MathUtils.degToRad(half))) * 1.05
+    const fit = (radius / Math.sin(THREE.MathUtils.degToRad(half))) * 1.2
     if (fresh || camera.position.distanceTo(ctl.target) > fit * 3 || camera.position.y < l.elevation) {
       camera.position.copy(ctl.target).addScaledVector(new THREE.Vector3(0.45, 0.72, 0.62).normalize(), fit)
       camera.lookAt(ctl.target)
