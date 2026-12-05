@@ -19,7 +19,12 @@ const EMPTY: Design = { version: 2, items: [], rooms: {}, scenes: {}, walls: {},
 const migrate = (d: Partial<Design>): Design => ({ ...EMPTY, ...d, walls: d.walls ?? {}, addedWalls: d.addedWalls ?? [], openings: d.openings ?? {}, addedOpenings: d.addedOpenings ?? [] })
 const uid = () => Math.random().toString(36).slice(2, 10)
 
-export interface Spawn { position: [number, number, number]; yaw: number; level: string }
+export interface Spawn {
+  position: [number, number, number]; yaw: number; level: string
+  /** chosen by the app rather than the user: worked out again on entering the tour, since the
+   *  plan may have changed since (a project that started empty and was then traced) */
+  auto?: boolean
+}
 
 /** One undo step. Plan edits (drawing rooms and walls) and design edits (furniture, finishes,
  *  structural overrides) share a single history so Ctrl+Z means what the user expects. */
@@ -266,15 +271,11 @@ export const useStore = create<State>((set, get) => {
       }
       localStorage.setItem('crib:house', id)
       const top = plan.levels[plan.levels.length - 1]
-      // a brand-new project has no rooms yet: stand in the middle of the site instead of crashing
-      const entrance = top.rooms.find((r) => /hall/i.test(r.name)) ?? top.rooms.find((r) => r.type === 'living') ?? top.rooms[0]
-      const start: [number, number] = entrance ? centroid(entrance.polygon) : [plan.footprint.width / 2, plan.footprint.depth / 2]
       design = migrate(design)
-      const c = freeSpot(design, top.id, start)
       set({
         houseId: id, plan, design, history: [], future: [], dirty: false, planDirty: false,
         levelId: top.id, selectedId: null,
-        spawn: { level: top.id, position: [c[0], top.elevation + 1.62, c[1]], yaw: 0 },
+        spawn: startSpot(plan, design, top),
         // a project that carries a reference drawing opens with it visible, ready to trace
         backdropId: plan.drawings?.[plan.drawings.length - 1]?.id ?? null,
         mode: plan.levels.every((l) => !l.rooms.length) ? 'plan' : get().mode,
@@ -294,7 +295,10 @@ export const useStore = create<State>((set, get) => {
       // the panel covers a third of the view: walking needs the whole screen, editing needs the panel
       const wide = typeof window !== 'undefined' && window.innerWidth > 900
       const panelOpen = mode === 'capture' ? true : mode === 'tour' ? false : prev === 'tour' ? wide : get().panelOpen
-      set({ mode, selectedId: mode === 'tour' ? null : get().selectedId, panelOpen })
+      const { plan, design, spawn } = get()
+      const level = plan?.levels.find((l) => l.id === spawn?.level) ?? plan?.levels[plan.levels.length - 1]
+      const restart = mode === 'tour' && plan && level && (!spawn || spawn.auto)
+      set({ mode, selectedId: mode === 'tour' ? null : get().selectedId, panelOpen, ...(restart && { spawn: startSpot(plan, design, level) }) })
     },
     setTool: (tool) => set({ tool, measure: { a: null, b: null }, wallDraft: null }),
     setLevel: (levelId) => set({ levelId }),
@@ -677,6 +681,31 @@ export function freeSpot(design: Design, levelId: string, p: [number, number]): 
     if (!hit(x, z)) return [x, z]
   }
   return p
+}
+
+/** Where a visitor starts on a level: the hall, else the living room, else the biggest room; at
+ *  one end of it, looking along its length, so the first view is the room and not a wall. */
+export function startSpot(plan: HousePlan, design: Design, level: Level): Spawn {
+  const area = (r: Room) => {
+    let a = 0
+    for (let i = 0, j = r.polygon.length - 1; i < r.polygon.length; j = i++) a += (r.polygon[j][0] + r.polygon[i][0]) * (r.polygon[j][1] - r.polygon[i][1])
+    return Math.abs(a / 2)
+  }
+  const room = level.rooms.find((r) => /hall/i.test(r.name)) ?? level.rooms.find((r) => r.type === 'living')
+    ?? level.rooms.reduce<Room | undefined>((best, r) => (!best || area(r) > area(best) ? r : best), undefined)
+  // a brand-new project has no rooms yet: stand in the middle of the site
+  let at: [number, number] = [plan.footprint.width / 2, plan.footprint.depth / 2], yaw = 0
+  if (room) {
+    const c = centroid(room.polygon)
+    const xs = room.polygon.map((p) => p[0]), zs = room.polygon.map((p) => p[1])
+    const w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs)
+    // step back a quarter of the length and face the far end (yaw 0 looks towards -z)
+    const back: [number, number] = w >= d ? [c[0] - w / 4, c[1]] : [c[0], c[1] + d / 4]
+    at = pointInPoly(back, room.polygon) ? back : c
+    yaw = w >= d ? -Math.PI / 2 : 0
+  }
+  const [x, z] = freeSpot(design, level.id, at)
+  return { level: level.id, position: [x, level.elevation + 1.62, z], yaw, auto: true }
 }
 
 export function centroid(poly: [number, number][]): [number, number] {

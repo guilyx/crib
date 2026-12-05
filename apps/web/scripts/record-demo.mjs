@@ -95,6 +95,8 @@ let cap = { text: '', alpha: 0, target: 0 }
 let card = { alpha: 0, target: 0 }
 let frames = 0
 
+const t0 = Date.now()
+const log = (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  frame ${frames}  ${what}`)
 async function grab() {
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 })
   const buf = Buffer.from(data, 'base64')
@@ -142,10 +144,13 @@ async function moveTo(x, y, s = 0.8) {
     await tick()
   }
 }
-async function click(x, y, s = 0.8) {
+/** Moves there and clicks. `settle`, if given, runs unrecorded until it is true in the page, so a
+ *  view that takes a moment to load never shows as a blank frame. */
+async function click(x, y, s = 0.8, settle) {
   await moveTo(x, y, s)
   await page.mouse.click(x, y)
   ring = sec(0.45)
+  if (settle) await until(settle)
   await tick()
 }
 async function center(locator) {
@@ -153,7 +158,7 @@ async function center(locator) {
   if (!b) throw new Error(`not on screen: ${locator}`)
   return [b.x + b.width / 2, b.y + b.height / 2]
 }
-const clickOn = async (locator, s) => { const [x, y] = await center(locator); await click(x, y, s) }
+const clickOn = async (locator, s, settle) => { const [x, y] = await center(locator); await click(x, y, s, settle) }
 function caption(n, text) {
   cap.text = text ? `<span style="color:#F5B942;margin-right:12px">${n}</span>${text}` : cap.text
   cap.target = text ? 1 : 0
@@ -161,12 +166,43 @@ function caption(n, text) {
 async function typeText(text) {
   for (const ch of text) { await page.keyboard.type(ch); await tick(2) }
 }
-/** Screen position of the label of a room (it sits on the room's floor), biggest rooms first. */
-const roomSpots = () => page.evaluate(() => [...document.querySelectorAll('[data-room-label]')]
-  .filter((e) => e.style.opacity !== '0')
-  .map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 + 14, area: +e.dataset.priority, name: e.textContent } })
-  .filter((p) => p.x > 360 && p.x < 1400 && p.y > 70 && p.y < 720)
-  .sort((a, b) => b.area - a.area))
+/** Drags from (x, y) by (dx, dy) over `s` seconds, recorded. */
+async function drag(x, y, dx, dy, s, button = 'left') {
+  await moveTo(x, y, 0.5)
+  await page.mouse.down({ button })
+  const n = sec(s)
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+    cur.x = x + dx * e; cur.y = y + dy * e
+    await page.mouse.move(cur.x, cur.y)
+    await tick()
+  }
+  await page.mouse.up({ button })
+}
+/** A point on each room's floor that the cursor would really hit (not a wall, a window or a
+ *  label in front of it), biggest rooms first. Asks the 3D scene itself. */
+const floorSpots = () => page.evaluate(() => {
+  const { camera, scene, raycaster, gl } = window.__cribR3F
+  const V = camera.position.constructor
+  const rect = gl.domElement.getBoundingClientRect()
+  const floors = []
+  scene.traverse((o) => { if (o.isMesh && o.name.startsWith('floor:')) floors.push(o) })
+  const out = []
+  for (const f of floors) {
+    if (!f.geometry.boundingBox) f.geometry.computeBoundingBox()
+    const b = f.geometry.boundingBox.clone().applyMatrix4(f.matrixWorld)
+    const w = b.max.x - b.min.x, d = b.max.z - b.min.z, c = b.getCenter(new V())
+    for (const [u, v] of [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.25, 0.2], [-0.25, 0.2], [0.25, -0.2], [-0.25, -0.2]]) {
+      const ndc = new V(c.x + u * w, c.y, c.z + v * d).project(camera)
+      raycaster.setFromCamera({ x: ndc.x, y: ndc.y }, camera)
+      const hit = raycaster.intersectObjects(scene.children, true).find((h) => h.object.visible)
+      const x = rect.left + ((ndc.x + 1) / 2) * rect.width, y = rect.top + ((1 - ndc.y) / 2) * rect.height
+      const label = document.elementFromPoint(x, y)?.closest('[data-room-label], .panel, button')
+      if (hit?.object === f && !label && x > 360 && x < 1400 && y > 70 && y < 640) { out.push({ x, y, area: w * d }); break }
+    }
+  }
+  return out.sort((a, b) => b.area - a.area)
+})
 
 // ---- the film ---------------------------------------------------------------------------------
 // 1. the welcome screen, then "Start from a plan"
@@ -210,31 +246,42 @@ await until(() => !document.body.innerText.includes('reading the plan'))
 await hold(2.4)
 
 // 5. the same building in 3D, and a look around
+log('3d')
 caption(4, 'That’s your home, in 3D')
-await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8)
-await until(() => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
+await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8,
+  () => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
 await tick(sec(0.6))
-await moveTo(1320, 110, 0.6) // grab the sky: a drag that starts on a wall would select it
-await page.mouse.down()
-for (let i = 1; i <= sec(1.6); i++) { cur.x = 1320 - i * (300 / sec(1.6)); cur.y = 110 + i * (20 / sec(1.6)); await page.mouse.move(cur.x, cur.y); await tick() }
-await page.mouse.up()
-await hold(0.8)
+await drag(1320, 110, -300, 20, 1.6) // grab the sky: a drag that starts on a wall would select it
+await hold(0.6)
 
 // 6. one click for a style
+log('styles')
 caption(5, 'One click styles the whole floor')
 await clickOn(page.getByRole('button', { name: 'Rooms', exact: true }), 0.6)
-await clickOn(page.locator('button[title="Warm"]').first(), 0.9)
-await hold(1.6)
+await clickOn(page.locator('button[title="Loft"]').first(), 0.8)
+await hold(1.1)
+await clickOn(page.locator('button[title="Warm"]').first(), 0.6)
+await hold(1.3)
 
-// 7. furnish
+// 7. furnish, closer in
+log('furnish')
 caption(6, 'Furnish it')
+await moveTo(900, 420, 0.5)
+for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -120); await tick(2) }
+await tick(sec(0.4))
+{ // bring the house out from under the panel
+  const f = await floorSpots()
+  const mid = f.reduce((m, p) => m + p.x, 0) / Math.max(1, f.length)
+  if (mid < 860) await drag(1100, 300, Math.min(260, 890 - mid), 0, 0.9, 'right')
+}
+await hold(0.3)
 const furnitureTab = page.getByRole('button', { name: 'Furniture', exact: true })
-/** Opens a category, picks an item, and drops it on the n-th biggest room. */
+/** Opens a category, picks an item, and drops it in the n-th biggest room. */
 async function place(category, item, n) {
   await clickOn(furnitureTab, 0.6)
   await clickOn(page.getByRole('button', { name: category, exact: true }), 0.6)
   await clickOn(page.getByRole('button', { name: item }).first(), 0.6)
-  const spots = await roomSpots()
+  const spots = await floorSpots()
   const s = spots[Math.min(n, spots.length - 1)]
   await click(s.x, s.y, 0.9)
   await hold(0.6)
@@ -242,39 +289,51 @@ async function place(category, item, n) {
 await place('Lounge', /3-seat sofa/, 0)
 await place('Bedroom', /Double bed 140/, 1)
 await place('Dining', /Table for 6/, 2)
-await page.mouse.move(1300, 700) // off the furniture: no hover outline
+await moveTo(1380, 160, 0.4) // off the furniture: no hover outline
 await hold(1.0)
 
 // 8. the plan draws it as furniture, not boxes
+log('plan')
 caption(7, 'The plan draws real furniture')
 await clickOn(page.getByRole('button', { name: /^Plan/ }).first(), 0.8)
 await hold(2.2)
 
 // 9. walk through it
+log('tour')
 caption(8, 'Walk through it')
-await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8)
+await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8, () => !!document.querySelector('canvas'))
 await tick(sec(0.6))
+await page.keyboard.down('KeyD')
+await hold(1.6)
+await page.keyboard.up('KeyD')
 await page.keyboard.down('KeyW')
-await hold(2.4)
-await page.keyboard.up('KeyW')
-await hold(0.4)
-
-// 10. a path-traced render, sped up
-caption(9, 'Render it, photoreal')
-await clickOn(page.getByRole('button', { name: /Render/ }).first(), 0.8)
-for (let i = 0; i < sec(3.0); i++) {
-  for (let k = 0; k < Math.min(12, 1 + i); k++) await page.evaluate((dt) => window.__step(dt), DT) // time-lapse
-  await tick()
-}
 await hold(0.8)
+await page.keyboard.up('KeyW')
+await hold(0.3)
+
+// 10. a path-traced render: the samples sped up, then the finished picture
+log('render')
+caption(9, 'Render it, photoreal')
+const target = preview ? 16 : 150
+await page.evaluate((n) => window.__cribStore.setState({ renderSamples: n }), target)
+await clickOn(page.getByRole('button', { name: /Render/ }).first(), 0.8)
+const samples = () => page.evaluate(() => window.__cribPT?.samples ?? 0)
+for (let i = 0; (await samples()) < target; i++) {
+  for (let k = 1; k < Math.min(10, 1 + i); k++) await page.evaluate((dt) => window.__step(dt), DT)
+  await tick()
+  if (i % 5 === 0) log(`render: ${(await samples()).toFixed(0)} samples`)
+}
+await hold(1.8)
 
 // 11. on a phone
+log('phone')
 caption(10, 'Open it on your phone')
 await clickOn(page.locator('button[title="Open on a phone"]'), 0.9)
 await hold(2.4)
 await page.keyboard.press('Escape')
 
 // 12. take it with you
+log('export')
 caption(11, 'Export it: 3D model, plan, furniture list')
 await clickOn(page.locator('button[title="Export"]'), 0.8)
 await moveTo(...(await center(page.getByText('Furniture list (.csv)'))), 0.7)
