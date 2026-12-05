@@ -73,6 +73,34 @@ URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|et
 `?spawn=x,y,z,yaw`, `&debug` (camera HUD), `?demo` (cinematic auto-tour — the promo video is this mode
 recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
 
+### Network access and safety
+
+The API has no accounts and listens on all interfaces so a phone on the same Wi-Fi can use it. It
+guards against the two ways a web page you visit could reach it:
+
+* **Writes from other sites are refused.** A `POST`/`PUT`/`PATCH`/`DELETE` whose `Origin` is not the
+  server itself gets a 403, so a page on another site cannot delete or overwrite a house.
+* **Unknown host names are refused** (DNS rebinding). `localhost`, IP addresses and `*.local` names
+  work. To reach it by another name (a Tailscale host, a reverse proxy), list it:
+  `CRIB_ALLOWED_HOSTS=crib.example.ts.net pnpm api`.
+
+CORS is off by default (the app is served from the same origin). Set `CRIB_CORS_ORIGINS` to a
+comma-separated list only if another origin must read the API.
+
+### Tests and checks
+
+```bash
+pnpm typecheck && pnpm lint       # TypeScript + oxlint
+pnpm test                         # vitest (store, batching) + pytest (API security, plan vectorizer)
+cd backend && uv run ruff check . # Python lint
+```
+
+CI runs all of these on every pull request (`.github/workflows/ci.yml`).
+
+`pnpm bench [url]` (needs Playwright installed) drives the built app in headless Chromium and prints draw calls, heap and re-render
+counts for a few edits (drag furniture, drag a wall, sun slider). Start the API first; saves are
+stubbed, so it never writes to your data.
+
 ## Interior design editor
 
 CRIB is an editor, not a viewer: the plan is the surveyed truth and everything you change lives in
