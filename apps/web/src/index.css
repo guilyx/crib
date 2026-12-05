@@ -1,27 +1,59 @@
 @import "tailwindcss";
 
+/* Brand tokens (docs/brand.md). Ink and lamp light: a dark drawing board with a warm light left on,
+   blueprint blue for anything measured or drawn, plaster for the walls of a home. */
+@theme {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+}
+
 :root {
   color-scheme: dark;
-  --bg: #0f1115;
-  --panel: #171a21;
-  --panel-2: #1f232c;
+  --ink: #0f1115;
+  --graphite: #171a21;
+  --slate: #1f232c;
   --line: #2a2f3a;
-  --text: #e8eaf0;
-  --muted: #9aa3b2;
-  --accent: #f5b942;
-  --accent-2: #4fb3ff;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --paper: #e8eaf0;
+  --fog: #9aa3b2;
+  --lamp: #f5b942;
+  --blueprint: #4fb3ff;
+  --plaster: #f4f1ea;
+  --ok: #5bd69a;
+  --danger: #f26d6d;
+
+  /* names the components use */
+  --bg: var(--ink);
+  --panel: var(--graphite);
+  --panel-2: var(--slate);
+  --text: var(--paper);
+  --muted: var(--fog);
+  --accent: var(--lamp);
+  --accent-2: var(--blueprint);
+
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits */
+  accent-color: var(--lamp);
 }
 html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
 * { box-sizing: border-box; }
 button, input, select { font: inherit; }
+::selection { background: color-mix(in srgb, var(--lamp) 35%, transparent); }
+:focus-visible { outline: 2px solid var(--blueprint); outline-offset: 2px; border-radius: 6px; }
+
+.display { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.btn { @apply px-3 py-1.5 rounded-lg text-sm border border-[var(--line)] bg-[var(--panel-2)] hover:border-[var(--accent)] transition-colors cursor-pointer select-none; }
-.btn-active { border-color: var(--accent); color: var(--accent); }
-.btn-primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+.btn { @apply px-3 py-1.5 rounded-lg text-sm border border-[var(--line)] bg-[var(--panel-2)] hover:border-[var(--accent)] transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-default disabled:hover:border-[var(--line)]; }
+.btn-active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--lamp) 8%, var(--panel-2)); }
+.btn-primary { background: var(--accent); color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.btn-primary:hover { filter: brightness(1.06); }
 .label { @apply text-[11px] uppercase tracking-wider text-[var(--muted)]; }
 .input { @apply w-full px-2 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--line)] text-sm outline-none focus:border-[var(--accent-2)]; }
 canvas { touch-action: none; display: block; }
 .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .joystick { position: absolute; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); }
-.joystick .knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(245,185,66,0.7); }
+.joystick .knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: color-mix(in srgb, var(--lamp) 70%, transparent); }
+/* the drawing-board grid, used behind empty states */
+.blueprint-grid {
+  background-image: linear-gradient(#1b1f27 1px, transparent 1px), linear-gradient(90deg, #1b1f27 1px, transparent 1px);
+  background-size: 32px 32px;
+}

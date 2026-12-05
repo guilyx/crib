@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Compass, FilePlus2, ImagePlus, Keyboard, X } from 'lucide-react'
 import { useStore, useStorePick } from '../store/useStore'
 import { t, useLang } from '../lib/i18n'
+import { Logo } from './Logo'
 
 /**
  * First run. Three ways in: trace an existing plan, draw from scratch, or look around the demo
@@ -16,37 +17,47 @@ export function Welcome() {
   const start = async (kind: 'trace' | 'blank') => {
     setBusy(kind)
     try {
-      await createProject(kind === 'trace' ? 'Mon logement' : 'Nouveau projet')
+      await createProject(t(kind === 'trace' ? 'Mon logement' : 'Nouveau projet'))
       useStore.setState({ mode: 'plan', tool: kind === 'blank' ? 'room' : 'select', panelOpen: true, panelTab: 'rooms' })
     } finally { setBusy('') }
   }
 
+  const card = 'panel p-4 text-left hover:border-[var(--accent)] hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0'
   return (
-    <div className="absolute inset-0 z-30 grid place-items-center bg-[var(--bg)] p-6">
-      <div className="max-w-2xl w-full space-y-6">
-        <div>
-          <div className="text-4xl font-extrabold tracking-widest text-[var(--accent)]">CRIB</div>
-          <div className="text-[var(--muted)] mt-1">{t('Votre logement en 3D : dessinez-le, aménagez-le, rendez-le photoréaliste — en local, sur votre machine.')}</div>
-        </div>
-        <div className="grid sm:grid-cols-3 gap-3">
-          <button className="panel p-4 text-left hover:border-[var(--accent)] transition" disabled={!!busy} onClick={() => void start('trace')}>
-            <ImagePlus size={20} className="text-[var(--accent)]" />
-            <div className="font-semibold mt-2">{t('Partir d’un plan')}</div>
-            <div className="text-xs text-[var(--muted)] mt-1">{t('Importez le plan de l’agence ou de l’architecte, calez l’échelle, dessinez par-dessus.')}</div>
-          </button>
-          <button className="panel p-4 text-left hover:border-[var(--accent)] transition" disabled={!!busy} onClick={() => void start('blank')}>
-            <FilePlus2 size={20} className="text-[var(--accent)]" />
-            <div className="font-semibold mt-2">{t('Partir de zéro')}</div>
-            <div className="text-xs text-[var(--muted)] mt-1">{t('Tracez les pièces à la souris, en mètres, sur une grille de 5 cm.')}</div>
-          </button>
-          <button className="panel p-4 text-left hover:border-[var(--accent)] transition" disabled={!demo} onClick={() => demo && void loadHouse(demo.id)}>
-            <Compass size={20} className="text-[var(--accent)]" />
-            <div className="font-semibold mt-2">{t('Visiter la démo')}</div>
-            <div className="text-xs text-[var(--muted)] mt-1">{demo ? `Ouvrir « ${demo.name} » et se promener dedans.` : 'Aucun projet existant.'}</div>
-          </button>
-        </div>
-        <div className="text-xs text-[var(--muted)] flex items-center gap-2">
-          <Keyboard size={14} />{t('P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler')}
+    <div className="absolute inset-0 z-30 overflow-auto bg-[var(--bg)] blueprint-grid">
+      {/* lamp light: a warm glow behind the headline */}
+      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[600px] rounded-full opacity-25 blur-3xl"
+        style={{ background: 'radial-gradient(closest-side, var(--lamp), transparent)' }} />
+      <div className="relative min-h-full grid place-items-center p-6">
+        <div className="max-w-3xl w-full space-y-8">
+          <div className="space-y-5">
+            <Logo size={34} className="text-[var(--paper)]" />
+            <h1 className="display text-[2.5rem] sm:text-6xl">
+              {t('Dessinez votre logement.')}<br />{t('Meublez-le.')}<br />
+              <span className="text-[var(--accent)]">{t('Promenez-vous dedans.')}</span>
+            </h1>
+            <p className="text-base sm:text-lg text-[var(--muted)] max-w-xl">{t('Plans, meubles et rendus photoréalistes, sur votre propre machine. Sans compte, sans cloud.')}</p>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <button className={card} disabled={!!busy} onClick={() => void start('trace')}>
+              <ImagePlus size={20} className="text-[var(--accent)]" />
+              <div className="font-semibold mt-2">{t('Partir d’un plan')}</div>
+              <div className="text-xs text-[var(--muted)] mt-1">{t('Importez le plan de l’agence ou de l’architecte, calez l’échelle, dessinez par-dessus.')}</div>
+            </button>
+            <button className={card} disabled={!!busy} onClick={() => void start('blank')}>
+              <FilePlus2 size={20} className="text-[var(--accent)]" />
+              <div className="font-semibold mt-2">{t('Partir de zéro')}</div>
+              <div className="text-xs text-[var(--muted)] mt-1">{t('Tracez les pièces à la souris, en mètres, sur une grille de 5 cm.')}</div>
+            </button>
+            <button className={card} disabled={!demo} onClick={() => demo && void loadHouse(demo.id)}>
+              <Compass size={20} className="text-[var(--accent-2)]" />
+              <div className="font-semibold mt-2">{t('Visiter la démo')}</div>
+              <div className="text-xs text-[var(--muted)] mt-1">{demo ? t('Ouvrir « {name} » et s’y promener.', { name: demo.name }) : t('Aucun projet existant.')}</div>
+            </button>
+          </div>
+          <div className="text-xs text-[var(--muted)] flex items-center gap-2">
+            <Keyboard size={14} />{t('P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler')}
+          </div>
         </div>
       </div>
     </div>

@@ -16,6 +16,7 @@ def env(tmp_path, monkeypatch):
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<!doctype html><title>CRIB</title>")
     (dist / "assets" / "app-abc123.js").write_text("console.log(1)")
+    (dist / "manifest.webmanifest").write_text('{"name": "Crib"}')
     (tmp_path / "secret.txt").write_text("TOP SECRET")
     data = root / "data"
     house = data / "houses" / "demo"

@@ -54,6 +54,12 @@ def test_spa_serves_index_and_assets(client):
     assert "immutable" in r.headers["cache-control"]
 
 
+def test_install_manifest_has_its_mime_type(client):
+    r = client.get("/manifest.webmanifest")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/manifest+json")
+
+
 def test_cross_site_delete_is_refused(client, env):
     r = client.delete("/api/houses/demo", headers={"Origin": "https://evil.example"})
     assert r.status_code == 403

@@ -123,6 +123,13 @@ const EN: Record<string, string> = {
   // misc
   'Chargement…': 'Loading…', 'ok': 'ok', 'annuler': 'cancel', 'Rechercher': 'Search',
   'Aucune ouverture': 'No opening',
+  // welcome
+  'Dessinez votre logement.': 'Draw your home.', 'Meublez-le.': 'Furnish it.', 'Promenez-vous dedans.': 'Walk through it.',
+  'Plans, meubles et rendus photoréalistes, sur votre propre machine. Sans compte, sans cloud.':
+    'Plans, furniture and photoreal renders, on your own machine. No account, no cloud.',
+  'Ouvrir « {name} » et s’y promener.': 'Open “{name}” and walk around it.',
+  'Aucun projet existant.': 'No project yet.',
+  'Mon logement': 'My home',
 }
 
 const KEY = 'crib:lang'
@@ -142,7 +149,14 @@ export function useLang(): Lang {
   return useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn) }, getLang, () => 'fr')
 }
 
-/** Translate a French source string. Unknown keys pass through unchanged. */
-export function t(fr: string): string {
-  return lang === 'fr' ? fr : (EN[fr] ?? fr)
+/**
+ * Translate a French source string. Unknown keys pass through unchanged. `{name}` placeholders are
+ * filled from `vars`, in either language.
+ */
+export function t(fr: string, vars?: Record<string, string | number>): string {
+  const s = lang === 'fr' ? fr : (EN[fr] ?? fr)
+  return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s
 }
+
+/** Every source string with an English translation (for the completeness test). */
+export const TRANSLATED: ReadonlySet<string> = new Set(Object.keys(EN))
