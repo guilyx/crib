@@ -5,7 +5,9 @@
   uv run crib-pipeline run --house lrsy --name salon --stages train,export               # resume on GPU
 """
 from __future__ import annotations
-import json, traceback
+
+import json
+import traceback
 from pathlib import Path
 
 import typer
@@ -58,10 +60,10 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
             from .export import export
             export(scene, st, name, room=room)
         st.set(state="done", progress=1.0, message="pipeline finished")
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         traceback.print_exc()
         st.set(state="failed", error=f"{type(e).__name__}: {e}", message=str(e))
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
 
 
 @app.command()

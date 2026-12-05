@@ -4,7 +4,9 @@ images/ -> colmap/database.db -> colmap/sparse/0 -> colmap/undistorted/{images,s
 Also writes colmap/cameras.json (poses in the app's coordinate convention) for visualisation.
 """
 from __future__ import annotations
-import json, shutil
+
+import json
+import shutil
 from pathlib import Path
 
 import numpy as np
