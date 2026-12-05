@@ -4,6 +4,7 @@ import { CATALOG } from '../lib/catalog'
 import { placeOpenings, polyArea, wallLength } from '../lib/geometry'
 import { effectiveLevel } from '../lib/structure'
 import { t, useLang } from '../lib/i18n'
+import { TopViewParts } from './TopView'
 import type { DesignItem, Vec2, Wall } from '../lib/types'
 
 const GRID = 0.05          // 5 cm placement grid
@@ -248,20 +249,12 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
 
       {/* rooms */}
       {level.rooms.map((r) => {
-        const o = overrides[r.id] ?? {}
-        const c = centroid(r.polygon)
         const sel = selectedId === `room:${r.id}`
         return (
           <g key={r.id}>
             <polygon points={r.polygon.map((p) => p.join(',')).join(' ')}
               fill={sel ? 'rgba(245,185,66,0.18)' : 'rgba(255,255,255,0.05)'}
               stroke={sel ? '#f5b942' : '#3a4150'} strokeWidth={px(1)} />
-            {!mini && (
-              <text x={c[0]} y={c[1]} textAnchor="middle" fill="#cfd4de" fontSize={view.w / 60} style={{ pointerEvents: 'none' }}>
-                {o.name ?? r.name}
-                <tspan x={c[0]} dy={view.w / 55} fill="#8b93a3" fontSize={view.w / 80}>{polyArea(r.polygon).toFixed(1)} m²</tspan>
-              </text>
-            )}
           </g>
         )
       })}
@@ -303,9 +296,22 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         const sel = selectedId === i.id
         return (
           <g key={i.id} transform={`translate(${i.position[0]} ${i.position[2]}) rotate(${(-i.rotationY * 180) / Math.PI})`}>
+            <g transform={`scale(${i.scale[0]} ${i.scale[2]})`}><TopViewParts entry={e} color={i.color} opacity={mini ? 0.7 : 0.9} stroke={px(0.6)} /></g>
             <rect x={-e.size[0] * i.scale[0] / 2} y={-e.size[2] * i.scale[2] / 2} width={e.size[0] * i.scale[0]} height={e.size[2] * i.scale[2]}
-              fill={sel ? 'rgba(245,185,66,0.5)' : 'rgba(180,190,205,0.32)'} stroke={sel ? '#f5b942' : '#6b7484'} strokeWidth={px(1)} />
+              fill={sel ? 'rgba(245,185,66,0.25)' : 'none'} stroke={sel ? '#f5b942' : 'rgba(107,116,132,0.6)'} strokeWidth={px(sel ? 1.5 : 0.75)} />
           </g>
+        )
+      })}
+
+      {/* room names on top of the furniture, with an ink halo so they read over anything */}
+      {!mini && level.rooms.map((r) => {
+        const c = centroid(r.polygon)
+        return (
+          <text key={r.id} x={c[0]} y={c[1]} textAnchor="middle" fill="#e8eaf0" fontSize={view.w / 60} fontWeight={600}
+            stroke="#0f1115" strokeOpacity={0.85} strokeWidth={px(3)} strokeLinejoin="round" paintOrder="stroke" style={{ pointerEvents: 'none' }}>
+            {overrides[r.id]?.name ?? r.name}
+            <tspan x={c[0]} dy={view.w / 55} fill="#9aa3b2" fontWeight={400} fontSize={view.w / 80}>{polyArea(r.polygon).toFixed(1)} m²</tspan>
+          </text>
         )
       })}
 

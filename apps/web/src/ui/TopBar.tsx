@@ -9,6 +9,7 @@ import { MODES } from './ModeBar'
 import { ViewMenu } from './ViewMenu'
 import { SettingsMenu } from './SettingsMenu'
 import { Popover } from './Popover'
+import { PhoneMenu } from './PhoneLink'
 
 /** Everything that leaves the app: model, plan sheet, current view, project file. */
 function ExportMenu() {
@@ -32,6 +33,7 @@ function ExportMenu() {
           {item('glb', tk('Modèle 3D (.glb)'), 'Blender, SketchUp, Twinmotion…', async () => (await exporters()).exportGLB(name), close)}
           {item('png', tk('Vue 3D (.png)'), tk('la vue courante, pleine résolution'), async () => (await exporters()).exportViewPNG(name), close, mode === 'plan')}
           {item('svg', tk('Plan 2D (.svg)'), tk('vectoriel, imprimable à l’échelle'), async () => (await exporters()).exportPlanSVG(name), close)}
+          {item('csv', tk('Liste des meubles (.csv)'), tk('pièce par pièce, avec quantités et dimensions'), async () => { if (plan) (await exporters()).exportFurnitureCSV(name, plan, design) }, close, !design.items.length)}
           {item('json', tk('Projet (.json)'), tk('plan + aménagement'), async () => (await exporters()).exportProjectJSON(name, { plan, design }), close)}
         </div>
       )}
@@ -68,6 +70,7 @@ export function TopBar() {
       )}
       <div className="ml-auto flex items-center gap-2">
         {mode !== 'plan' && mode !== 'capture' && <ViewMenu />}
+        <PhoneMenu />
         <ExportMenu />
         <button className={`btn flex items-center gap-1 ${renderMode ? 'btn-primary' : ''}`}
           onClick={() => useStore.setState({ renderMode: !renderMode })}

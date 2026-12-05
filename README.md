@@ -34,17 +34,22 @@ windows, furnish in 3D, walk through it, render it.
   length, type the distance, and draw the building over it to the centimetre.
 * **Author the building** — rooms, walls, doors, windows, levels. Knock a wall through, thicken it,
   move an endpoint, add a storey. One undo history across the whole project.
-* **Furnish** — 50+ parametric pieces that need no downloads, snapping their backs to walls; floor
-  materials and wall colours per room; a measuring tape.
+* **Furnish** — 50+ parametric pieces that need no downloads, snapping their backs to walls, drawn
+  as real furniture symbols on the plan; floor materials and wall colours per room, or one of six
+  styles for a room or a whole level in one click; a measuring tape.
 * **See it properly** — a real-time PBR view with image-based lighting and ambient occlusion, and a
   progressive path-traced render with real bounce light, camera-metered exposure and PNG export.
 * **Walk it** — first-person on desktop or phone, with a free-fly camera when you want it.
+* **Open it on your phone** — scan the QR code in the top bar with a phone on the same Wi-Fi and
+  the walk-through of your project opens there. Nothing goes through the internet.
 * **Keep your photos** — an optional pipeline turns phone photos or video of a real room into a
   Gaussian splat you can place inside the model (see *Reconstruction pipeline*).
 * **Take it elsewhere** — export the model as `.glb`, the plan as vector `.svg`, the view as `.png`,
-  or the whole project as JSON.
-* **English or French** — the interface ships in both; the toggle sits in the Rooms panel and
-  follows your browser by default.
+  the furniture list as a spreadsheet (`.csv`, room by room with quantities and sizes), or the whole
+  project as JSON.
+* **English or French** — the interface ships in both; it follows your browser, and the switch
+  is in Settings (the gear, top right).
+* **Keyboard first** — press `?` for every shortcut.
 
 ## The four modes
 

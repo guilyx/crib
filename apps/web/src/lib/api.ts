@@ -48,6 +48,7 @@ export const api = {
   job: (jid: string) => j<Job>(`/api/jobs/${jid}`),
   cancel: (jid: string) => j<Job>(`/api/jobs/${jid}/cancel`, { method: 'POST' }),
   system: () => j<{ cuda: boolean; gpu: string | null; gsplat: boolean }>('/api/system'),
+  network: () => j<{ addresses: string[] }>('/api/network'),
 }
 
 export const dataUrl = (houseId: string, rel: string) => `/data/houses/${houseId}/${rel}`

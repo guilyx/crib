@@ -8,6 +8,8 @@ import { polyArea } from '../lib/geometry'
 import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { t, tk, useLang } from '../lib/i18n'
+import { TopViewIcon } from './TopView'
+import { FLOOR_SWATCH, ROOM_STYLES, styleFor, type RoomStyle } from '../lib/styles'
 
 // the capture / reconstruction screen is its own chunk: most sessions never open it
 const Capture = lazy(() => import('./Capture').then((m) => ({ default: m.Capture })))
@@ -175,7 +177,7 @@ function Backdrop() {
 }
 
 function Rooms() {
-  const { plan, levelId, design, setRoom, teleport, hoverRoomId, setHoverRoom, mode } = useStorePick('plan', 'levelId', 'design', 'setRoom', 'teleport', 'hoverRoomId', 'setHoverRoom', 'mode')
+  const { plan, levelId, design, setRoom, setRooms, teleport, hoverRoomId, setHoverRoom, mode } = useStorePick('plan', 'levelId', 'design', 'setRoom', 'setRooms', 'teleport', 'hoverRoomId', 'setHoverRoom', 'mode')
   const level = plan?.levels.find((l) => l.id === levelId)
   const [open, setOpen] = useState<string | null>(null)
   if (!plan || !level) return null
@@ -185,6 +187,12 @@ function Rooms() {
       {(mode === 'plan' || plan.levels.every((l) => !l.rooms.length)) && <Backdrop />}
       <LevelSettings />
       <div className="label">{t('{level} — {n} pièces · {area} m²', { level: level.name, n: level.rooms.length, area: level.rooms.filter((r) => r.type !== 'outdoor').reduce((a, r) => a + polyArea(r.polygon), 0).toFixed(0) })}</div>
+      {level.rooms.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[11px] text-[var(--muted)]">{t('Un style pour tout le niveau (salles d’eau carrelées) :')}</div>
+          <StylePicker onPick={(st) => setRooms(Object.fromEntries(level.rooms.flatMap((r) => { const o = styleFor(st, r.type); return o ? [[r.id, o]] : [] })))} />
+        </div>
+      )}
       {level.rooms.length === 0 && <div className="text-xs text-[var(--muted)]">{t('Aucune pièce sur ce niveau. Outil Pièce (P) dans le plan : glissez un rectangle.')}</div>}
       {level.rooms.map((r) => {
         const o = design.rooms[r.id] ?? {}
@@ -202,6 +210,7 @@ function Rooms() {
             {isOpen && (
               <div className="px-2 pb-2 space-y-2">
                 <div className="flex items-center gap-2"><span className="label w-16">{t('Nom')}</span><input className="input" value={eff.name} onChange={(e) => setRoom(r.id, { name: e.target.value })} /></div>
+                <StylePicker onPick={(st) => setRoom(r.id, styleFor(st, r.type) ?? { floor: st.floor, wallColor: st.wall })} />
                 <div className="flex items-center gap-2"><span className="label w-16">{t('Murs')}</span><input type="color" value={eff.wallColor} onChange={(e) => setRoom(r.id, { wallColor: e.target.value })} className="h-7 w-10 bg-transparent" />
                   <div className="flex gap-1 flex-wrap">{['#f4f1ea', '#e8e4dc', '#f3e6e6', '#dfe8ee', '#e3ecdc', '#f2e8d5', '#d6cfc4', '#b8c4d0', '#9aa89a', '#3a3f4a'].map((c) => <button key={c} className="w-5 h-5 rounded border border-black/30" style={{ background: c }} onClick={() => setRoom(r.id, { wallColor: c })} />)}</div>
                 </div>
@@ -221,6 +230,22 @@ function Rooms() {
   )
 }
 
+/** The six looks as swatches: wall colour over floor colour. */
+function StylePicker({ onPick }: { onPick: (style: RoomStyle) => void }) {
+  return (
+    <div className="grid grid-cols-6 gap-1">
+      {ROOM_STYLES.map((st) => (
+        <button key={st.id} className="group flex flex-col items-center gap-0.5" title={t(st.name)} onClick={() => onPick(st)}>
+          <span className="w-full h-7 rounded-md overflow-hidden border border-[var(--line)] group-hover:border-[var(--accent)] flex flex-col">
+            <span className="flex-[3]" style={{ background: st.wall }} /><span className="flex-[2]" style={{ background: FLOOR_SWATCH[st.floor] }} />
+          </span>
+          <span className="text-[9.5px] text-[var(--muted)] group-hover:text-[var(--text)] truncate max-w-full">{t(st.name)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Catalog() {
   const { placing, set, setMode, mode } = useStorePick('placing', 'set', 'setMode', 'mode')
   const [cat, setCat] = useState(CATEGORIES[0])
@@ -236,10 +261,13 @@ function Catalog() {
       {q && list.length === 0 && <div className="text-xs text-[var(--muted)]">{t('Aucun meuble ne correspond à « {q} ».', { q })}</div>}
       <div className="grid grid-cols-2 gap-2">
         {list.map((e) => (
-          <button key={e.id} className={`text-left rounded-lg border p-2 bg-[var(--panel-2)] hover:border-[var(--accent)] ${placing === e.id ? 'border-[var(--accent)]' : 'border-[var(--line)]'}`}
+          <button key={e.id} className={`text-left rounded-lg border p-2 bg-[var(--panel-2)] hover:border-[var(--accent)] flex items-center gap-2 ${placing === e.id ? 'border-[var(--accent)]' : 'border-[var(--line)]'}`}
             onClick={() => { set({ placing: e.id }); if (mode === 'tour') setMode('design') }}>
-            <div className="flex items-center gap-2"><span className="w-4 h-4 rounded" style={{ background: e.color }} /><span className="text-xs font-medium leading-tight">{t(e.name)}</span></div>
-            <div className="text-[10px] text-[var(--muted)] mt-1">{e.size[0]}×{e.size[2]}×{e.size[1]} m</div>
+            <span className="shrink-0 grid place-items-center w-11 h-11 rounded-md bg-[var(--bg)] blueprint-grid !bg-[length:8px_8px]"><TopViewIcon entry={e} size={40} /></span>
+            <span className="min-w-0">
+              <span className="block text-xs font-medium leading-tight">{t(e.name)}</span>
+              <span className="block text-[10px] text-[var(--muted)] mt-0.5">{e.size[0]}×{e.size[2]} m</span>
+            </span>
           </button>
         ))}
       </div>

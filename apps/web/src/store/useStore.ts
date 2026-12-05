@@ -100,6 +100,8 @@ interface State {
   /** Paste the copied piece on the current level. Returns false when there is nothing to paste. */
   pasteItem: () => boolean
   setRoom: (roomId: string, patch: RoomOverride) => void
+  /** several rooms at once (a style applied to a level), as one undo step */
+  setRooms: (patches: Record<string, RoomOverride>) => void
   editWall: (wallId: string, patch: WallEdit) => void
   removeWall: (wallId: string) => void
   addWall: (from: Vec2, to: Vec2, opts?: { thickness?: number; height?: number; exterior?: boolean }) => string
@@ -371,6 +373,9 @@ export const useStore = create<State>((set, get) => {
     setRoom: (roomId, patch) => commit((d) => {
       d.rooms[roomId] = { ...d.rooms[roomId], ...patch }
     }, keyOf('room', roomId, patch)),
+    setRooms: (patches) => commit((d) => {
+      for (const [id, patch] of Object.entries(patches)) d.rooms[id] = { ...d.rooms[id], ...patch }
+    }),
     setScene: (sceneId, patch) => commit((d) => {
       const prev: Partial<SceneTransform> = d.scenes[sceneId] ?? {}
       d.scenes[sceneId] = { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1, visible: true, ...prev, ...patch }
