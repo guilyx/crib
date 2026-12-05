@@ -6,11 +6,13 @@ Serves the JSON API under /api, raw house data under /data, and the built web ap
 from __future__ import annotations
 
 import functools
+import ipaddress
 import json
 import mimetypes
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -447,6 +449,37 @@ def cancel_job(job_id: str):
     job["status"] = "cancelled"
     _write_json(p, job)
     return job
+
+
+def lan_addresses() -> list[str]:
+    """IPv4 addresses a phone on the same network could use to reach this machine, private first."""
+    found: list[str] = []
+    try:  # the address of the interface that routes outwards; a UDP "connect" sends no packet
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            found.append(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        found += [info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+    except OSError:
+        pass
+    out: list[str] = []
+    for a in found:
+        ip = ipaddress.ip_address(a)
+        if not (ip.is_loopback or ip.is_link_local or ip.is_unspecified) and a not in out:
+            out.append(a)
+    return sorted(out, key=lambda a: not ipaddress.ip_address(a).is_private)
+
+
+@app.get("/api/network")
+def network():
+    """Where else this server can be opened from, for the "open on your phone" QR code.
+
+    Empty when the server only listens on loopback (``CRIB_HOST=127.0.0.1``): a phone could not
+    reach it whatever address it was given."""
+    host = os.environ.get("CRIB_HOST", "0.0.0.0")
+    return {"addresses": lan_addresses() if host in ("0.0.0.0", "::", "") else []}
 
 
 @app.get("/api/system")

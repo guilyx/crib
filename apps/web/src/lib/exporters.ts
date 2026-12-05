@@ -2,6 +2,8 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { sceneRef } from '../three/Scene'
+import { inventory, inventoryCSV } from './inventory'
+import type { Design, HousePlan } from './types'
 
 function download(blob: Blob, name: string) {
   const a = document.createElement('a')
@@ -59,4 +61,9 @@ export function exportPlanSVG(projectName: string) {
 /** The whole project as JSON: plan + design, enough to reproduce it anywhere. */
 export function exportProjectJSON(projectName: string, data: unknown) {
   download(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), `${projectName}-${stamp()}.json`)
+}
+
+/** The furniture list as a spreadsheet: level, room, piece, quantity, size, colour. */
+export function exportFurnitureCSV(projectName: string, plan: HousePlan, design: Design) {
+  download(new Blob([inventoryCSV(inventory(plan, design))], { type: 'text/csv;charset=utf-8' }), `${projectName}-furniture-${stamp()}.csv`)
 }

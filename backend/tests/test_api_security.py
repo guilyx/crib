@@ -136,3 +136,16 @@ def test_log_tail_reads_only_the_end(env):
     short = env["tmp"] / "short.txt"
     short.write_text("a\nb")
     assert _tail(short, 10) == ["a", "b"]
+
+
+def test_network_lists_reachable_addresses(client, monkeypatch):
+    import ipaddress
+
+    from crib.api import main
+
+    monkeypatch.setattr(main, "lan_addresses", lambda: ["192.168.1.20"])
+    assert client.get("/api/network").json() == {"addresses": ["192.168.1.20"]}
+    monkeypatch.setenv("CRIB_HOST", "127.0.0.1")
+    assert client.get("/api/network").json() == {"addresses": []}
+    for a in main.lan_addresses():  # the real lookup never offers loopback
+        assert not ipaddress.ip_address(a).is_loopback
