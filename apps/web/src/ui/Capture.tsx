@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Play, Upload, XCircle } from 'lucide-react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
-import { t, useLang } from '../lib/i18n'
+import { t, tk, useLang } from '../lib/i18n'
 import type { Job, MediaBatch } from '../lib/types'
+
+const JOB_STATUS: Record<Job['status'], string> = {
+  running: tk('en cours'), done: tk('terminé'), failed: tk('échec'), cancelled: tk('annulé'),
+}
 
 /** Upload photos/videos and run the reconstruction pipeline (COLMAP → Gaussian splat). */
 export function Capture() {
@@ -64,17 +68,17 @@ export function Capture() {
   return (
     <div className="space-y-4">
       <div className="text-xs text-[var(--muted)] leading-relaxed">
-        <b className="text-[var(--text)]">{t('Comment filmer :')}</b> une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.
+        <b className="text-[var(--text)]">{t('Comment filmer :')}</b> {t('une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.')}
       </div>
       {sys && <div className={`text-xs rounded-md px-2 py-1 ${sys.cuda && sys.gsplat ? 'bg-green-950 text-green-300' : 'bg-amber-950 text-amber-300'}`}>
-        {sys.cuda ? `GPU : ${sys.gpu}` : 'Pas de GPU CUDA détecté'}{sys.gsplat ? ' · gsplat prêt' : ' · gsplat non installé (uv sync --extra gpu)'}</div>}
+        {sys.cuda ? t('GPU : {gpu}', { gpu: sys.gpu ?? '' }) : t('Pas de GPU CUDA détecté')} · {sys.gsplat ? t('gsplat prêt') : t('gsplat non installé (uv sync --extra gpu)')}</div>}
 
       <section className="space-y-2">
         <div className="label">1. {t('Envoyer des médias')}</div>
         <div className="flex gap-1">
-          <input className="input" placeholder="nom du lot (ex. salon)" value={batch} onChange={(e) => setBatch(e.target.value)} />
+          <input className="input" placeholder={t('nom du lot (ex. salon)')} value={batch} onChange={(e) => setBatch(e.target.value)} />
           <button className="btn btn-primary flex items-center gap-1 whitespace-nowrap" onClick={() => fileRef.current?.click()} disabled={progress !== null}>
-            {progress !== null ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}{progress !== null ? `${Math.round(progress * 100)}%` : 'Fichiers'}
+            {progress !== null ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}{progress !== null ? `${Math.round(progress * 100)}%` : t('Fichiers')}
           </button>
           <input ref={fileRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={(e) => void upload(e.target.files)} />
         </div>
@@ -83,7 +87,7 @@ export function Capture() {
             {batches.map((b) => (
               <label key={b.batch} className="flex items-center gap-2 text-xs rounded-md border border-[var(--line)] px-2 py-1 bg-[var(--panel-2)]">
                 <input type="checkbox" checked={sel.includes(b.batch)} onChange={(e) => setSel(e.target.checked ? [...sel, b.batch] : sel.filter((x) => x !== b.batch))} />
-                <span className="flex-1 font-medium">{b.batch}</span><span className="text-[var(--muted)]">{b.count} fichiers</span>
+                <span className="flex-1 font-medium">{b.batch}</span><span className="text-[var(--muted)]">{t('{n} fichiers', { n: b.count })}</span>
               </label>
             ))}
           </div>
@@ -92,7 +96,7 @@ export function Capture() {
 
       <section className="space-y-2">
         <div className="label">2. {t('Reconstruire')}</div>
-        <input className="input" placeholder="nom de la scène (ex. salon)" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" placeholder={t('nom de la scène (ex. salon)')} value={name} onChange={(e) => setName(e.target.value)} />
         <div className="grid grid-cols-2 gap-1 text-xs">
           <label className="flex flex-col"><span className="label">{t('méthode')}</span>
             <select className="input" value={backend} onChange={(e) => setBackend(e.target.value as 'colmap' | 'dust3r')}>
@@ -101,17 +105,17 @@ export function Capture() {
             </select></label>
           <label className="flex flex-col"><span className="label">{t('pièce (placement auto)')}</span>
             <select className="input" value={room} onChange={(e) => setRoom(e.target.value)}>
-              <option value="">— aucune —</option>
-              {plan?.levels.flatMap((l) => l.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} ({l.name.replace('Rez-de-chaussée', 'RDC')})</option>))}
+              <option value="">{t('— aucune —')}</option>
+              {plan?.levels.flatMap((l) => l.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} ({l.name})</option>))}
             </select></label>
         </div>
         <div className="grid grid-cols-2 gap-1 text-xs">
-          <label className="flex flex-col"><span className="label">images/s (vidéo)</span><input className="input" type="number" step={0.5} value={opts.fps} onChange={(e) => setOpts({ ...opts, fps: +e.target.value })} /></label>
-          <label className="flex flex-col"><span className="label">taille max (px)</span><input className="input" type="number" step={100} value={opts.max_size} onChange={(e) => setOpts({ ...opts, max_size: +e.target.value })} /></label>
-          <label className="flex flex-col"><span className="label">itérations</span><input className="input" type="number" step={500} value={opts.iters} onChange={(e) => setOpts({ ...opts, iters: +e.target.value })} /></label>
-          <label className="flex flex-col"><span className="label">degré SH</span><input className="input" type="number" min={0} max={3} value={opts.sh_degree} onChange={(e) => setOpts({ ...opts, sh_degree: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">{t('images/s (vidéo)')}</span><input className="input" type="number" step={0.5} value={opts.fps} onChange={(e) => setOpts({ ...opts, fps: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">{t('taille max (px)')}</span><input className="input" type="number" step={100} value={opts.max_size} onChange={(e) => setOpts({ ...opts, max_size: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">{t('itérations')}</span><input className="input" type="number" step={500} value={opts.iters} onChange={(e) => setOpts({ ...opts, iters: +e.target.value })} /></label>
+          <label className="flex flex-col"><span className="label">{t('degré SH')}</span><input className="input" type="number" min={0} max={3} value={opts.sh_degree} onChange={(e) => setOpts({ ...opts, sh_degree: +e.target.value })} /></label>
         </div>
-        <button className="btn btn-primary w-full flex items-center justify-center gap-1" disabled={!sel.length} onClick={() => void start()}><Play size={14} />Lancer le pipeline ({sel.length} lot{sel.length > 1 ? 's' : ''})</button>
+        <button className="btn btn-primary w-full flex items-center justify-center gap-1" disabled={!sel.length} onClick={() => void start()}><Play size={14} />{t('Lancer la reconstruction · {n} lot(s)', { n: sel.length })}</button>
       </section>
 
       <section className="space-y-2">
@@ -122,9 +126,9 @@ export function Capture() {
             <div className="flex items-center gap-2">
               {j.status === 'running' && <Loader2 size={12} className="animate-spin text-[var(--accent)]" />}
               <span className="font-medium flex-1">{j.scene}</span>
-              <span className={j.status === 'done' ? 'text-green-400' : j.status === 'failed' ? 'text-red-400' : 'text-[var(--muted)]'}>{j.status}</span>
-              {j.status === 'running' && <button title="annuler" onClick={() => api.cancel(j.id).then(refresh)}><XCircle size={14} /></button>}
-              <button className="underline" onClick={async () => setOpenJob(openJob?.id === j.id ? null : await api.job(j.id))}>log</button>
+              <span className={j.status === 'done' ? 'text-green-400' : j.status === 'failed' ? 'text-red-400' : 'text-[var(--muted)]'}>{t(JOB_STATUS[j.status])}</span>
+              {j.status === 'running' && <button title={t('Annuler')} onClick={() => api.cancel(j.id).then(refresh)}><XCircle size={14} /></button>}
+              <button className="underline" onClick={async () => setOpenJob(openJob?.id === j.id ? null : await api.job(j.id))}>{t('journal')}</button>
             </div>
             {j.error && <div className="text-red-300">{j.error}</div>}
             {openJob?.id === j.id && (

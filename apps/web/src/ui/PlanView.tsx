@@ -3,6 +3,7 @@ import { useStore, centroid, pointInPoly } from '../store/useStore'
 import { CATALOG } from '../lib/catalog'
 import { placeOpenings, polyArea, wallLength } from '../lib/geometry'
 import { effectiveLevel } from '../lib/structure'
+import { t, useLang } from '../lib/i18n'
 import type { DesignItem, Vec2, Wall } from '../lib/types'
 
 const GRID = 0.05          // 5 cm placement grid
@@ -21,6 +22,7 @@ type Drag =
  * Rooms and walls drawn here are written to plan.json; furniture is dragged from the same view.
  */
 export function PlanView({ mini = false }: { mini?: boolean }) {
+  useLang()
   const plan = useStore((s) => s.plan)
   const design = useStore((s) => s.design)
   const levelId = useStore((s) => s.levelId)
@@ -323,7 +325,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
             fill="rgba(79,179,255,0.12)" stroke="#4fb3ff" strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`} />
           {poly.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={px(i === 0 ? 5 : 3.5)} fill="#4fb3ff" />)}
           <text x={poly[0][0]} y={poly[0][1] - 0.3} textAnchor="middle" fill="#4fb3ff" fontSize={view.w / 70}
-            style={{ pointerEvents: 'none' }}>{poly.length < 3 ? 'cliquez les angles' : 'Entrée ou 1er point pour fermer'}</text>
+            style={{ pointerEvents: 'none' }}>{poly.length < 3 ? t('cliquez les angles') : t('Entrée ou 1er point pour fermer')}</text>
         </g>
       )}
       {calibrate.a && (

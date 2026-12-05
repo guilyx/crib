@@ -6,6 +6,7 @@ import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Ro
 import { effectiveLevel } from '../lib/structure'
 import { snapToWall, snaps } from '../lib/snap'
 import { CATALOG } from '../lib/catalog'
+import { t } from '../lib/i18n'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'calibrate'
@@ -47,6 +48,7 @@ interface State {
   panelTab: PanelTab
   panelOpen: boolean
   projectsOpen: boolean
+  shortcutsOpen: boolean
   showCeilings: boolean
   showRoof: boolean
   showExterior: boolean
@@ -93,6 +95,10 @@ interface State {
   updateItem: (id: string, patch: Partial<DesignItem>) => void
   removeItem: (id: string) => void
   duplicateItem: (id: string) => void
+  /** Copy a piece of furniture; the copy survives a project switch, so it can be pasted elsewhere. */
+  copyItem: (id: string) => void
+  /** Paste the copied piece on the current level. Returns false when there is nothing to paste. */
+  pasteItem: () => boolean
   setRoom: (roomId: string, patch: RoomOverride) => void
   editWall: (wallId: string, patch: WallEdit) => void
   removeWall: (wallId: string) => void
@@ -217,8 +223,9 @@ export const useStore = create<State>((set, get) => {
   return {
     houseId: null, houses: [], plan: null, design: EMPTY, scenes: [], history: [], future: [],
     dirty: false, planDirty: false, saving: false, savedAt: null, error: null,
-    mode: 'tour', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
-    panelTab: 'rooms', projectsOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
+    // open on the dollhouse view: the whole home at a glance, furniture one click away
+    mode: 'design', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
+    panelTab: 'rooms', projectsOpen: false, shortcutsOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
     showPhotosInRooms: true, xray: false, lights: 'auto', sun: 0.45,
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
@@ -242,7 +249,7 @@ export const useStore = create<State>((set, get) => {
         const sp = new URLSearchParams(location.search).get('spawn')?.split(',').map(Number)
         if (sp && sp.length >= 3 && sp.every((n) => !Number.isNaN(n))) set({ spawn: { level: get().levelId, position: [sp[0], sp[1], sp[2]], yaw: sp[3] ?? 0 } })
       } catch (e) {
-        set({ error: `API unreachable — start the backend with "pnpm api" (${(e as Error).message})` })
+        set({ error: t('Serveur injoignable : lancez-le avec « pnpm api » ({msg})', { msg: (e as Error).message }) })
       }
     },
 
@@ -280,7 +287,13 @@ export const useStore = create<State>((set, get) => {
       try { set({ scenes: await api.scenes(id) }) } catch { /* ignore */ }
     },
 
-    setMode: (mode) => set({ mode, selectedId: mode === 'tour' ? null : get().selectedId, panelOpen: mode === 'capture' ? true : get().panelOpen }),
+    setMode: (mode) => {
+      const prev = get().mode
+      // the panel covers a third of the view: walking needs the whole screen, editing needs the panel
+      const wide = typeof window !== 'undefined' && window.innerWidth > 900
+      const panelOpen = mode === 'capture' ? true : mode === 'tour' ? false : prev === 'tour' ? wide : get().panelOpen
+      set({ mode, selectedId: mode === 'tour' ? null : get().selectedId, panelOpen })
+    },
     setTool: (tool) => set({ tool, measure: { a: null, b: null }, wallDraft: null }),
     setLevel: (levelId) => set({ levelId }),
     select: (selectedId) => set({ selectedId, panelTab: selectedId ? 'inspector' : get().panelTab }),
@@ -324,6 +337,26 @@ export const useStore = create<State>((set, get) => {
         d.items.push({ ...structuredClone(src), id: nid, position: [src.position[0] + 0.6, src.position[1], src.position[2] + 0.6] })
       })
       set({ selectedId: nid })
+    },
+    copyItem: (id) => {
+      const src = get().design.items.find((i) => i.id === id)
+      if (src) localStorage.setItem('crib:clipboard', JSON.stringify(src))
+    },
+    pasteItem: () => {
+      const { plan, levelId } = get()
+      const raw = localStorage.getItem('crib:clipboard')
+      const level = plan?.levels.find((l) => l.id === levelId)
+      if (!raw || !level) return false
+      let src: DesignItem
+      try { src = JSON.parse(raw) as DesignItem } catch { return false }
+      if (!CATALOG[src.catalog]) return false
+      const nid = uid()
+      // same level: beside the original, like a duplicate; another level: same spot, on its floor
+      const [x, y, z] = src.level === levelId ? [src.position[0] + 0.6, src.position[1], src.position[2] + 0.6] : [src.position[0], level.elevation, src.position[2]]
+      lastKey = null
+      commit((d) => { d.items.push({ ...src, id: nid, level: levelId, position: [x, y, z] }) })
+      set({ selectedId: nid, panelTab: 'inspector' })
+      return true
     },
     alignToWall: (itemId) => {
       const { plan, design, levelId } = get()
@@ -516,7 +549,7 @@ export const useStore = create<State>((set, get) => {
     generateFromDrawing: async () => {
       const { houseId, plan, backdropId, levelId } = get()
       const d = plan?.drawings.find((x) => x.id === backdropId)
-      if (!houseId || !plan || !d?.transform) return 'calibrez d’abord le plan de référence'
+      if (!houseId || !plan || !d?.transform) return t('calibrez d’abord le plan de référence')
       set({ generating: true })
       try {
         const r = await api.vectorize(houseId, {
@@ -593,7 +626,7 @@ export const useStore = create<State>((set, get) => {
         // an edit made while the request was in flight is still unsaved
         if (get().plan === plan) set({ planDirty: false, error: null })
       } catch (e) {
-        set({ error: `plan non enregistré : ${(e as Error).message}` })
+        set({ error: t('Plan non enregistré : {msg}', { msg: (e as Error).message }) })
       }
     })),
     save: (opts = {}) => (designChain = designChain.then(async () => {
@@ -606,7 +639,7 @@ export const useStore = create<State>((set, get) => {
         await api.saveDesign(houseId, stamped, opts)
         set({ savedAt: stamped.savedAt, error: null, ...(get().design === design && { dirty: false }) })
       } catch (e) {
-        set({ error: `save failed: ${(e as Error).message}` })
+        set({ error: t('Aménagement non enregistré : {msg}', { msg: (e as Error).message }) })
       } finally {
         set({ saving: false })
       }

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import { useStore, centroid } from '../store/useStore'
 import type { Level, Opening, Room, HousePlan, Vec2 } from '../lib/types'
-import { ceilingGeometry, floorGeometry, groundGeometry, placeOpenings, pointInPoly, railingEdges, roofGeometry, stairBoxes, wallPieces, type Box } from '../lib/geometry'
+import { ceilingGeometry, floorGeometry, groundGeometry, placeOpenings, pointInPoly, polyArea, railingEdges, roofGeometry, stairBoxes, wallPieces, type Box } from '../lib/geometry'
 import { batchBoxes, boxGeometry, idAtFace, mergeAll, type BoxSpec } from '../lib/merge'
 import { ceilingMaterial, floorMaterial, floorTexture, materials, skirtingMaterial, wallMaterial } from '../lib/materials'
 import { effectiveLevel, projectOnWall } from '../lib/structure'
@@ -320,12 +320,34 @@ const RoomLabel = memo(function RoomLabel({ room, elevation }: { room: Room; ele
   const r = useRoomProps(room)
   const hover = useStore((s) => s.hoverRoomId === room.id)
   const c = centroid(room.polygon)
+  // data-* attributes feed LabelDeclutter: a hovered room always wins, then the bigger room
   return (
     <Html position={[c[0], elevation + 0.05, c[1]]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-      <div style={{ padding: '2px 6px', borderRadius: 6, background: hover ? 'rgba(245,185,66,0.9)' : 'rgba(15,17,21,0.7)', color: hover ? '#111' : '#eee', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 600 }}>{r.name}</div>
+      <div data-room-label data-priority={hover ? 1e9 : Math.abs(polyArea(room.polygon))}
+        style={{ padding: '2px 7px', borderRadius: 6, background: hover ? 'rgba(245,185,66,0.95)' : 'rgba(15,17,21,0.78)', border: hover ? 'none' : '1px solid rgba(232,234,240,0.12)',
+          color: hover ? '#0F1115' : '#E8EAF0', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 600, transition: 'opacity 150ms' }}>{r.name}</div>
     </Html>
   )
 })
+
+/** Hides room labels that would sit on top of a more important one (seen from far away, small rooms
+ *  crowd together). Runs every few frames on the labels' screen boxes: cheap, and no React state. */
+function LabelDeclutter() {
+  const frame = useRef(0)
+  useFrame(() => {
+    if (++frame.current % 6) return
+    const els = [...document.querySelectorAll<HTMLElement>('[data-room-label]')]
+    const boxes = els.map((el) => ({ el, r: el.getBoundingClientRect(), p: +(el.dataset.priority ?? 0) })).sort((a, b) => b.p - a.p)
+    const kept: DOMRect[] = []
+    const pad = 4
+    for (const { el, r } of boxes) {
+      const clash = kept.some((k) => r.left < k.right + pad && r.right > k.left - pad && r.top < k.bottom + pad && r.bottom > k.top - pad)
+      el.style.opacity = clash ? '0' : '1'
+      if (!clash) kept.push(r)
+    }
+  })
+  return null
+}
 
 export function House() {
   const plan = useStore((s) => s.plan)
@@ -348,6 +370,7 @@ export function House() {
   const dxs = dw.map((p) => p[0]), dys = dw.map((p) => p[1])
   return (
     <group>
+      {dollhouse && <LabelDeclutter />}
       {plan.levels.map((l, i) => {
         if (dollhouse && i > curIdx) return null
         const isTop = i === plan.levels.length - 1

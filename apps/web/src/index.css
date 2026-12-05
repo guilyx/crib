@@ -34,12 +34,18 @@
   font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits */
   accent-color: var(--lamp);
 }
-html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
-* { box-sizing: border-box; }
-button, input, select { font: inherit; }
-::selection { background: color-mix(in srgb, var(--lamp) 35%, transparent); }
-:focus-visible { outline: 2px solid var(--blueprint); outline-offset: 2px; border-radius: 6px; }
+/* Base and component rules sit in Tailwind's layers, so a utility on the element (text-xs on a .btn,
+   say) wins over them. Unlayered rules would beat every utility. */
+@layer base {
+  html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+  * { box-sizing: border-box; }
+  button, input, select { font: inherit; }
+  ::selection { background: color-mix(in srgb, var(--lamp) 35%, transparent); }
+  :focus-visible { outline: 2px solid var(--blueprint); outline-offset: 2px; border-radius: 6px; }
+  canvas { touch-action: none; display: block; }
+}
 
+@layer components {
 .display { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .btn { @apply px-3 py-1.5 rounded-lg text-sm border border-[var(--line)] bg-[var(--panel-2)] hover:border-[var(--accent)] transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-default disabled:hover:border-[var(--line)]; }
@@ -48,7 +54,6 @@ button, input, select { font: inherit; }
 .btn-primary:hover { filter: brightness(1.06); }
 .label { @apply text-[11px] uppercase tracking-wider text-[var(--muted)]; }
 .input { @apply w-full px-2 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--line)] text-sm outline-none focus:border-[var(--accent-2)]; }
-canvas { touch-action: none; display: block; }
 .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .joystick { position: absolute; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); }
 .joystick .knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: color-mix(in srgb, var(--lamp) 70%, transparent); }
@@ -56,4 +61,5 @@ canvas { touch-action: none; display: block; }
 .blueprint-grid {
   background-image: linear-gradient(#1b1f27 1px, transparent 1px), linear-gradient(90deg, #1b1f27 1px, transparent 1px);
   background-size: 32px 32px;
+}
 }
