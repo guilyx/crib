@@ -481,7 +481,7 @@ export const useStore = create<State>((set, get) => {
       commitPlan((p) => {
         const l = p.levels.find((x) => x.id === levelId)
         if (!l) return
-        l.rooms.push({ id, name: name ?? `Pièce ${l.rooms.length + 1}`, type: 'living', polygon, floor: 'parquet', wallColor: '#efeae2', ceiling: true })
+        l.rooms.push({ id, name: name ?? t('Pièce {n}', { n: l.rooms.length + 1 }), type: 'living', polygon, floor: 'parquet', wallColor: '#efeae2', ceiling: true })
       })
       set({ selectedId: `room:${id}`, panelTab: 'inspector' })
       return id
@@ -501,7 +501,7 @@ export const useStore = create<State>((set, get) => {
       commitPlan((p) => {
         const top = p.levels[p.levels.length - 1]
         p.levels.push({
-          id, name: `Niveau ${p.levels.length + 1}`,
+          id, name: t('Niveau {n}', { n: p.levels.length + 1 }),
           elevation: top ? top.elevation + top.height + top.slab : 0,
           height: top?.height ?? 2.5, slab: top?.slab ?? 0.2,
           rooms: [], walls: [], openings: [], stairs: [], floorHoles: [],
@@ -564,7 +564,8 @@ export const useStore = create<State>((set, get) => {
           const l = p.levels.find((x) => x.id === levelId)
           if (!l) return
           l.walls = r.walls as Level['walls']
-          l.rooms = r.rooms as Level['rooms']
+          // the reader numbers rooms in English; name them in the interface's language
+          l.rooms = (r.rooms as Level['rooms']).map((room, i) => ({ ...room, name: t('Pièce {n}', { n: i + 1 }) }))
           l.openings = r.openings as Level['openings']
         })
         set({ selectedId: null })
@@ -578,7 +579,7 @@ export const useStore = create<State>((set, get) => {
     },
     // ---- projects --------------------------------------------------------------------------
     createProject: async (name, copyFrom) => {
-      const r = await api.createHouse({ name, copyFrom })
+      const r = await api.createHouse({ name, copyFrom, levelName: t('Rez-de-chaussée') })
       set({ houses: await api.houses() })
       await get().loadHouse(r.id)
       return r.id

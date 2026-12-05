@@ -1,0 +1,292 @@
+// Records docs/demo-app.mp4: the app used the way a person would, from an empty project to a
+// furnished, rendered home. Frame by frame, so it looks the same on a laptop without a GPU.
+//
+//   pnpm build
+//   NODE_PATH=<dir holding playwright> node apps/web/scripts/record-demo.mjs [out.mp4] [--preview]
+//
+// It starts its own API on a throwaway data folder (port 8790), so your projects are never read
+// or written. Needs uv and ffmpeg. --preview records at 3 frames a second, to check the script.
+import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const here = dirname(fileURLToPath(import.meta.url))
+const root = join(here, '../../..')
+const args = process.argv.slice(2)
+const preview = args.includes('--preview')
+const out = args.find((a) => !a.startsWith('--')) ?? join(root, 'docs/demo-app.mp4')
+const FPS = preview ? 3 : 15
+const W = 1440, H = 810
+const PORT = 8790
+const URL = `http://127.0.0.1:${PORT}`
+
+// ---- a private API ------------------------------------------------------------------------
+const data = mkdtempSync(join(tmpdir(), 'crib-demo-'))
+const api = spawn('uv', ['run', 'crib-api'], {
+  cwd: join(root, 'backend'),
+  env: { ...process.env, CRIB_DATA: data, CRIB_PORT: String(PORT), CRIB_HOST: '127.0.0.1' },
+  stdio: 'ignore',
+  detached: true,
+})
+const stopApi = () => { try { process.kill(-api.pid, 'SIGTERM') } catch { /* already gone */ } }
+process.on('exit', () => { stopApi(); rmSync(data, { recursive: true, force: true }) })
+for (let i = 0; ; i++) {
+  try { if ((await fetch(`${URL}/api/houses`)).ok) break } catch { /* not up yet */ }
+  if (i > 120) throw new Error('the API did not start')
+  await new Promise((r) => setTimeout(r, 500))
+}
+
+// ---- ffmpeg reads JPEG frames on stdin ------------------------------------------------------
+const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] })
+const ffDone = new Promise((r) => ff.on('close', r))
+
+// ---- the page, on a clock that only moves when we say -------------------------------------
+const browser = await chromium.launch()
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, locale: 'en-US', acceptDownloads: false })
+await ctx.addInitScript(() => {
+  let now = 0, id = 0, queue = new Map()
+  performance.now = () => now
+  window.requestAnimationFrame = (cb) => { queue.set(++id, cb); return id }
+  window.cancelAnimationFrame = (i) => { queue.delete(i) }
+  window.__step = (ms) => {
+    now += ms
+    const q = queue
+    queue = new Map()
+    for (const cb of q.values()) { try { cb(now) } catch (e) { console.error(e) } }
+  }
+})
+const page = await ctx.newPage()
+page.on('pageerror', (e) => console.error('page error:', String(e)))
+// a fixed, example network address for the phone QR code (never the recording machine's)
+await page.route('**/api/network', (r) => r.fulfill({ contentType: 'application/json', body: '{"addresses":["192.168.1.20"]}' }))
+const cdp = await ctx.newCDPSession(page)
+await page.goto(URL)
+await page.waitForTimeout(1500)
+
+// overlay: cursor, click ring, caption, end card. Not part of the app: drawn over it.
+const logo = readFileSync(join(root, 'docs/brand/logo-on-dark.svg'), 'utf8').replace(/width="\d+" height="\d+"/, 'height="72"')
+await page.evaluate((logoSvg) => {
+  const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; const n = d.firstElementChild; document.body.appendChild(n); return n }
+  el(`<div id="rec-ring" style="position:fixed;z-index:99998;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #F5B942;opacity:0;pointer-events:none"></div>`)
+  el(`<svg id="rec-cursor" width="24" height="24" viewBox="0 0 24 24" style="position:fixed;z-index:99999;left:0;top:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))"><path d="M3 2l7.5 19 2.6-7.4L20.5 11z" fill="#fff" stroke="#0F1115" stroke-width="1.6" stroke-linejoin="round"/></svg>`)
+  el(`<div id="rec-caption" style="position:fixed;z-index:99997;left:50%;bottom:92px;transform:translateX(-50%);opacity:0;pointer-events:none;white-space:nowrap;
+    padding:10px 20px;border-radius:14px;background:rgba(15,17,21,.9);border:1px solid #2A2F3A;box-shadow:0 12px 40px rgba(0,0,0,.45);
+    font-family:'Bricolage Grotesque Variable',sans-serif;font-weight:800;letter-spacing:-.02em;font-size:27px;color:#E8EAF0"></div>`)
+  el(`<div id="rec-card" style="position:fixed;inset:0;z-index:99996;opacity:0;pointer-events:none;background:#0F1115;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+    background-image:linear-gradient(#1b1f27 1px,transparent 1px),linear-gradient(90deg,#1b1f27 1px,transparent 1px);background-size:32px 32px;font-family:'Inter Variable',sans-serif">
+    ${logoSvg}
+    <div style="font-family:'Bricolage Grotesque Variable',sans-serif;font-weight:800;letter-spacing:-.02em;font-size:54px;color:#E8EAF0;text-align:center;line-height:1.08">
+      Draw your home. Furnish it.<br><span style="color:#F5B942">Walk through it.</span></div>
+    <div style="font-size:20px;color:#9AA3B2;letter-spacing:.06em">OPEN SOURCE · NO ACCOUNT · NO CLOUD</div>
+    <div style="font-size:20px;color:#4FB3FF">github.com/guilyx/crib</div></div>`)
+}, logo)
+
+// ---- director -------------------------------------------------------------------------------
+const DT = 1000 / FPS
+const sec = (s) => Math.max(1, Math.round(s * FPS))
+const cur = { x: W * 0.78, y: H * 0.92 }
+let ring = 0 // frames left of the click ring
+let cap = { text: '', alpha: 0, target: 0 }
+let card = { alpha: 0, target: 0 }
+let frames = 0
+
+async function grab() {
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 })
+  const buf = Buffer.from(data, 'base64')
+  if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r))
+  frames++
+}
+/** Advances the page one video frame and records it. */
+async function tick(n = 1) {
+  for (let i = 0; i < n; i++) {
+    cap.alpha += Math.sign(cap.target - cap.alpha) * Math.min(Math.abs(cap.target - cap.alpha), 0.25 * 15 / FPS)
+    card.alpha += Math.sign(card.target - card.alpha) * Math.min(Math.abs(card.target - card.alpha), 0.12 * 15 / FPS)
+    const r = ring > 0 ? 1 - ring / sec(0.45) : 0
+    await page.evaluate(({ dt, x, y, cap, card, r, ringOn }) => {
+      window.__step(dt)
+      document.getElementById('rec-cursor').style.transform = `translate(${x - 3}px, ${y - 2}px)`
+      const g = document.getElementById('rec-ring')
+      g.style.opacity = ringOn ? String(1 - r) : '0'
+      g.style.transform = `translate(${x}px, ${y}px) scale(${0.4 + r * 1.2})`
+      const c = document.getElementById('rec-caption')
+      if (c.dataset.text !== cap.text) { c.innerHTML = cap.text; c.dataset.text = cap.text }
+      c.style.opacity = String(cap.alpha)
+      c.style.transform = `translateX(-50%) translateY(${(1 - cap.alpha) * 10}px)`
+      document.getElementById('rec-card').style.opacity = String(card.alpha)
+    }, { dt: DT, x: cur.x, y: cur.y, cap, card, r, ringOn: ring > 0 })
+    if (ring > 0) ring--
+    await grab()
+  }
+}
+const hold = (s) => tick(sec(s))
+/** Lets the page run (and the server answer) without recording, until `fn` is true in the page. */
+async function until(fn, arg, max = 400) {
+  for (let i = 0; i < max; i++) {
+    if (await page.evaluate(fn, arg)) return
+    await page.evaluate((dt) => window.__step(dt), DT)
+    await page.waitForTimeout(40)
+  }
+  throw new Error(`timed out waiting for ${fn}`)
+}
+async function moveTo(x, y, s = 0.8) {
+  const n = sec(s), x0 = cur.x, y0 = cur.y
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+    cur.x = x0 + (x - x0) * e; cur.y = y0 + (y - y0) * e
+    await page.mouse.move(cur.x, cur.y)
+    await tick()
+  }
+}
+async function click(x, y, s = 0.8) {
+  await moveTo(x, y, s)
+  await page.mouse.click(x, y)
+  ring = sec(0.45)
+  await tick()
+}
+async function center(locator) {
+  const b = await locator.boundingBox()
+  if (!b) throw new Error(`not on screen: ${locator}`)
+  return [b.x + b.width / 2, b.y + b.height / 2]
+}
+const clickOn = async (locator, s) => { const [x, y] = await center(locator); await click(x, y, s) }
+function caption(n, text) {
+  cap.text = text ? `<span style="color:#F5B942;margin-right:12px">${n}</span>${text}` : cap.text
+  cap.target = text ? 1 : 0
+}
+async function typeText(text) {
+  for (const ch of text) { await page.keyboard.type(ch); await tick(2) }
+}
+/** Screen position of the label of a room (it sits on the room's floor), biggest rooms first. */
+const roomSpots = () => page.evaluate(() => [...document.querySelectorAll('[data-room-label]')]
+  .filter((e) => e.style.opacity !== '0')
+  .map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 + 14, area: +e.dataset.priority, name: e.textContent } })
+  .filter((p) => p.x > 360 && p.x < 1400 && p.y > 70 && p.y < 720)
+  .sort((a, b) => b.area - a.area))
+
+// ---- the film ---------------------------------------------------------------------------------
+// 1. the welcome screen, then "Start from a plan"
+await hold(1.4)
+await clickOn(page.getByText('Start from a plan'), 1.0)
+await until(() => !!document.querySelector('svg') && document.body.innerText.includes('Import a plan image'))
+await hold(0.6)
+
+// 2. import the drawing
+caption(1, 'Import the plan you already have')
+const importBtn = page.getByText('Import a plan image', { exact: true })
+const [chooser] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await clickOn(importBtn, 0.9) })()])
+await chooser.setFiles(join(here, 'demo-plan.png'))
+await until(() => { const i = document.querySelector('svg image'); return !!i && i.getBoundingClientRect().width > 100 })
+await hold(1.6)
+
+// 3. set its scale: two clicks on a wall whose length is known, then type it
+caption(2, 'Set the scale from one length you know')
+await clickOn(page.getByRole('button', { name: 'Set the scale' }), 0.8)
+const px = (x, y) => page.evaluate(([x, y]) => {
+  const img = document.querySelector('svg image'), r = img.getBoundingClientRect()
+  const w = img.width.baseVal.value || 1, h = img.height.baseVal.value || 1
+  return [r.x + (x / 890) * r.width, r.y + (y / 842) * r.height, w, h]
+}, [x, y])
+const [ax, ay] = await px(60, 240)
+await click(ax, ay, 1.0)
+const [bx, by] = await px(60, 780)
+await click(bx, by, 1.0)
+await tick(sec(0.3))
+await clickOn(page.locator('input[placeholder="m"]'), 0.7)
+await typeText('9')
+await page.keyboard.press('Enter')
+await until(() => !document.body.innerText.includes('Real distance'))
+await hold(1.0)
+
+// 4. generate the floor from the drawing
+caption(3, 'Generate the walls, rooms and doors')
+await clickOn(page.getByRole('button', { name: /Generate the plan/ }), 0.9)
+await tick(sec(0.4))
+await until(() => !document.body.innerText.includes('reading the plan'))
+await hold(2.4)
+
+// 5. the same building in 3D, and a look around
+caption(4, 'That’s your home, in 3D')
+await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8)
+await until(() => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
+await tick(sec(0.6))
+await moveTo(980, 430, 0.5)
+await page.mouse.down()
+for (let i = 1; i <= sec(1.6); i++) { cur.x = 980 - i * (260 / sec(1.6)); cur.y = 430 + i * (30 / sec(1.6)); await page.mouse.move(cur.x, cur.y); await tick() }
+await page.mouse.up()
+await hold(0.8)
+
+// 6. one click for a style
+caption(5, 'One click styles the whole floor')
+await clickOn(page.locator('button[title="Warm"]').first(), 0.9)
+await hold(1.6)
+
+// 7. furnish
+caption(6, 'Furnish it')
+await clickOn(page.getByRole('button', { name: 'Furniture' }), 0.7)
+await clickOn(page.getByRole('button', { name: 'Lounge' }), 0.6)
+await clickOn(page.getByRole('button', { name: /3-seat sofa/ }), 0.6)
+let spots = await roomSpots()
+await click(spots[0].x, spots[0].y, 0.9)
+await hold(0.5)
+await clickOn(page.getByRole('button', { name: 'Bedroom', exact: true }), 0.7)
+await clickOn(page.getByRole('button', { name: /Double bed 140/ }), 0.6)
+spots = await roomSpots()
+await click(spots[1].x, spots[1].y, 0.9)
+await hold(0.5)
+await clickOn(page.getByRole('button', { name: 'Dining', exact: true }), 0.7)
+await clickOn(page.getByRole('button', { name: /Table for 6|Round table/ }).first(), 0.6)
+spots = await roomSpots()
+await click(spots[2].x, spots[2].y, 0.9)
+await page.mouse.move(1300, 700) // off the furniture: no hover outline
+await hold(1.0)
+
+// 8. the plan draws it as furniture, not boxes
+caption(7, 'The plan draws real furniture')
+await clickOn(page.getByRole('button', { name: /^Plan/ }).first(), 0.8)
+await hold(2.2)
+
+// 9. walk through it
+caption(8, 'Walk through it')
+await clickOn(page.getByRole('button', { name: /^Tour/ }).first(), 0.8)
+await tick(sec(0.6))
+await page.keyboard.down('KeyW')
+await hold(2.4)
+await page.keyboard.up('KeyW')
+await hold(0.4)
+
+// 10. a path-traced render, sped up
+caption(9, 'Render it, photoreal')
+await clickOn(page.getByRole('button', { name: /Render/ }).first(), 0.8)
+for (let i = 0; i < sec(3.0); i++) {
+  for (let k = 0; k < Math.min(12, 1 + i); k++) await page.evaluate((dt) => window.__step(dt), DT) // time-lapse
+  await tick()
+}
+await hold(0.8)
+
+// 11. on a phone
+caption(10, 'Open it on your phone')
+await clickOn(page.locator('button[title="Open on a phone"]'), 0.9)
+await hold(2.4)
+await page.keyboard.press('Escape')
+
+// 12. take it with you
+caption(11, 'Export it: 3D model, plan, furniture list')
+await clickOn(page.locator('button[title="Export"]'), 0.8)
+await moveTo(...(await center(page.getByText('Furniture list (.csv)'))), 0.7)
+await hold(1.8)
+
+// end card
+caption(0, '')
+card.target = 1
+await hold(3.4)
+
+ff.stdin.end()
+await ffDone
+await browser.close()
+console.log(`wrote ${out}: ${frames} frames, ${(frames / FPS).toFixed(1)} s`)
+process.exit(0)

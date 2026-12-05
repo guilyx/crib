@@ -84,6 +84,9 @@ Open http://localhost:5173 on the laptop, or `http://<laptop-ip>:5173` on your p
 URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|etg`,
 `?spawn=x,y,z,yaw`, `&debug` (camera HUD), `?demo` (cinematic auto-tour — the promo video is this mode
 recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
+The app demo (`docs/demo-app.mp4`) is recorded by `apps/web/scripts/record-demo.mjs`: it builds a
+house from `apps/web/scripts/demo-plan.png` on a throwaway data folder (your projects are never
+touched), clicking and typing like a person, frame by frame.
 
 ### Network access and safety
 

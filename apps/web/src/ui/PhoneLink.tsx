@@ -57,7 +57,6 @@ function PhoneLink() {
           {copied ? <Check size={13} className="text-[var(--ok)]" /> : <Copy size={13} />}
         </button>
       </div>
-      {import.meta.env.DEV && <div className="text-[10px] text-[var(--muted)]">{t('Serveur de développement : lancez-le avec « pnpm dev --host » pour qu’un téléphone l’atteigne.')}</div>}
     </div>
   )
 }

@@ -156,6 +156,7 @@ const EN: Record<string, string> = {
   'Ouvrir Capture': 'Open Capture',
   'Outils': 'Tools',
   'Annuler l’action': 'Undo',
+  'Rez-de-chaussée': 'Ground floor', 'Pièce {n}': 'Room {n}', 'Niveau {n}': 'Level {n}',
   // features: phone link, styles, catalog, furniture list
   'Ouvrir sur un téléphone': 'Open on a phone', 'Serveur injoignable.': 'Can’t reach the server.',
   'Le serveur n’écoute que sur cette machine. Relancez-le avec CRIB_HOST=0.0.0.0 pour l’ouvrir depuis un téléphone.':
@@ -163,8 +164,6 @@ const EN: Record<string, string> = {
   'Scannez avec l’appareil photo d’un téléphone connecté au même Wi-Fi : la visite de ce projet s’ouvre.':
     'Scan with the camera of a phone on the same Wi-Fi: it opens the walk-through of this project.',
   'Copier le lien': 'Copy link',
-  'Serveur de développement : lancez-le avec « pnpm dev --host » pour qu’un téléphone l’atteigne.':
-    'Dev server: start it with “pnpm dev --host” so a phone can reach it.',
   'Nordique': 'Nordic', 'Chaleureux': 'Warm', 'Sauge': 'Sage', 'Bord de mer': 'Coastal', 'Loft': 'Loft', 'Minéral': 'Mineral',
   'Un style pour tout le niveau (salles d’eau carrelées) :': 'One style for the whole level (wet rooms get tiles):',
   'Liste des meubles (.csv)': 'Furniture list (.csv)', 'pièce par pièce, avec quantités et dimensions': 'room by room, with quantities and sizes',
