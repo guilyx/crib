@@ -227,21 +227,20 @@ await hold(1.6)
 
 // 7. furnish
 caption(6, 'Furnish it')
-await clickOn(page.getByRole('button', { name: 'Furniture' }), 0.7)
-await clickOn(page.getByRole('button', { name: 'Lounge' }), 0.6)
-await clickOn(page.getByRole('button', { name: /3-seat sofa/ }), 0.6)
-let spots = await roomSpots()
-await click(spots[0].x, spots[0].y, 0.9)
-await hold(0.5)
-await clickOn(page.getByRole('button', { name: 'Bedroom', exact: true }), 0.7)
-await clickOn(page.getByRole('button', { name: /Double bed 140/ }), 0.6)
-spots = await roomSpots()
-await click(spots[1].x, spots[1].y, 0.9)
-await hold(0.5)
-await clickOn(page.getByRole('button', { name: 'Dining', exact: true }), 0.7)
-await clickOn(page.getByRole('button', { name: /Table for 6|Round table/ }).first(), 0.6)
-spots = await roomSpots()
-await click(spots[2].x, spots[2].y, 0.9)
+const furnitureTab = page.getByRole('button', { name: 'Furniture', exact: true })
+/** Opens a category, picks an item, and drops it on the n-th biggest room. */
+async function place(category, item, n) {
+  await clickOn(furnitureTab, 0.6)
+  await clickOn(page.getByRole('button', { name: category, exact: true }), 0.6)
+  await clickOn(page.getByRole('button', { name: item }).first(), 0.6)
+  const spots = await roomSpots()
+  const s = spots[Math.min(n, spots.length - 1)]
+  await click(s.x, s.y, 0.9)
+  await hold(0.6)
+}
+await place('Lounge', /3-seat sofa/, 0)
+await place('Bedroom', /Double bed 140/, 1)
+await place('Dining', /Table for 6/, 2)
 await page.mouse.move(1300, 700) // off the furniture: no hover outline
 await hold(1.0)
 
