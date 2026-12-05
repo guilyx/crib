@@ -1,4 +1,4 @@
-"""CRIB local API.
+"""Crib local API.
 
     uv run crib-api            # http://localhost:8787
 Serves the JSON API under /api, raw house data under /data, and the built web app (if any) at /.
@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import functools
 import json
+import mimetypes
 import os
 import shutil
 import signal
@@ -28,7 +29,11 @@ from pydantic import BaseModel, Field
 from ..paths import DATA_ROOT, HOUSES, JOBS, REPO_ROOT, WEB_DIST, house_dir, scene_dir
 from .security import LocalGuard
 
-app = FastAPI(title="CRIB API", version="0.1.0")
+# not in every system's mime table; browsers want these exact types for the install manifest and fonts
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("font/woff2", ".woff2")
+
+app = FastAPI(title="Crib API", version="0.1.0")
 # plan.json / design.json / job logs are verbose JSON: gzip cuts them ~6x on the wire
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 # The app is served from this origin (or through the Vite proxy), so no CORS is needed. A wildcard

@@ -1,4 +1,4 @@
-"""CRIB reconstruction pipeline CLI.
+"""Crib reconstruction pipeline CLI.
 
   uv run crib-pipeline run --house lrsy --name salon --input ../data/houses/lrsy/media/salon
   uv run crib-pipeline run --house lrsy --name salon --input ... --stages ingest,sfm      # CPU only part

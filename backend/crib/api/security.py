@@ -1,6 +1,6 @@
 """Request guard for a server that holds private data and listens on the local network.
 
-CRIB binds 0.0.0.0 so a phone on the same Wi-Fi can open it, and it has no accounts. Two attacks
+Crib binds 0.0.0.0 so a phone on the same Wi-Fi can open it, and it has no accounts. Two attacks
 matter for a server like that, and neither needs the attacker to be on the network:
 
 * **Cross-site requests.** Any web page the user visits can send requests to

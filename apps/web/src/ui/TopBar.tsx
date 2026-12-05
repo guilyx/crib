@@ -4,6 +4,7 @@ import { useStore, type Mode, type Tool, useStorePick } from '../store/useStore'
 // GLTFExporter and friends load when an export is actually asked for
 const exporters = () => import('../lib/exporters')
 import { t, useLang } from '../lib/i18n'
+import { Logo } from './Logo'
 
 const MODES: { id: Mode; label: string; icon: React.ReactNode }[] = [
   { id: 'tour', label: 'Visite', icon: <Compass size={16} /> },
@@ -65,7 +66,7 @@ export function TopBar() {
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto">
       <button className="btn !px-2" onClick={togglePanel} title={t('Panneau')}><Menu size={16} /></button>
-      <div className="flex items-center gap-1 font-bold tracking-wide text-[var(--accent)] pr-1">CRIB</div>
+      <div className="flex items-center pr-1 text-[var(--paper)] shrink-0" title="Crib"><Logo size={22} /></div>
       <button className="btn flex items-center gap-1" onClick={() => useStore.setState({ projectsOpen: true })} title={t('Projets')}>
         <FolderOpen size={15} /><span className="hidden md:inline max-w-[160px] truncate">{houses.find((h) => h.id === houseId)?.name ?? 'Projets'}</span>
       </button>

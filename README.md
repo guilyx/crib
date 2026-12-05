@@ -1,8 +1,15 @@
-# CRIB
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
+    <img src="docs/brand/logo-on-light.svg" height="64" alt="crib">
+  </picture>
+</p>
 
-**Draw your home, furnish it, and render it photoreal — entirely on your own machine.**
+<h3 align="center">Draw your home. Furnish it. Walk through it.</h3>
 
-CRIB is a local-first interior design app. Trace an existing floor plan (or draw from scratch),
+<p align="center">Plans, furniture and photoreal renders, on your own machine.</p>
+
+Crib is a local-first interior design app. Trace an existing floor plan (or draw from scratch),
 knock walls through, furnish room by room, walk inside it, and produce a path-traced image. No
 account, no cloud, no upload: the API, the renderer and the reconstruction pipeline all run on your
 laptop, and your plans and photos never leave it.
@@ -103,7 +110,7 @@ stubbed, so it never writes to your data.
 
 ## Interior design editor
 
-CRIB is an editor, not a viewer: the plan is the surveyed truth and everything you change lives in
+Crib is an editor, not a viewer: the plan is the surveyed truth and everything you change lives in
 `design.json` as an override, so the model can be re-surveyed without losing your work, and any edit
 is one undo away.
 
@@ -208,6 +215,10 @@ data/houses/<id>/
   media/<batch>/   raw uploads for reconstruction            (git-ignored)
   scenes/<name>/   pipeline output, splat.ply, scene.json    (large files git-ignored)
 ```
+
+## Brand
+
+Logo, colours, type and voice: [docs/brand.md](docs/brand.md).
 
 ## Roadmap ideas
 

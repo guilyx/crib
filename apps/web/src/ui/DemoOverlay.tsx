@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { demoClock, photoFadeAt, segmentAt } from '../demo'
 import { useStore } from '../store/useStore'
 import { dataUrl } from '../lib/api'
+import { Logo } from './Logo'
 
 /** Captions for the cinematic demo. */
 export function DemoOverlay() {
@@ -28,7 +29,9 @@ export function DemoOverlay() {
       )}
       <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
       <div className="absolute left-10 bottom-12" style={{ opacity: fade, transform: `translateY(${(1 - fade) * 12}px)`, transition: 'opacity 80ms' }}>
-        <div style={{ fontSize: big ? 64 : 34, fontWeight: 800, letterSpacing: big ? 4 : -0.5, color: big ? '#f5b942' : '#fff', textShadow: '0 2px 12px rgba(0,0,0,0.6)', lineHeight: 1.05 }}>{seg.caption}</div>
+        {/* the title card shows the logo; other captions are set in the display face */}
+        {big ? <Logo size={72} className="text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]" />
+          : <div className="display" style={{ fontSize: 34, color: '#fff', textShadow: '0 2px 12px rgba(0,0,0,0.6)' }}>{seg.caption}</div>}
         {seg.sub && <div style={{ fontSize: 20, color: '#e8eaf0', marginTop: 8, textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>{seg.sub}</div>}
       </div>
       {seg.photos && houseId && (
@@ -41,7 +44,7 @@ export function DemoOverlay() {
           </div>
         </div>
       )}
-      <div className="absolute right-6 bottom-6 text-xs text-white/60 font-mono">crib · local · open source</div>
+      <div className="absolute right-6 bottom-6 text-xs text-white/60">crib · local · open source</div>
     </div>
   )
 }
