@@ -17,7 +17,7 @@ export function Welcome() {
   const start = async (kind: 'trace' | 'blank') => {
     setBusy(kind)
     try {
-      await createProject(t(kind === 'trace' ? 'Mon logement' : 'Nouveau projet'))
+      await createProject(kind === 'trace' ? t('Mon logement') : t('Nouveau projet'))
       useStore.setState({ mode: 'plan', tool: kind === 'blank' ? 'room' : 'select', panelOpen: true, panelTab: 'rooms' })
     } finally { setBusy('') }
   }

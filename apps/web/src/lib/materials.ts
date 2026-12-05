@@ -1,10 +1,11 @@
 // Procedural floor/wall textures drawn on canvases — no asset downloads needed.
 import * as THREE from 'three'
 import type { FloorMaterialId } from './types'
+import { tk } from './i18n'
 
 export const FLOOR_LABELS: Record<FloorMaterialId, string> = {
-  parquet: 'Parquet chêne', laminate: 'Stratifié clair', tile: 'Carrelage gris', tile_dark: 'Carrelage noir',
-  tile_pattern: 'Carrelage rétro', concrete: 'Béton', carpet: 'Moquette', stone: 'Pierre',
+  parquet: tk('Parquet chêne'), laminate: tk('Stratifié clair'), tile: tk('Carrelage gris'), tile_dark: tk('Carrelage noir'),
+  tile_pattern: tk('Carrelage rétro'), concrete: tk('Béton'), carpet: tk('Moquette'), stone: tk('Pierre'),
 }
 
 const cache = new Map<string, THREE.Texture>()

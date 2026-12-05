@@ -15,7 +15,7 @@ export function Joystick() {
     if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`
   }
   return (
-    <div className="joystick" style={{ left: 24, bottom: 'max(24px, env(safe-area-inset-bottom))' }}
+    <div className="joystick" style={{ left: 24, bottom: 'calc(80px + env(safe-area-inset-bottom))' }}
       onTouchStart={(e) => { e.stopPropagation(); const t = e.touches[0]; origin.current = { x: t.clientX, y: t.clientY } }}
       onTouchMove={(e) => { e.stopPropagation(); const t = e.touches[0]; if (origin.current) set(t.clientX - origin.current.x, t.clientY - origin.current.y) }}
       onTouchEnd={(e) => { e.stopPropagation(); origin.current = null; set(0, 0) }}>

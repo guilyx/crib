@@ -12,7 +12,7 @@ export function Projects({ onClose }: { onClose: () => void }) {
   const [confirm, setConfirm] = useState<string | null>(null)
 
   const create = async (copyFrom?: string) => {
-    const n = name.trim() || (copyFrom ? `${houses.find((h) => h.id === copyFrom)?.name ?? 'Projet'} (copie)` : 'Nouveau projet')
+    const n = name.trim() || (copyFrom ? t('{name} (copie)', { name: houses.find((h) => h.id === copyFrom)?.name ?? t('Projet') }) : t('Nouveau projet'))
     setBusy(true)
     try { await createProject(n, copyFrom); setName(''); onClose() } finally { setBusy(false) }
   }
@@ -48,7 +48,7 @@ export function Projects({ onClose }: { onClose: () => void }) {
 
         {confirm && (
           <div className="text-xs bg-red-950/60 border border-red-900 rounded-lg p-2 flex items-center gap-2">
-            Supprimer « {houses.find((h) => h.id === confirm)?.name} » et tout son contenu ?
+            {t('Supprimer « {name} » et tout son contenu ?', { name: houses.find((h) => h.id === confirm)?.name ?? '' })}
             <button className="btn !py-0.5 !border-red-800 text-red-200 ml-auto" onClick={async () => { await deleteProject(confirm); setConfirm(null) }}>{t('Supprimer')}</button>
             <button className="btn !py-0.5" onClick={() => setConfirm(null)}>{t('Annuler')}</button>
           </div>

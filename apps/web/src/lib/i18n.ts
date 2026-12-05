@@ -130,6 +130,61 @@ const EN: Record<string, string> = {
   'Ouvrir « {name} » et s’y promener.': 'Open “{name}” and walk around it.',
   'Aucun projet existant.': 'No project yet.',
   'Mon logement': 'My home',
+  // usability pass: menus, empty states, errors, shortcuts
+  'Affichage': 'View', 'Réglages': 'Settings', 'Langue': 'Language', 'Qualité de la vue 3D': '3D view quality',
+  '« Fluide » pour un portable ou un téléphone, « Qualité » pour une capture.': '“Smooth” for a laptop or phone, “Quality” for a screenshot.',
+  'Vos projets restent sur cette machine.': 'Your projects stay on this machine.',
+  'Enregistrer (Ctrl+S)': 'Save (Ctrl+S)', 'export…': 'exporting…', 'Fermer': 'Close', 'Annuler': 'Cancel',
+  'Sélection': 'Selection', 'Plans': 'Plans', 'Projet': 'Project', 'Nom': 'Name', 'Rafraîchir': 'Refresh',
+  'Rechercher…': 'Search…', 'Rien dans cette catégorie.': 'Nothing in this category.',
+  'Aucun meuble ne correspond à « {q} ».': 'No furniture matches “{q}”.',
+  'Aucune pièce sur ce niveau. Outil Pièce (P) dans le plan : glissez un rectangle.': 'No room on this level. Use the Room tool (P) in the plan: drag a rectangle.',
+  'Aucune photo. Les plans importés et les photos rangées par pièce apparaissent ici.': 'No photos. Imported plans and photos sorted by room show up here.',
+  'Aucune reconstruction. Une vidéo d’une pièce devient un nuage 3D (splat) que vous posez dans la maquette.': 'No reconstruction yet. A video of a room becomes a 3D splat you can place in the model.',
+  'Toutes les pièces': 'All rooms', '{level} — {n} pièces · {area} m²': '{level} — {n} rooms · {area} m²',
+  'Altitude {z} m — les niveaux s’empilent automatiquement.': 'Elevation {z} m — levels stack automatically.',
+  'Cliquez sur un sol pour poser « {name} » (Maj = plusieurs).': 'Click a floor to place “{name}” (Shift = several).',
+  'Placer « {name} » : cliquez sur un sol (Échap pour annuler)': 'Place “{name}”: click a floor (Esc to cancel)',
+  'Poser sur {level}': 'Put on {level}', 'Pose le sol estimé du splat sur le sol du niveau courant': 'Sets the splat’s estimated floor on the current level’s floor',
+  'Cliquez le premier point d’une longueur connue sur le plan.': 'Click the first point of a known length on the plan.',
+  'Cliquez le second point.': 'Click the second point.',
+  'cliquez les angles': 'click the corners', 'Entrée ou 1er point pour fermer': 'Enter or the first point to close',
+  'Serveur injoignable : lancez-le avec « pnpm api » ({msg})': 'Can’t reach the server: start it with “pnpm api” ({msg})',
+  'Plan non enregistré : {msg}': 'Plan not saved: {msg}', 'Aménagement non enregistré : {msg}': 'Furniture not saved: {msg}',
+  'Supprimer « {name} » et tout son contenu ?': 'Delete “{name}” and everything in it?',
+  '{name} (copie)': '{name} (copy)', 'niveau': 'level', '{n}k gaussiennes': '{n}k gaussians',
+  'Ouvrir Capture': 'Open Capture',
+  'Outils': 'Tools',
+  'Annuler l’action': 'Undo',
+  // shortcuts sheet
+  'Raccourcis clavier': 'Keyboard shortcuts', 'Cette aide': 'This help', 'Modes': 'Modes', 'Dessiner': 'Draw',
+  'Mur : cliquez deux points': 'Wall: click two points', 'Pièce : glissez un rectangle': 'Room: drag a rectangle',
+  'Ouverture : cliquez sur un mur': 'Opening: click a wall', 'Mesurer': 'Measure', 'Copier / coller': 'Copy / paste',
+  'Rétablir': 'Redo', 'Marcher': 'Walk', 'Courir': 'Run', 'Vol libre (E/Q monter, descendre)': 'Free flight (E/Q up, down)',
+  'Libérer la souris': 'Release the mouse', 'Maj': 'Shift', 'Suppr': 'Del', 'Échap': 'Esc', 'h': 'h',
+  'Cliquez dans la vue pour marcher': 'Click the view to walk',
+  'W A S D ou flèches · Maj courir · F vol libre · Échap pour reprendre la souris · ? toutes les touches':
+    'W A S D or arrows · Shift run · F free flight · Esc to get the mouse back · ? all keys',
+  // capture
+  'une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.':
+    'one slow, steady video per room: turn on the spot, then walk along the walls, camera at eye level, constant light, no zoom. 30 to 60 s per room is enough (COLMAP method). With only a few photos per room, pick DUSt3R.',
+  'GPU : {gpu}': 'GPU: {gpu}', 'Pas de GPU CUDA détecté': 'No CUDA GPU found', 'gsplat prêt': 'gsplat ready',
+  'gsplat non installé (uv sync --extra gpu)': 'gsplat not installed (uv sync --extra gpu)',
+  'nom du lot (ex. salon)': 'batch name (e.g. living room)', 'nom de la scène (ex. salon)': 'scene name (e.g. living room)',
+  'Fichiers': 'Files', '{n} fichiers': '{n} files', '— aucune —': '— none —',
+  'images/s (vidéo)': 'frames/s (video)', 'taille max (px)': 'max size (px)', 'itérations': 'iterations',
+  'Lancer la reconstruction · {n} lot(s)': 'Start reconstruction · {n} batch(es)', 'journal': 'log',
+  'en cours': 'running', 'terminé': 'done', 'échec': 'failed', 'annulé': 'cancelled',
+  // floors
+  'Parquet chêne': 'Oak parquet', 'Stratifié clair': 'Light laminate', 'Carrelage gris': 'Grey tiles',
+  'Carrelage noir': 'Black tiles', 'Carrelage rétro': 'Patterned tiles', 'Béton': 'Concrete', 'Moquette': 'Carpet', 'Pierre': 'Stone',
+  // catalog
+  'Canapé 2 places': '2-seat sofa', 'Canapé 3 places': '3-seat sofa', 'Fauteuil': 'Armchair', 'Chaise': 'Chair',
+  'Table basse': 'Coffee table', 'Bout de canapé': 'Side table', 'Table ronde': 'Round table', 'Table 6 pers.': 'Table for 6',
+  'Table de chevet': 'Bedside table', 'Commode': 'Chest of drawers', 'Buffet': 'Sideboard', 'Vaisselier': 'Dresser',
+  'Armoire 2 portes': '2-door wardrobe', 'Armoire 3 portes': '3-door wardrobe',
+  'Lit simple 90': 'Single bed 90', 'Lit double 140': 'Double bed 140', 'Lit queen 160': 'Queen bed 160', 'Lit king 180': 'King bed 180',
+  'Meuble bas 60': 'Low cabinet 60', 'Meuble bas 120': 'Low cabinet 120',
 }
 
 const KEY = 'crib:lang'
@@ -157,6 +212,12 @@ export function t(fr: string, vars?: Record<string, string | number>): string {
   const s = lang === 'fr' ? fr : (EN[fr] ?? fr)
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s
 }
+
+/**
+ * Marks a source string kept in a constant and translated later with t(variable). It returns the
+ * string unchanged; it exists so the completeness test can find the key.
+ */
+export const tk = (fr: string) => fr
 
 /** Every source string with an English translation (for the completeness test). */
 export const TRANSLATED: ReadonlySet<string> = new Set(Object.keys(EN))

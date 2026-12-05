@@ -10,6 +10,10 @@ import { CATALOG } from './lib/catalog'
 import { RenderHud } from './ui/RenderHud'
 import { Projects } from './ui/Projects'
 import { EmptyHint, Welcome } from './ui/Welcome'
+import { Toasts } from './ui/Toasts'
+import { Shortcuts } from './ui/Shortcuts'
+import { ModeBar } from './ui/ModeBar'
+import { Toolbar } from './ui/Toolbar'
 
 // ?demo (the cinematic tour used to record the promo) ships as its own chunk
 const DemoOverlay = lazy(() => import('./ui/DemoOverlay').then((m) => ({ default: m.DemoOverlay })))
@@ -37,13 +41,18 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'SELECT') return
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
       const s = useStore.getState()
-      if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null }); if (document.pointerLockElement) document.exitPointerLock() }
+      if (e.key === '?') { useStore.setState({ shortcutsOpen: !s.shortcutsOpen }); return }
+      if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null, shortcutsOpen: false }); if (document.pointerLockElement) document.exitPointerLock() }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) { e.preventDefault(); duplicateItem(selectedId) }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void s.save() }
+      // furniture only: text selections and other objects keep the browser's own copy
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selectedId && s.design.items.some((i) => i.id === selectedId)) { e.preventDefault(); s.copyItem(selectedId) }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && s.mode !== 'capture') { if (s.pasteItem()) e.preventDefault() }
       if (s.mode === 'design' || s.mode === 'plan') {
         if (e.key === 'Delete' || e.key === 'Backspace') {
           if (selectedId?.startsWith('wall:')) s.removeWall(selectedId.slice(5))
@@ -76,22 +85,26 @@ export default function App() {
       {!demo && <RenderHud />}
       {!demo && <ProjectsHost />}
       {demo && plan && <Suspense fallback={null}><DemoOverlay /></Suspense>}
-      {error && <div className="absolute top-[52px] right-2 z-30 max-w-[calc(100vw-1rem)] sm:max-w-sm text-xs bg-red-950 text-red-200 border border-red-800 rounded-lg px-3 py-2">{error} <button className="underline ml-2" onClick={() => useStore.setState({ error: null })}>{t('ok')}</button></div>}
+      {!demo && <Toasts />}
+      {!demo && <Shortcuts />}
+      {!demo && plan && <ModeBar />}
+      {!demo && plan && <Toolbar />}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">{t('Chargement…')}</div>}
       {!demo && plan && <EmptyHint />}
       {!demo && !plan && !error && houses.length === 0 && <Welcome />}
       {mode === 'tour' && plan && !demo && (
         <>
           {isTouch ? <Joystick /> : !pointerLocked && (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 text-xs text-center bg-black/60 rounded-lg px-3 py-2 pointer-events-none">
-              Cliquez dans la vue pour vous déplacer · ZQSD/WASD ou flèches · Maj courir · F vol libre (E/Q monter/descendre) · Échap libérer la souris
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 text-xs text-center panel !bg-[rgba(15,17,21,0.8)] px-4 py-2.5 pointer-events-none space-y-1">
+              <div className="font-semibold text-[var(--text)]">{t('Cliquez dans la vue pour marcher')}</div>
+              <div className="text-[var(--muted)]">{t('W A S D ou flèches · Maj courir · F vol libre · Échap pour reprendre la souris · ? toutes les touches')}</div>
             </div>
           )}
-          <div className={`absolute z-10 bottom-4 right-4 w-[180px] h-[140px] panel overflow-hidden opacity-80 ${panelOpen && isTouch ? 'hidden' : ''}`}><PlanView mini /></div>
+          <div className={`absolute z-10 bottom-20 sm:bottom-4 right-4 w-[150px] h-[116px] sm:w-[180px] sm:h-[140px] panel overflow-hidden opacity-80 ${panelOpen && isTouch ? 'hidden' : ''}`}><PlanView mini /></div>
         </>
       )}
       {new URLSearchParams(location.search).has('debug') && <DebugHud />}
-      {placing && mode !== 'capture' && <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 text-xs bg-[var(--accent)] text-black rounded-lg px-3 py-1.5 font-medium">Placer « {CATALOG[placing]?.name} » — cliquez sur un sol (Échap pour annuler)</div>}
+      {placing && mode !== 'capture' && <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10 text-xs bg-[var(--accent)] text-[var(--ink)] rounded-lg px-3 py-1.5 font-medium shadow-xl">{t('Placer « {name} » : cliquez sur un sol (Échap pour annuler)', { name: t(CATALOG[placing]?.name ?? '') })}</div>}
     </div>
   )
 }

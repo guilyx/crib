@@ -31,7 +31,7 @@ export function RenderHud() {
       <Aperture size={15} className="text-[var(--accent)]" />
       <div className="w-44">
         <div className="flex justify-between mb-1">
-          <span>{t(renderBusy ? 'préparation de la scène…' : pct >= 100 ? 'rendu terminé' : 'rendu en cours')}</span>
+          <span>{renderBusy ? t('préparation de la scène…') : pct >= 100 ? t('rendu terminé') : t('rendu en cours')}</span>
           <span className="text-[var(--muted)] tabular-nums">{pct}%</span>
         </div>
         <div className="h-1.5 rounded bg-[var(--line)] overflow-hidden">
