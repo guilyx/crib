@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ComponentRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useStore } from '../store/useStore'
-import { floorHeightAt, wallLength, wallPoint } from '../lib/geometry'
-import type { Level, Vec2 } from '../lib/types'
+import { floorHeightAt, levelFrame, wallLength, wallPoint } from '../lib/geometry'
+import type { Level } from '../lib/types'
 
 /** Shared input state written by the on-screen joystick / touch-look overlay. */
 export const input = {
@@ -153,18 +153,29 @@ export function OrbitView() {
   const plan = useStore((s) => s.plan)
   const levelId = useStore((s) => s.levelId)
   const { camera } = useThree()
-  const target = useRef(new THREE.Vector3())
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
+  const aimed = useRef<{ level: string; at: THREE.Vector3 } | null>(null)
   useEffect(() => {
-    if (!plan) return
+    const ctl = controls.current
+    if (!plan || !ctl) return
     const l = plan.levels.find((x) => x.id === levelId) ?? plan.levels[0]
-    const c: Vec2 = [plan.footprint.width / 2, plan.footprint.depth / 2]
-    target.current.set(c[0], l.elevation + 1, c[1])
-    if (camera.position.distanceTo(target.current) > 40 || camera.position.y < l.elevation) {
-      camera.position.set(c[0] + 8, l.elevation + 14, c[1] + 14)
-      camera.lookAt(target.current)
+    const { center, radius } = levelFrame(plan, l)
+    const aim = new THREE.Vector3(center[0], l.elevation + 1, center[1])
+    // Re-aim on a new level or when the drawing is somewhere else (a generated plan), not on
+    // every small edit: a pivot that jumps under the mouse is worse than a slightly stale one.
+    const last = aimed.current
+    const fresh = !last || last.level !== l.id || last.at.distanceTo(aim) > Math.max(2, radius / 2)
+    if (fresh) { ctl.target.copy(aim); aimed.current = { level: l.id, at: aim } }
+    const cam = camera as THREE.PerspectiveCamera
+    const half = Math.min(cam.fov / 2, THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect)))
+    const fit = (radius / Math.sin(THREE.MathUtils.degToRad(half))) * 1.2
+    if (fresh || camera.position.distanceTo(ctl.target) > fit * 3 || camera.position.y < l.elevation) {
+      camera.position.copy(ctl.target).addScaledVector(new THREE.Vector3(0.45, 0.72, 0.62).normalize(), fit)
+      camera.lookAt(ctl.target)
+      ctl.update()
     }
   }, [plan, levelId, camera])
-  return <OrbitControls makeDefault target={target.current} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={1.5} maxDistance={60} enableDamping dampingFactor={0.12} />
+  return <OrbitControls ref={controls} makeDefault maxPolarAngle={Math.PI / 2 - 0.02} minDistance={1.5} maxDistance={60} enableDamping dampingFactor={0.12} />
 }
 
 export { wallPoint }

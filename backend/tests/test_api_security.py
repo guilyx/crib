@@ -149,3 +149,11 @@ def test_network_lists_reachable_addresses(client, monkeypatch):
     assert client.get("/api/network").json() == {"addresses": []}
     for a in main.lan_addresses():  # the real lookup never offers loopback
         assert not ipaddress.ip_address(a).is_loopback
+
+
+def test_new_project_names_its_first_level_in_the_app_language(client):
+    r = client.post("/api/houses", json={"name": "Home", "levelName": "Ground floor"}, headers={"Origin": "http://localhost:8787"})
+    plan = client.get(f"/api/houses/{r.json()['id']}/plan").json()
+    assert plan["levels"][0]["name"] == "Ground floor"
+    r = client.post("/api/houses", json={"name": "Maison"}, headers={"Origin": "http://localhost:8787"})
+    assert client.get(f"/api/houses/{r.json()['id']}/plan").json()["levels"][0]["name"] == "Rez-de-chaussée"

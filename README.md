@@ -16,8 +16,8 @@ laptop, and your plans and photos never leave it.
 
 https://github.com/guilyx/crib/raw/main/docs/demo-app.mp4
 
-[▶ 55-second demo](docs/demo-app.mp4) — import a plan, set its scale, trace the rooms, cut doors and
-windows, furnish in 3D, walk through it, render it.
+[▶ 1-minute demo](docs/demo-app.mp4) — import a plan, set its scale, generate the walls and rooms,
+style and furnish it in 3D, render it, walk through it, open it on a phone.
 
 | Draw | Furnish | Render |
 |---|---|---|
@@ -84,6 +84,11 @@ Open http://localhost:5173 on the laptop, or `http://<laptop-ip>:5173` on your p
 URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|etg`,
 `?spawn=x,y,z,yaw`, `&debug` (camera HUD), `?demo` (cinematic auto-tour — the promo video is this mode
 recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
+The app demo (`docs/demo-app.mp4`) is recorded by `apps/web/scripts/record-demo.mjs`: it builds a
+house from `apps/web/scripts/demo-plan.png` on a throwaway data folder (your projects are never
+touched), clicking and typing like a person, frame by frame. Run `pnpm build` first; it needs uv,
+ffmpeg and Playwright. `--preview` records at 3 frames a second to check a change quickly. The full
+recording takes about 50 minutes without a GPU, most of it the path-traced render.
 
 ### Network access and safety
 

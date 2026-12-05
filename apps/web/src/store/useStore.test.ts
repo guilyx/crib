@@ -16,7 +16,7 @@ vi.mock('../lib/api', () => ({
   },
 }))
 
-const { useStore } = await import('./useStore')
+const { useStore, startSpot } = await import('./useStore')
 const { effectiveLevel } = await import('../lib/structure')
 
 const plan = (): HousePlan => ({
@@ -171,5 +171,30 @@ describe('saving', () => {
     window.dispatchEvent(new Event('pagehide'))
     await vi.advanceTimersByTimeAsync(0)
     expect(saves.map((x) => x.kind)).toContain('plan')
+  })
+})
+
+describe('tour start', () => {
+  it('stands at one end of the living room, looking along it', () => {
+    const s = startSpot(plan(), { ...design(), items: [] }, plan().levels[0])
+    // the room is 5 × 4 m: a quarter back from the centre along x, facing +x
+    expect(s.position[0]).toBeCloseTo(1.25)
+    expect(s.position[2]).toBeCloseTo(2)
+    expect(s.yaw).toBeCloseTo(-Math.PI / 2)
+    expect(s.auto).toBe(true)
+  })
+  it('picks the biggest living room when a traced plan calls every room one', () => {
+    const p = plan()
+    p.levels[0].rooms.push({ ...p.levels[0].rooms[0], id: 'r2', name: 'Room 2', polygon: [[0, 5], [9, 5], [9, 11], [0, 11]] })
+    const s = startSpot(p, { ...design(), items: [] }, p.levels[0])
+    expect(s.position[2]).toBeCloseTo(8)
+  })
+  it('starts again from the plan as it is now, but keeps a spot the user picked', () => {
+    useStore.setState({ plan: plan(), design: design(), mode: 'design', spawn: { level: 'rdc', position: [9, 1.62, 7], yaw: 0, auto: true } })
+    useStore.getState().setMode('tour')
+    expect(useStore.getState().spawn?.position[0]).toBeLessThan(5)
+    useStore.setState({ mode: 'design', spawn: { level: 'rdc', position: [9, 1.62, 7], yaw: 0 } })
+    useStore.getState().setMode('tour')
+    expect(useStore.getState().spawn?.position[0]).toBe(9)
   })
 })

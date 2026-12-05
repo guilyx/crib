@@ -94,7 +94,7 @@ def list_houses():
     return out
 
 
-def _blank_plan(house_id: str, name: str) -> dict:
+def _blank_plan(house_id: str, name: str, level_name: str = "Rez-de-chaussée") -> dict:
     """A new project: one empty level on a bare site. Everything else is drawn in the app."""
     return {
         "id": house_id, "name": name, "units": "m",
@@ -102,7 +102,7 @@ def _blank_plan(house_id: str, name: str) -> dict:
         # bare site: no driveway or retaining wall until the project defines one
         "site": {"groundZ": -0.2, "drivewayZ": -0.2, "driveway": [], "lot": [[-8, -8], [24, -8], [24, 20], [-8, 20]]},
         "levels": [{
-            "id": "rdc", "name": "Rez-de-chaussée", "elevation": 0.0, "height": 2.5, "slab": 0.2,
+            "id": "rdc", "name": level_name, "elevation": 0.0, "height": 2.5, "slab": 0.2,
             "rooms": [], "walls": [], "openings": [], "stairs": [], "floorHoles": [],
         }],
         "roof": {"type": "gable", "ridgeAxis": "x", "pitch": 0.0, "eave": 2.7, "overhang": 0.3, "chimneys": []},
@@ -132,7 +132,9 @@ def create_house(body: dict):
         plan["id"], plan["name"] = hid, name
         _write_json(HOUSES / hid / "plan.json", plan)
     else:
-        _write_json(HOUSES / hid / "plan.json", _blank_plan(hid, name))
+        level = body.get("levelName")
+        level = level.strip()[:60] if isinstance(level, str) and level.strip() else "Rez-de-chaussée"
+        _write_json(HOUSES / hid / "plan.json", _blank_plan(hid, name, level))
     return {"id": hid, "name": name}
 
 

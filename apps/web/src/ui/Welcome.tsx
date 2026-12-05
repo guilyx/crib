@@ -72,7 +72,7 @@ export function EmptyHint() {
   const empty = plan?.levels.every((l) => !l.rooms.length)
   if (!empty || closed || mode === 'capture') return null
   return (
-    <div className="absolute z-20 left-1/2 -translate-x-1/2 bottom-6 panel px-4 py-3 text-xs max-w-lg">
+    <div className="absolute z-20 left-1/2 -translate-x-1/2 top-16 panel px-4 py-3 text-xs max-w-lg w-[calc(100%-16px)] sm:w-auto">
       <button className="absolute top-1 right-1 text-[var(--muted)]" onClick={() => setClosed(true)}><X size={13} /></button>
       <div className="font-semibold mb-1">{t('Ce projet est vide — trois étapes :')}</div>
       <ol className="space-y-1 text-[var(--muted)]">

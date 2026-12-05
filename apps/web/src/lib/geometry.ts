@@ -93,6 +93,15 @@ export function polyBounds(poly: Vec2[]) {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
+/** Centre and radius (metres) of what is drawn on a level, to point the camera at it.
+ *  The footprint is only a default size: a traced or generated plan can be bigger or elsewhere. */
+export function levelFrame(plan: HousePlan, level: Level): { center: Vec2; radius: number } {
+  const pts: Vec2[] = [...level.walls.flatMap((w) => [w.from, w.to]), ...level.rooms.flatMap((r) => r.polygon)]
+  if (!pts.length) pts.push([0, 0], [plan.footprint.width, plan.footprint.depth])
+  const b = polyBounds(pts)
+  return { center: [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2], radius: Math.max(1, Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2) }
+}
+
 /** Floor geometry for a room: polygon minus any stairwell holes of this level. */
 /** Reverse triangle winding so a shape built in the XY plane faces up once laid flat.
  *  (Mirroring on Y is a no-op when every vertex sits at y = 0 — that left surfaces lit from
