@@ -1,4 +1,4 @@
-import { Layers, Menu, Save, Aperture, FolderOpen, Plus, Download, Users } from 'lucide-react'
+import { Layers, Menu, Save, Aperture, FolderOpen, Plus, Download, Users, Sparkles, Palette } from 'lucide-react'
 import { useState } from 'react'
 import { useStore, useStorePick } from '../store/useStore'
 // GLTFExporter and friends load when an export is actually asked for
@@ -49,7 +49,7 @@ function ExportMenu() {
 
 export function TopBar() {
   useLang()
-  const { mode, setMode, plan, levelId, setLevel, save, dirty, saving, togglePanel, houses, houseId, renderMode, peers } = useStorePick('mode', 'setMode', 'plan', 'levelId', 'setLevel', 'save', 'dirty', 'saving', 'togglePanel', 'houses', 'houseId', 'renderMode', 'peers')
+  const { mode, setMode, plan, levelId, setLevel, save, dirty, saving, togglePanel, houses, houseId, renderMode, peers, restyleOpen } = useStorePick('mode', 'setMode', 'plan', 'levelId', 'setLevel', 'save', 'dirty', 'saving', 'togglePanel', 'houses', 'houseId', 'renderMode', 'peers', 'restyleOpen')
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto [&>*]:shrink-0">
       <button className="btn !px-2" onClick={togglePanel} title={t('Panneau')}><Menu size={16} /></button>
@@ -78,6 +78,10 @@ export function TopBar() {
         {mode !== 'plan' && mode !== 'capture' && <ViewMenu />}
         <PhoneMenu />
         <ExportMenu />
+        <button className="btn !px-2" onClick={() => useStore.setState({ assistantOpen: true })} title={t('Assistant : dites ce que vous voulez (/ ou Ctrl+K)')}><Sparkles size={15} /></button>
+        {mode !== 'plan' && mode !== 'capture' && (
+          <button className={`btn !px-2 ${restyleOpen ? 'btn-active' : ''}`} onClick={() => useStore.setState({ restyleOpen: !restyleOpen })} title={t('Restyler la vue avec l’IA, murs et fenêtres en place')}><Palette size={15} /></button>
+        )}
         <button className={`btn flex items-center gap-1 ${renderMode ? 'btn-primary' : ''}`}
           onClick={() => useStore.setState({ renderMode: !renderMode })}
           title={t('Rendu photoréaliste de la vue courante (path tracing)')}>

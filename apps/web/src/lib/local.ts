@@ -138,7 +138,7 @@ export function createLocalApi(kv: KV) {
     jobs: async () => [],
     job: needsServer,
     cancel: needsServer,
-    system: async () => ({ cuda: false, gpu: null, gsplat: false }),
+    system: async () => ({ cuda: false, gpu: null, gsplat: false, brush: false }),
     network: async () => ({ addresses: [] as string[] }),
   }
 }

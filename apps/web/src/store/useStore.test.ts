@@ -401,3 +401,45 @@ describe('furniture of one\'s own', () => {
     expect(CATALOG['model:m1']).toBeDefined()
   })
 })
+
+describe('the assistant', () => {
+  const say = async (sentence: string) => {
+    const { understand, run } = await import('../lib/assistant')
+    const c = await understand(sentence)
+    return c ? run(c) : null
+  }
+  // a 5 × 4 m living room, walled all round, a window on the south wall
+  const walled = () => useStore.setState((st) => {
+    const p = structuredClone(st.plan!), l = p.levels[0]
+    l.walls = [
+      { id: 'w1', from: [0, -0.1], to: [5, -0.1], thickness: 0.2, exterior: true }, { id: 'w2', from: [5.1, 0], to: [5.1, 4], thickness: 0.2, exterior: true },
+      { id: 'w3', from: [5, 4.1], to: [0, 4.1], thickness: 0.2, exterior: true }, { id: 'w4', from: [-0.1, 4], to: [-0.1, 0], thickness: 0.2, exterior: true },
+    ]
+    l.openings = [{ id: 'o1', wall: 'w1', type: 'window', offset: 2.5, width: 1.6, height: 1.2, sill: 0.9 }]
+    return { plan: p, design: { ...st.design, items: [] } }
+  })
+
+  it('places what is asked, where it is asked, in one undo step', async () => {
+    walled()
+    expect(await say('canapé 2 m face à la fenêtre')).toMatch(/1 × 3-seat sofa placed/)
+    const [sofa] = s().design.items
+    expect(sofa.scale[0]).toBeCloseTo(2 / 2.2, 3)
+    expect(sofa.position[2]).toBeGreaterThan(2) // against the far wall, looking at the window
+    expect(s().selectedId).toBe(sofa.id)
+    expect(await say('deux chaises dans le living')).toMatch(/2 × Chair placed/)
+    expect(s().design.items).toHaveLength(3)
+    await say('annule')
+    expect(s().design.items).toHaveLength(1)
+  })
+
+  it('removes, restyles and moves the visitor', async () => {
+    walled()
+    await say('une table basse')
+    expect(await say('supprime la table basse')).toMatch(/1 × Coffee table removed/)
+    expect(s().design.items).toHaveLength(0)
+    expect(await say('style loft')).toMatch(/Loft/)
+    expect(s().design.rooms.r1.floor).toBe('concrete')
+    await say('va dans le living')
+    expect(s().mode).toBe('tour')
+  })
+})

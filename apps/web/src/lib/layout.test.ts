@@ -3,7 +3,7 @@ import { samplePlan } from './sample'
 import { checkLevel } from './clearance'
 import { CATALOG } from './catalog'
 import { pointInPoly } from './geometry'
-import { furnishLevel, furnishRoom, type NewItem } from './layout'
+import { furnishLevel, furnishRoom, placeOne, type NewItem } from './layout'
 import { snapToWall } from './snap'
 import type { DesignItem, Opening, Room, RoomType, Vec2, Wall } from './types'
 
@@ -240,3 +240,33 @@ describe('agrees with the clash check', () => {
   })
 })
 
+
+describe('placeOne', () => {
+  // 5 × 4 m living room, window in the middle of the south wall (y = 0), door on the north wall
+  const poly: Vec2[] = [[0, 0], [5, 0], [5, 4], [0, 4]]
+  const walls = wallsAround(poly)
+  const level = { walls, openings: [win('w0', 2.5, 1.6), door('w2', 1)], elevation: 0 }
+  const r = room('living', poly)
+  const faces = (it: NewItem, [x, z]: Vec2) => Math.sin(it.rotationY) * (x - it.position[0]) + Math.cos(it.rotationY) * (z - it.position[2])
+
+  it('puts a sofa against the wall opposite the window, facing it', () => {
+    const it = placeOne(r, level, [], 'sofa_3', { face: 'window' })!
+    expect(it.position[2]).toBeGreaterThan(3) // the north half: its back to the far wall
+    expect(faces(it, [2.5, 0])).toBeGreaterThan(0.9 * Math.hypot(it.position[0] - 2.5, it.position[2]))
+    expectSound([it], poly, walls, level.openings)
+  })
+
+  it('turns a free-standing armchair towards the door, and keeps a resized piece at its size', () => {
+    const chair = placeOne(r, level, [], 'armchair', { face: 'door' })!
+    expect(faces(chair, [1, 4])).toBeGreaterThan(0)
+    const sofa = placeOne(r, level, [], 'sofa_2', { scale: [1.25, 1, 1] })!
+    expect(sofa.scale).toEqual([1.25, 1, 1])
+  })
+
+  it('avoids what is already there and says when nothing fits', () => {
+    const first = placeOne(r, level, [], 'bookshelf')!
+    const second = placeOne(r, level, [first], 'bookshelf')!
+    expect(overlap(fp(first), fp(second))).toBe(false)
+    expect(placeOne(room('wc', [[0, 0], [0.9, 0], [0.9, 1.2], [0, 1.2]]), { walls: [], openings: [], elevation: 0 }, [], 'bed_king')).toBeNull()
+  })
+})

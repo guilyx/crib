@@ -30,14 +30,14 @@ const DOORS: ReadonlySet<string> = WALK_THROUGH
 interface Rect { x: number; z: number; rot: number; w: number; d: number; y0: number; y1: number }
 type Kind = 'item' | 'rug' | 'door' | 'doorCore' | 'window' | 'clear'
 interface Obs extends Rect { kind: Kind; owner?: string } // owner: whose walkway a 'clear' zone is
-interface Dim { id: string; w: number; d: number; y0: number; y1: number; rug: boolean; tall: boolean }
+interface Dim { id: string; w: number; d: number; y0: number; y1: number; rug: boolean; tall: boolean; sc: readonly number[] }
 interface Edge {
   i: number; a: Vec2; u: Vec2; n: Vec2; len: number; depth: number // depth: how far the room reaches in front of it
   free: [number, number][]; door: boolean; win: number; walled: number // free: stretches between doors; win, walled: fractions
   solid: number // longest stretch with neither door nor window
 }
 interface Cand extends Rect { score: number; edge?: Edge; s?: number }
-interface Placed extends Cand { id: string }
+interface Placed extends Cand { id: string; sc?: readonly number[] }
 interface Ctx {
   poly: Vec2[]; ccw: boolean; edges: Edge[]; obs: Obs[]; c: Vec2; area: number; axis: Vec2
   doors: Vec2[]; style?: FurnishStyle; placed: Map<string, Placed>; out: Placed[]
@@ -56,6 +56,8 @@ interface Step {
   strict?: boolean // the walkway is not optional (corridors)
   essential?: boolean // may assume doors open outwards if nothing else fits (a toilet in a tiny WC)
   with?: Step // must fit together with this one or neither is placed (a desk and its chair)
+  scale?: [number, number, number] // a piece resized by the user
+  spin?: boolean // 'free': try all four turns, not just the two square to the room
 }
 
 // ---- geometry --------------------------------------------------------------------------------
@@ -105,7 +107,7 @@ function dim(id: string, sc: readonly number[] = [1, 1, 1]): Dim {
       y0 = Math.max(0, Math.min(...e.parts.map((p) => p.pos[1] - p.size[1] / 2)))
       y1 = Math.max(0, ...e.parts.filter((p) => p.kind === 'box' || p.size[0] > 0.03).map((p) => p.pos[1] + p.size[1] / 2)) || e.size[1]
     }
-    d = { id, w: w * sc[0], d: dd * sc[2], y0: y0 * sc[1], y1: y1 * sc[1], rug: id.startsWith('rug'), tall: y1 * sc[1] > 1 && Math.max(w, dd) > 0.5 }
+    d = { id, w: w * sc[0], d: dd * sc[2], y0: y0 * sc[1], y1: y1 * sc[1], rug: id.startsWith('rug'), tall: y1 * sc[1] > 1 && Math.max(w, dd) > 0.5, sc }
     dims.set(key, d)
   }
   return d
@@ -272,7 +274,8 @@ function candidates(ctx: Ctx, st: Step, d: Dim): Cand[] {
     // a grid over the room, square to its long axis, the long side of the item along it preferred
     const t = st.target?.(ctx) ?? ctx.c, g = ctx.area > 30 ? 0.2 : 0.1
     const xs = ctx.poly.map((p) => p[0]), zs = ctx.poly.map((p) => p[1]), r0 = Math.atan2(-ctx.axis[1], ctx.axis[0])
-    for (const [rot, bonus] of [[r0, d.w >= d.d ? 0.3 : 0], [r0 + Math.PI / 2, d.w >= d.d ? 0 : 0.3]]) {
+    const turns = [[r0, d.w >= d.d ? 0.3 : 0], [r0 + Math.PI / 2, d.w >= d.d ? 0 : 0.3]]
+    for (const [rot, bonus] of st.spin ? [...turns, ...turns.map(([r, b]) => [r + Math.PI, b])] : turns) {
       for (let x = Math.min(...xs) + g / 2; x < Math.max(...xs); x += g) for (let z = Math.min(...zs) + g / 2; z < Math.max(...zs); z += g) {
         add({ x, z, rot, w: d.w, d: d.d, y0: d.y0, y1: d.y1, score: bonus - Math.hypot(x - t[0], z - t[1]) })
       }
@@ -282,7 +285,7 @@ function candidates(ctx: Ctx, st: Step, d: Dim): Cand[] {
 }
 
 function commit(ctx: Ctx, key: string, d: Dim, c: Cand, clear: number) {
-  const p: Placed = { ...c, id: d.id }
+  const p: Placed = { ...c, id: d.id, sc: d.sc }
   ctx.obs.push({ ...c, kind: d.rug ? 'rug' : 'item' })
   if (clear) ctx.obs.push({ ...ahead(c, clear), kind: 'clear', owner: key })
   ctx.placed.set(key, p)
@@ -291,7 +294,7 @@ function commit(ctx: Ctx, key: string, d: Dim, c: Cand, clear: number) {
 
 /** Places one recipe step; every alternative is tried with the walkway before any without. */
 function solve(ctx: Ctx, st: Step): boolean {
-  const options = st.ids.map((id) => { const d = dim(id); return { d, cands: candidates(ctx, st, d) } })
+  const options = st.ids.map((id) => { const d = dim(id, st.scale); return { d, cands: candidates(ctx, st, d) } })
   const passes = st.essential ? 3 : st.strict || !st.clear ? 1 : 2
   for (let pass = 0; pass < passes; pass++) for (const { d, cands } of options) {
     for (const c of cands) {
@@ -460,19 +463,17 @@ function recipe(type: RoomType, ctx: Ctx): Step[] {
 // ---- entry points ----------------------------------------------------------------------------
 const r3 = (v: number) => Math.round(v * 1000) / 1000 || 0 // no -0 in saved designs
 
-/** Furnishes one room from its type's recipe. `existing` are the items already on the level (the
- *  caller filters by level); they are obstacles. Deterministic: same input, same output. */
-export function furnishRoom(
-  room: Room, level: { walls: Wall[]; openings: Opening[]; elevation: number }, existing: readonly ItemLike[],
-  opts: { style?: FurnishStyle } = {},
-): Furnished {
+type LevelLike = { walls: Wall[]; openings: Opening[]; elevation: number }
+
+/** The solver's view of one room: its usable outline, walls, doors, windows and what stands there. */
+function context(room: Room, level: LevelLike, existing: readonly ItemLike[], style?: FurnishStyle): Ctx | null {
   // traced outlines often have extra points along a straight wall: drop them so a wall is one edge
   const pts = room.polygon.filter((p, i, ps) => { const q = ps[(i + ps.length - 1) % ps.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3 })
   let poly = pts.filter((p, i) => {
     const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length]
     return Math.abs(orient(a, p, b)) > 1e-3 * Math.hypot(b[0] - a[0], b[1] - a[1])
   })
-  if (poly.length < 3 || polyArea(poly) < 0.1) return { items: [], skipped: [] }
+  if (poly.length < 3 || polyArea(poly) < 0.1) return null
   poly = insetByWalls(poly, level.walls)
   let sa = 0, cx = 0, cz = 0
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -489,22 +490,51 @@ export function furnishRoom(
     const d = dim(it.catalog, it.scale)
     obs.push({ kind: d.rug ? 'rug' : 'item', x: it.position[0], z: it.position[2], rot: it.rotationY, w: d.w, d: d.d, y0: d.y0, y1: d.y1 })
   }
-  const ctx: Ctx = {
-    poly, ccw, edges, obs, doors, style: opts.style, placed: new Map(), out: [], area: Math.abs(sa) / 2,
+  return {
+    poly, ccw, edges, obs, doors, style, placed: new Map(), out: [], area: Math.abs(sa) / 2,
     c: [cx / (3 * sa), cz / (3 * sa)], axis: extent(le.u) >= extent(le.n) ? le.u : le.n,
   }
+}
+
+const toItem = (p: Placed, elevation: number): NewItem => ({
+  catalog: p.id, position: [r3(p.x), elevation, r3(p.z)],
+  rotationY: Math.round(Math.atan2(Math.sin(p.rot), Math.cos(p.rot)) * 1e4) / 1e4 || 0, scale: [...(p.sc ?? [1, 1, 1])] as [number, number, number],
+})
+
+/** Furnishes one room from its type's recipe. `existing` are the items already on the level (the
+ *  caller filters by level); they are obstacles. Deterministic: same input, same output. */
+export function furnishRoom(room: Room, level: LevelLike, existing: readonly ItemLike[], opts: { style?: FurnishStyle } = {}): Furnished {
+  const ctx = context(room, level, existing, opts.style)
+  if (!ctx) return { items: [], skipped: [] }
   const skipped: string[] = []
   for (const st of recipe(room.type, ctx)) {
     if (st.at === 'run') skipped.push(...placeRun(ctx))
     else if (!solve(ctx, st)) skipped.push(st.ids[st.ids.length - 1])
   }
-  return {
-    items: ctx.out.map((p) => ({
-      catalog: p.id, position: [r3(p.x), level.elevation, r3(p.z)],
-      rotationY: Math.round(Math.atan2(Math.sin(p.rot), Math.cos(p.rot)) * 1e4) / 1e4 || 0, scale: [1, 1, 1],
-    })),
-    skipped,
+  return { items: ctx.out.map((p) => toItem(p, level.elevation)), skipped }
+}
+
+/** Pieces that stand in the room rather than against a wall. */
+const FREE = /table|^rug|chair|stool|pouf|island|^car$|^plant/
+
+/** One piece, where it fits best: back to a wall, or free-standing for tables, rugs and seats; turned
+ *  towards the nearest window or door if asked. Null when it fits nowhere. */
+export function placeOne(
+  room: Room, level: LevelLike, existing: readonly ItemLike[], id: string,
+  opts: { scale?: [number, number, number]; face?: 'window' | 'door' } = {},
+): NewItem | null {
+  const ctx = context(room, level, existing)
+  if (!ctx) return null
+  const goals = opts.face === 'door' ? ctx.doors : opts.face === 'window' ? ctx.obs.filter((o) => o.kind === 'window').map((o): Vec2 => [o.x, o.z]) : []
+  const facing = (c: Cand) => {
+    if (!goals.length) return 0
+    const [gx, gz] = goals.reduce((a, b) => (Math.hypot(b[0] - c.x, b[1] - c.z) < Math.hypot(a[0] - c.x, a[1] - c.z) ? b : a))
+    const dx = gx - c.x, dz = gz - c.z
+    return (4 * (Math.sin(c.rot) * dx + Math.cos(c.rot) * dz)) / (Math.hypot(dx, dz) || 1)
   }
+  const free = FREE.test(id) || !CATALOG[id]
+  return solve(ctx, { key: id, ids: [id], at: free ? 'free' : 'wall', clear: free ? 0 : 0.6, scale: opts.scale, spin: free, score: facing })
+    ? toItem(ctx.out[0], level.elevation) : null
 }
 
 /** Furnishes every room of a level that has no item in it yet. Room types come from `roomTypes`

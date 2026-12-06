@@ -17,7 +17,7 @@ export function Capture() {
   const refreshScenes = useStore((s) => s.refreshScenes)
   const [batches, setBatches] = useState<MediaBatch[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
-  const [sys, setSys] = useState<{ cuda: boolean; gpu: string | null; gsplat: boolean } | null>(null)
+  const [sys, setSys] = useState<Awaited<ReturnType<typeof api.system>> | null>(null)
   const [batch, setBatch] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
   const [sel, setSel] = useState<string[]>([])
@@ -73,8 +73,9 @@ export function Capture() {
       <div className="text-xs text-[var(--muted)] leading-relaxed">
         <b className="text-[var(--text)]">{t('Comment filmer :')}</b> {t('une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.')}
       </div>
-      {sys && <div className={`text-xs rounded-md px-2 py-1 ${sys.cuda && sys.gsplat ? 'bg-green-950 text-green-300' : 'bg-amber-950 text-amber-300'}`}>
-        {sys.cuda ? t('GPU : {gpu}', { gpu: sys.gpu ?? '' }) : t('Pas de GPU CUDA détecté')} · {sys.gsplat ? t('gsplat prêt') : t('gsplat non installé (uv sync --extra gpu)')}</div>}
+      {sys && <div className={`text-xs rounded-md px-2 py-1 ${(sys.cuda && sys.gsplat) || sys.brush ? 'bg-green-950 text-green-300' : 'bg-amber-950 text-amber-300'}`}>
+        {sys.cuda ? t('GPU : {gpu}', { gpu: sys.gpu ?? '' }) : t('Pas de GPU CUDA détecté')} · {sys.cuda && sys.gsplat ? t('gsplat prêt')
+          : sys.brush ? t('entraînement avec Brush (sans CUDA)') : t('installez gsplat (uv sync --extra gpu) ou, sans CUDA, Brush')}</div>}
 
       <section className="space-y-2">
         <div className="label">1. {t('Envoyer des médias')}</div>

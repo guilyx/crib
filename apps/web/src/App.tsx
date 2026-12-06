@@ -18,6 +18,8 @@ import { Toolbar } from './ui/Toolbar'
 // The 3D view is most of the code (three.js, the renderer, its effects): it downloads alongside
 // the interface instead of before it, so the panels, the plan and the welcome screen draw at once.
 const Scene = lazy(() => import('./three/Scene').then((m) => ({ default: m.Scene })))
+// the assistant and the AI restyle: one chunk, loaded when either is first opened
+const AIPanels = lazy(() => import('./ui/AIPanels'))
 // ?demo (the cinematic tour used to record the promo) ships as its own chunk
 const DemoOverlay = lazy(() => import('./ui/DemoOverlay').then((m) => ({ default: m.DemoOverlay })))
 
@@ -25,6 +27,11 @@ function DebugHud() {
   const [txt, setTxt] = useState('')
   useEffect(() => { const t = setInterval(() => { const w = window as unknown as { __cribDebug?: string }; const st = useStore.getState(); setTxt(`${w.__cribDebug ?? '-'} | mode ${st.mode} level ${st.levelId} items ${st.design.items.length} err ${st.error}`) }, 200); return () => clearInterval(t) }, [])
   return <div id="debug-hud" className="absolute bottom-1 left-1 z-30 text-[10px] font-mono bg-black/70 px-1">{txt}</div>
+}
+
+function AIHost() {
+  const open = useStore((s) => s.assistantOpen || s.restyleOpen)
+  return open ? <Suspense fallback={null}><AIPanels /></Suspense> : null
 }
 
 function ProjectsHost() {
@@ -52,6 +59,7 @@ export default function App() {
       const picked = () => s.design.items.filter((i) => sel.includes(i.id))
       const editing = s.mode === 'design' || s.mode === 'plan'
       if (e.key === '?') { useStore.setState({ shortcutsOpen: !s.shortcutsOpen }); return }
+      if (e.key === '/' || (mod && key === 'k')) { e.preventDefault(); useStore.setState({ assistantOpen: true }); return }
       if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null, multi: [], shortcutsOpen: false }); if (document.pointerLockElement) document.exitPointerLock() }
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
       if (mod && key === 'y') { e.preventDefault(); redo() }
@@ -99,6 +107,7 @@ export default function App() {
       {demo && plan && <Suspense fallback={null}><DemoOverlay /></Suspense>}
       {!demo && <Toasts />}
       {!demo && <Shortcuts />}
+      {!demo && <AIHost />}
       {!demo && plan && <ModeBar />}
       {!demo && plan && <Toolbar />}
       {!plan && !error && <div className="absolute inset-0 grid place-items-center text-[var(--muted)]">{t('Chargement…')}</div>}

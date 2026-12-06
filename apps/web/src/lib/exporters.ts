@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
-import { sceneRef } from '../three/Scene'
+import { hideAllButModel } from '../three/maps'
+import { sceneRef } from '../store/useStore'
 import { toDXF, toIFC, toSVG } from './cad'
 import { inventory, inventoryCSV } from './inventory'
 import { sheetHTML } from './sheet'
@@ -22,13 +23,8 @@ const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
 async function modelOnly<T>(fn: (scene: THREE.Scene) => Promise<T>): Promise<T> {
   const scene = sceneRef.scene
   if (!scene) throw new Error('scène non prête')
-  const hidden: THREE.Object3D[] = []
-  scene.traverse((o: THREE.Object3D) => {
-    const skip = o.userData?.noPathTrace || o.type === 'Sky' || !!(o as { splatMesh?: unknown }).splatMesh ||
-      ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material)?.type === 'ShaderMaterial')
-    if (skip && o.visible) { o.visible = false; hidden.push(o) }
-  })
-  try { return await fn(scene) } finally { for (const o of hidden) o.visible = true }
+  const restore = hideAllButModel(scene)
+  try { return await fn(scene) } finally { restore() }
 }
 
 /** The building and its furniture as a .glb — opens in Blender, SketchUp, Twinmotion, macOS Preview. */

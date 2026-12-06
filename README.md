@@ -47,6 +47,11 @@ style and furnish it in 3D, render it, walk through it, open it on a phone.
 * **Take it elsewhere** — export the model as `.glb`, the plan as vector `.svg`, the view as `.png`,
   the furniture list as a spreadsheet (`.csv`, room by room with quantities and sizes), or the whole
   project as JSON.
+* **Ask for it** — press `/` and type "2 m sofa facing the window", "4 chairs in the kitchen",
+  "furnish the bedroom" or "export to PDF". Common requests work with no AI at all; freer sentences
+  go to a local model when you run one (see *Local AI*).
+* **Restyle a view** — an image model redraws the 3D view in a style while the walls, windows and
+  furniture stay where they are, held by depth and edge maps rendered from the model itself.
 * **English or French** — the interface ships in both; it follows your browser, and the switch
   is in Settings (the gear, top right).
 * **Keyboard first** — press `?` for every shortcut.
@@ -169,6 +174,23 @@ count, exposure is metered from a percentile of the frame (a mean exposes for th
 crushes the room), and the result saves as a PNG. Preview ≈ 45 s, standard ≈ 2 min, fine ≈ 7 min on
 a laptop GPU.
 
+## Local AI (optional)
+
+Everything runs on your computer and nothing is required: without these, crib works as before.
+
+* **[Ollama](https://ollama.com)** for the assistant's free sentences (any model, e.g.
+  `ollama pull qwen3`) and for reading room names off an imported plan (a vision model, e.g.
+  `ollama pull qwen2.5vl`). Ollama already accepts pages served from `localhost`; for crib served
+  from anywhere else, allow that origin only, e.g. `OLLAMA_ORIGINS=http://192.168.1.20:5173 ollama serve`.
+* **[ComfyUI](https://github.com/comfyanonymous/ComfyUI)** for *Restyle* (the palette button). Start
+  it with `--enable-cors-header <crib's origin>` (e.g. `http://localhost:5173`). crib builds an SDXL graph from what you have: a checkpoint, a
+  depth ControlNet (or a union one), and an edge one if present (canny, lineart, MLSD). Or paste your
+  own workflow (API format) using `{{prompt}}`, `{{depth}}`, `{{edges}}` and `{{seed}}`. *Maps*
+  downloads the depth and edge PNGs for any other tool.
+* **[Brush](https://github.com/ArthurBrussee/brush)** trains splats without CUDA (AMD, Intel, Apple
+  GPUs). Put `brush-cli` on `PATH` or set `CRIB_BRUSH`; with `--trainer auto` (the default) the
+  pipeline uses it when gsplat cannot run.
+
 ## Reconstruction pipeline
 
 ```
@@ -191,7 +213,8 @@ uv run crib-pipeline run --house lrsy --name salon --stages train,export --iters
 * `sfm`: COLMAP (SIFT + exhaustive/sequential matching + incremental mapping + undistortion), or DUSt3R for
   sparse sets — the house's own 8–13 stills per room register fully with DUSt3R where COLMAP got 3/9.
   DUSt3R is fetched once into `backend/third_party/dust3r` (+ `uv pip install safetensors roma einops huggingface_hub scipy trimesh`).
-* `train`: compact gsplat trainer (L1 + SSIM, MCMC densification with a Gaussian budget so it fits a 4 GB GPU).
+* `train`: compact gsplat trainer (L1 + SSIM, MCMC densification with a Gaussian budget so it fits a 4 GB GPU),
+  or Brush without CUDA (`--trainer brush`; `auto` picks gsplat when it can run).
 * `export`: floater prune, standard 3DGS `.ply`, and `scene.json` with an "upright" pre-transform, a metric
   scale estimate (camera height ≈ 1.5 m above the detected floor) and, with `--room`, an initial placement in
   that room (centroid, level elevation, yaw from the cloud's principal axis). Fine-tune with the gizmo in the

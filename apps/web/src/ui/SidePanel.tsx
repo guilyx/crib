@@ -5,7 +5,7 @@ import { GroupInspector, ItemInspector, StairInspector } from './Inspect'
 import { CATALOG, CATALOG_LIST, CATEGORIES, DRAG_TYPE } from '../lib/catalog'
 import { api, dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
-import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
+import type { FloorMaterialId, HousePlan, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { t, tk, useLang } from '../lib/i18n'
 import { TopViewIcon } from './TopView'
@@ -84,6 +84,40 @@ function LevelSettings() {
   )
 }
 
+/** Room names read off the drawing by a local vision model (Ollama): each room gets the name written
+ *  in it, and the type that goes with it, in one undo step. */
+function ReadNames({ drawing }: { drawing: HousePlan['drawings'][number] }) {
+  const { plan, levelId, houseId } = useStorePick('plan', 'levelId', 'houseId')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const rooms = plan?.levels.find((l) => l.id === levelId)?.rooms ?? []
+  const tr = drawing.transform
+  if (!rooms.length || !tr || !houseId) return null
+  const read = async () => {
+    setBusy(true)
+    setNote(t('lecture des noms…'))
+    try {
+      const { readLabels } = await import('../lib/labels')
+      const img = new Image()
+      img.src = dataUrl(houseId, drawing.file)
+      await img.decode()
+      const got = await readLabels(img, tr, rooms, (d, n) => setNote(t('lecture des noms… {d}/{n}', { d, n })))
+      const st = useStore.getState()
+      st.batch(() => { for (const [id, r] of Object.entries(got)) st.updateRoomPlan(id, r) })
+      setNote(t('{n} nom(s) lu(s) sur {total} pièces.', { n: Object.keys(got).length, total: rooms.length }))
+    } catch (e) { setNote((e as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <button className="btn w-full text-xs flex items-center justify-center gap-1" disabled={busy} onClick={() => void read()}
+        title={t('Une IA locale (Ollama, modèle vision) lit le nom écrit dans chaque pièce')}>
+        <Sparkles size={13} />{t('Lire les noms des pièces (IA locale)')}
+      </button>
+      {note && <div className="text-[11px] text-[var(--muted)]">{note}</div>}
+    </>
+  )
+}
+
 /**
  * Trace an existing floor plan: drop in the estate-agent PDF export or a photo of the architect's
  * drawing, tell the app how long one known wall is, and draw the building straight over it.
@@ -150,6 +184,7 @@ function Backdrop() {
             <Wand2 size={13} />{generating ? t('lecture du plan…') : t('Générer le plan (murs, pièces, ouvertures)')}
           </button>
           {note && <div className="text-[11px] text-[var(--muted)]">{note}</div>}
+          <ReadNames drawing={cur} />
           <div className="grid grid-cols-2 gap-1">
             <button className={`btn text-xs ${tool === 'calibrate' ? 'btn-active' : ''}`}
               onClick={() => { setTool('calibrate'); useStore.setState({ calibrate: { a: null, b: null }, mode: 'plan' }) }}>

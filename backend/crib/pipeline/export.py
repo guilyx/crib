@@ -1,4 +1,4 @@
-"""Stage 4 – export: ckpt/gaussians.pt -> splat.ply (standard 3DGS layout) + scene.json.
+"""Stage 4 – export: ckpt/gaussians.pt (gsplat) or ckpt/brush.ply (Brush) -> splat.ply (standard 3DGS layout) + scene.json.
 
 scene.json carries an initial transform that puts the reconstruction upright (mean camera
 "up" -> +Y) and centred, so the app can show it immediately; final alignment to the floor
@@ -88,10 +88,35 @@ def room_placement(scene: Path, room_id: str, R: np.ndarray, center: np.ndarray,
     raise ValueError(f"room {room_id} not in plan")
 
 
-def export(scene: Path, status: Status, name: str, room: str | None = None):
+def read_ply(path: Path) -> dict[str, np.ndarray]:
+    """The inverse of write_ply: a standard 3DGS file (Brush writes these) as gsplat-shaped arrays."""
+    from plyfile import PlyData
+    v = PlyData.read(str(path))["vertex"].data
+    k1 = sum(n.startswith("f_rest_") for n in v.dtype.names) // 3
+    cols = lambda *ns: np.stack([v[n] for n in ns], 1).astype(np.float32)
+    return {"means": cols("x", "y", "z"), "scales": cols("scale_0", "scale_1", "scale_2"),
+            "quats": cols("rot_0", "rot_1", "rot_2", "rot_3"), "opacities": v["opacity"].astype(np.float32),
+            "sh0": cols("f_dc_0", "f_dc_1", "f_dc_2")[:, None],
+            "shN": np.stack([cols(*(f"f_rest_{c * k1 + j}" for c in range(3))) for j in range(k1)], 1)
+            if k1 else np.zeros((len(v), 0, 3), np.float32)}
+
+
+def load_gaussians(scene: Path) -> tuple[dict[str, np.ndarray], int]:
+    """The latest training result, whichever trainer made it, and its SH degree."""
+    found = [p for p in (scene / "ckpt" / "gaussians.pt", scene / "ckpt" / "brush.ply") if p.exists()]
+    if not found:
+        raise FileNotFoundError("no trained splat in ckpt/: run the train stage first")
+    src = max(found, key=lambda p: p.stat().st_mtime)
+    if src.suffix == ".ply":
+        g = read_ply(src)
+        return g, round((g["shN"].shape[1] + 1) ** 0.5) - 1
     import torch
-    ck = torch.load(scene / "ckpt" / "gaussians.pt", map_location="cpu")
-    g = {k: v.numpy() for k, v in ck.items() if hasattr(v, "numpy")}
+    ck = torch.load(src, map_location="cpu")
+    return {k: v.numpy() for k, v in ck.items() if hasattr(v, "numpy")}, int(ck.get("sh_degree", 1))
+
+
+def export(scene: Path, status: Status, name: str, room: str | None = None):
+    g, sh_degree = load_gaussians(scene)
     # floater prune: near-transparent Gaussians and very elongated/large ones (streaks) go
     n0 = len(g["means"])
     opa = 1 / (1 + np.exp(-g["opacities"]))
@@ -134,7 +159,7 @@ def export(scene: Path, status: Status, name: str, room: str | None = None):
     stats = json.loads((scene / "train_stats.json").read_text()) if (scene / "train_stats.json").exists() else {}
     meta = {
         "name": name, "file": "splat.ply", "format": "ply",
-        "gaussians": int(g["means"].shape[0]), "shDegree": int(ck.get("sh_degree", 1)),
+        "gaussians": int(g["means"].shape[0]), "shDegree": sh_degree,
         "stats": stats,
         # initial placement: rotate upright about the cloud centre, then move centre to origin
         "upright": {"quaternion": [float(x) for x in quat], "center": [float(x) for x in center], "extent": extent,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { TRANSLATED } from './i18n'
+import { isTranslated } from './i18n'
 import { CATALOG_LIST, CATEGORIES } from './catalog'
 
+// the dictionaries that load with their features
+import.meta.glob('./i18n.*.ts', { eager: true })
 // every source file, as text (Vite's glob import: no file-system code needed)
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
 
@@ -18,14 +20,14 @@ describe('i18n', () => {
     for (const [file, text] of Object.entries(sources)) {
       for (const m of text.matchAll(CALL)) {
         const key = m[2].replace(/\\(['"\\])/g, '$1')
-        if (!TRANSLATED.has(key)) missing.push(`${file.slice(3)}: ${key}`)
+        if (!isTranslated(key)) missing.push(`${file.slice(3)}: ${key}`)
       }
     }
     expect(missing).toEqual([])
   })
 
   it('every catalog piece and category has an English name', () => {
-    const missing = [...CATALOG_LIST.map((e) => e.name), ...CATEGORIES].filter((k) => !TRANSLATED.has(k))
+    const missing = [...CATALOG_LIST.map((e) => e.name), ...CATEGORIES].filter((k) => !isTranslated(k))
     expect(missing).toEqual([])
   })
 })
