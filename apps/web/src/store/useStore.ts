@@ -1,19 +1,25 @@
 import { create } from 'zustand'
+import type * as THREE from 'three'
 import { useShallow } from 'zustand/react/shallow'
 import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer'
 import { api, backendKind, detectBackend } from '../lib/api'
 import { connectLive, type Live, type LiveMessage } from '../lib/live'
-import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
+import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, RoomType, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { snapToWall, snaps } from '../lib/snap'
-import { CATALOG, syncModels } from '../lib/catalog'
+import { CATALOG, syncModels, type Category } from '../lib/catalog'
 import { t } from '../lib/i18n'
 import { decodeShare, sharedIn } from '../lib/share'
 import { drawStair, stairwell } from '../lib/stairs'
 import { checkLevel, type Issue } from '../lib/clearance'
-import { pointInPoly } from '../lib/geometry'
+import { pointInPoly, polyArea } from '../lib/geometry'
 import { blankPlan } from '../lib/blank'
 import { nameRooms } from '../lib/styles'
+
+/** Where a piece of each category usually goes, when no room is named. */
+const ROOM_FOR: Partial<Record<Category, RoomType>> = {
+  'Chambre': 'bedroom', 'Salon': 'living', 'Salle à manger': 'living', 'Cuisine': 'kitchen', 'Salle de bain': 'bathroom', 'Bureau': 'bedroom', 'Extérieur': 'outdoor',
+}
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'stair' | 'calibrate'
@@ -63,6 +69,9 @@ interface State {
   panelOpen: boolean
   projectsOpen: boolean
   shortcutsOpen: boolean
+  /** the command bar (/ or Ctrl+K) and the AI restyle panel */
+  assistantOpen: boolean
+  restyleOpen: boolean
   showCeilings: boolean
   showRoof: boolean
   showExterior: boolean
@@ -158,6 +167,9 @@ interface State {
   removeModel: (id: string) => void
   /** Lay furniture out by room type, in one room or every empty room of the level: one undo step. */
   furnish: (roomId?: string) => Promise<{ added: number; skipped: string[] }>
+  /** `qty` of one piece where each fits best, in the room asked for or the biggest that suits it,
+   *  `width` wide, facing a window or door if asked: one undo step. Returns how many were placed. */
+  place: (catalogId: string, opts?: { roomId?: string; qty?: number; width?: number; face?: 'window' | 'door' }) => Promise<number>
   /** A new project holding a copy of `data` (an imported file, a share link). */
   addProject: (data: { plan?: HousePlan; design?: Design }) => Promise<string>
   renameProject: (name: string) => Promise<void>
@@ -283,7 +295,7 @@ export const useStore = create<State>((set, get) => {
     dirty: false, planDirty: false, saving: false, savedAt: null, error: null,
     // open on the dollhouse view: the whole home at a glance, furniture one click away
     mode: 'design', tool: 'select', levelId: 'etg', selectedId: null, multi: [], hoverRoomId: null,
-    panelTab: 'rooms', projectsOpen: false, shortcutsOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
+    panelTab: 'rooms', projectsOpen: false, shortcutsOpen: false, assistantOpen: false, restyleOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
     showPhotosInRooms: true, xray: false, lights: 'auto', sun: 0.45,
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
@@ -757,6 +769,30 @@ export const useStore = create<State>((set, get) => {
       }
       return { added: added.length, skipped: Array.isArray(r.skipped) ? r.skipped : Object.values(r.skipped).flat() }
     },
+    place: async (catalogId, opts = {}) => {
+      const { placeOne } = await import('../lib/layout')
+      const { plan, design, levelId } = get()
+      const level = plan?.levels.find((l) => l.id === levelId), e = CATALOG[catalogId]
+      if (!plan || !level || !e) return 0
+      const want = ROOM_FOR[e.category], area = (r: Room) => Math.abs(polyArea(r.polygon))
+      const room = level.rooms.find((r) => r.id === opts.roomId)
+        ?? [...level.rooms].filter((r) => r.type !== 'outdoor' || want === 'outdoor').sort((a, b) => Number(b.type === want) - Number(a.type === want) || area(b) - area(a))[0]
+      if (!room) return 0
+      const eff = effectiveLevel(plan, design, levelId), lv = { ...level, walls: eff.walls, openings: eff.openings }
+      const scale: [number, number, number] = [opts.width ? Math.round((opts.width / e.size[0]) * 1000) / 1000 : 1, 1, 1]
+      const added: DesignItem[] = [], here = design.items.filter((i) => i.level === levelId)
+      for (let k = 0; k < Math.min(opts.qty ?? 1, 12); k++) {
+        const it = placeOne(room, lv, [...here, ...added], catalogId, { scale, face: opts.face })
+        if (!it) break
+        added.push({ ...it, id: uid(), level: levelId })
+      }
+      if (added.length) {
+        lastKey = null
+        commit((d) => { d.items.push(...added) })
+        get().selectMany(added.map((a) => a.id))
+      }
+      return added.length
+    },
     addProject: async (data) => {
       if (!data.plan?.levels?.length) throw new Error(t('ce fichier n’est pas un projet Crib'))
       const r = await api.createHouse({ name: data.plan.name || t('Projet importé') })
@@ -913,6 +949,13 @@ export function centroid(poly: [number, number][]): [number, number] {
 }
 
 export { pointInPoly }
+
+/** A handle on the live 3D view, for exporters, screenshots, the AI restyle and headless tests. It
+ *  sits in the first-load chunk so that the lazy chunks using it share it without one more chunk. */
+export const sceneRef: {
+  scene: THREE.Scene | null; camera: THREE.Camera | null; gl: THREE.WebGLRenderer | null
+  capture: ((type: string, quality?: number) => string) | null
+} = { scene: null, camera: null, gl: null, capture: null }
 
 /** The furniture selected right now, whichever way it was picked. */
 export function selectedItems(s: Pick<State, 'selectedId' | 'multi' | 'design'>): string[] {

@@ -343,6 +343,7 @@ class ReconstructRequest(BaseModel):
     sh_degree: int = Field(1, ge=0, le=3)
     stages: list[Stage] = ["ingest", "sfm", "train", "export"]
     backend: Literal["colmap", "dust3r"] = "colmap"  # dust3r for sparse photo sets
+    trainer: Literal["auto", "gsplat", "brush"] = "auto"  # brush trains on any GPU, no CUDA
     room: SafeName | None = None  # plan room id to pre-place the splat in
 
 
@@ -369,7 +370,7 @@ def reconstruct(house_id: str, req: ReconstructRequest):
            "--house", house_id, "--name", req.name,
            "--fps", str(req.fps), "--max-size", str(req.max_size),
            "--iters", str(req.iters), "--sh-degree", str(req.sh_degree),
-           "--stages", ",".join(req.stages), "--backend", req.backend]
+           "--stages", ",".join(req.stages), "--backend", req.backend, "--trainer", req.trainer]
     if req.room:
         cmd += ["--room", req.room]
     for p in inputs:
@@ -506,7 +507,8 @@ def network():
 @app.get("/api/system")
 @functools.cache  # importing torch takes seconds; the answer does not change while we run
 def system_info():
-    info = {"cuda": False, "gpu": None, "gsplat": False}
+    from crib.pipeline.brush import brush_bin
+    info = {"cuda": False, "gpu": None, "gsplat": False, "brush": brush_bin() is not None}
     try:
         import torch
         info["cuda"] = torch.cuda.is_available()
@@ -515,7 +517,7 @@ def system_info():
         import gsplat  # noqa
         info["gsplat"] = True
     except Exception:
-        return info
+        return info  # no torch / no gsplat: still a valid answer
     return info
 
 

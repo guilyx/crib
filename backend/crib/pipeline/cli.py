@@ -3,6 +3,7 @@
   uv run crib-pipeline run --house lrsy --name salon --input ../data/houses/lrsy/media/salon
   uv run crib-pipeline run --house lrsy --name salon --input ... --stages ingest,sfm      # CPU only part
   uv run crib-pipeline run --house lrsy --name salon --stages train,export               # resume on GPU
+  uv run crib-pipeline run --house lrsy --name salon --trainer brush ...                 # no CUDA: Brush
 """
 from __future__ import annotations
 
@@ -30,6 +31,8 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
         holdout: int = typer.Option(0, help="keep the last N views out of training and report PSNR on them"),
         max_gaussians: int = typer.Option(600_000, help="Gaussian budget (MCMC cap); ~600k fits a 4 GB GPU"),
         gpu_sift: bool = typer.Option(False, help="use GPU SIFT in COLMAP (needs a CUDA pycolmap build)"),
+        trainer: str = typer.Option("auto", help="gsplat (CUDA) or brush (any GPU: Vulkan, Metal, DX12); "
+                                    "auto takes gsplat when CUDA and gsplat are there"),
         backend: str = typer.Option("colmap", help="sfm backend: colmap (videos / dense photo sets) or dust3r (few unordered photos)"),
         room: str = typer.Option(None, help="room id from plan.json; the exported splat is pre-placed in that room")):
     scene = scene_dir(house, name)
@@ -52,7 +55,10 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
             else:
                 from .sfm import run_sfm
                 run_sfm(scene, st, use_gpu=gpu_sift)
-        if "train" in todo:
+        if "train" in todo and (trainer == "brush" or (trainer == "auto" and not _gsplat_ready())):
+            from .brush import train_brush
+            train_brush(scene, st, iters=iters, sh_degree=sh_degree, max_size=max_size)
+        elif "train" in todo:
             from .train import train
             train(scene, st, iters=iters, sh_degree=sh_degree, max_gaussians=max_gaussians, max_size=max_size,
                   holdout=holdout)
@@ -64,6 +70,15 @@ def run(house: str = typer.Option(..., help="house id, e.g. lrsy"),
         traceback.print_exc()
         st.set(state="failed", error=f"{type(e).__name__}: {e}", message=str(e))
         raise typer.Exit(1) from e
+
+
+def _gsplat_ready() -> bool:
+    try:
+        import gsplat  # noqa: F401
+        import torch
+        return torch.cuda.is_available()
+    except Exception:
+        return False
 
 
 @app.command()

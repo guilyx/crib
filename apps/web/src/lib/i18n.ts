@@ -204,7 +204,8 @@ const EN: Record<string, string> = {
   'une vidéo par pièce, lente et régulière, en tournant sur soi-même puis en longeant les murs, appareil tenu à hauteur d’œil, lumière constante, sans zoom. 30 à 60 s par pièce suffisent (méthode COLMAP). Avec seulement quelques photos par pièce, choisissez DUSt3R.':
     'one slow, steady video per room: turn on the spot, then walk along the walls, camera at eye level, constant light, no zoom. 30 to 60 s per room is enough (COLMAP method). With only a few photos per room, pick DUSt3R.',
   'GPU : {gpu}': 'GPU: {gpu}', 'Pas de GPU CUDA détecté': 'No CUDA GPU found', 'gsplat prêt': 'gsplat ready',
-  'gsplat non installé (uv sync --extra gpu)': 'gsplat not installed (uv sync --extra gpu)',
+  'entraînement avec Brush (sans CUDA)': 'training with Brush (no CUDA needed)',
+  'installez gsplat (uv sync --extra gpu) ou, sans CUDA, Brush': 'install gsplat (uv sync --extra gpu) or, without CUDA, Brush',
   'nom du lot (ex. salon)': 'batch name (e.g. living room)', 'nom de la scène (ex. salon)': 'scene name (e.g. living room)',
   'Fichiers': 'Files', '{n} fichiers': '{n} files', '— aucune —': '— none —',
   'images/s (vidéo)': 'frames/s (video)', 'taille max (px)': 'max size (px)', 'itérations': 'iterations',
@@ -252,6 +253,14 @@ const EN: Record<string, string> = {
   'Lit bébé': 'Baby cot', 'Lit superposé': 'Bunk bed', 'Canapé d’angle': 'Corner sofa', 'Pouf': 'Pouf', 'Console': 'Console table',
   'Meuble à chaussures': 'Shoe cabinet', 'Banc d’entrée': 'Hall bench', 'Porte-manteau': 'Coat stand', 'Tabouret de bar': 'Bar stool',
   'Lave-vaisselle': 'Dishwasher', 'Colonne four': 'Oven tower', 'Sèche-linge': 'Tumble dryer',
+  // ---- local AI (the rest of its strings load with it: i18n.ai.ts)
+  'Assistant : dites ce que vous voulez (/ ou Ctrl+K)': 'Assistant: say what you want (/ or Ctrl+K)',
+  'Restyler la vue avec l’IA, murs et fenêtres en place': 'Restyle the view with AI, walls and windows kept in place',
+  'lecture des noms…': 'reading names…',
+  'lecture des noms… {d}/{n}': 'reading names… {d}/{n}',
+  '{n} nom(s) lu(s) sur {total} pièces.': '{n} name(s) read in {total} rooms.',
+  'Une IA locale (Ollama, modèle vision) lit le nom écrit dans chaque pièce': 'A local AI (Ollama, vision model) reads the name written in each room',
+  'Lire les noms des pièces (IA locale)': 'Read room names (local AI)',
 }
 
 const KEY = 'crib:lang'
@@ -286,5 +295,10 @@ export function t(fr: string, vars?: Record<string, string | number>): string {
  */
 export const tk = (fr: string) => fr
 
-/** Every source string with an English translation (for the completeness test). */
-export const TRANSLATED: ReadonlySet<string> = new Set(Object.keys(EN))
+/** Features loaded later bring their own English (e.g. i18n.ai.ts), so the first load carries only
+ *  the strings it shows. */
+export const addEnglish = (dict: Record<string, string>) => { Object.assign(EN, dict) }
+/** Whether a source string has an English translation (for the completeness test). */
+export const isTranslated = (fr: string) => fr in EN
+/** The English of a French UI string, whatever the language shown (the assistant reads both). */
+export const english = (fr: string): string | undefined => EN[fr]

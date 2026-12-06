@@ -54,7 +54,7 @@ const server = {
   jobs: () => j<Job[]>('/api/jobs'),
   job: (jid: string) => j<Job>(`/api/jobs/${jid}`),
   cancel: (jid: string) => j<Job>(`/api/jobs/${jid}/cancel`, { method: 'POST' }),
-  system: () => j<{ cuda: boolean; gpu: string | null; gsplat: boolean }>('/api/system'),
+  system: () => j<{ cuda: boolean; gpu: string | null; gsplat: boolean; brush?: boolean }>('/api/system'),
   network: () => j<{ addresses: string[] }>('/api/network'),
 }
 
