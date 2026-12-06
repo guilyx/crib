@@ -10,9 +10,16 @@ import { Logo } from './Logo'
  */
 export function Welcome() {
   useLang()
-  const { houses, createProject, loadHouse } = useStorePick('houses', 'createProject', 'loadHouse')
+  const { houses, createProject, createSample, loadHouse } = useStorePick('houses', 'createProject', 'createSample', 'loadHouse')
   const [busy, setBusy] = useState('')
   const demo = houses.find((h) => h.id === 'lrsy') ?? houses[0]
+  const visit = async () => {
+    setBusy('demo')
+    try {
+      if (demo) await loadHouse(demo.id)
+      else { await createSample(); useStore.getState().setMode('design') }
+    } catch (e) { useStore.setState({ error: (e as Error).message }) } finally { setBusy('') }
+  }
 
   const start = async (kind: 'trace' | 'blank') => {
     setBusy(kind)
@@ -36,7 +43,7 @@ export function Welcome() {
               {t('Dessinez votre logement.')}<br />{t('Meublez-le.')}<br />
               <span className="text-[var(--accent)]">{t('Promenez-vous dedans.')}</span>
             </h1>
-            <p className="text-base sm:text-lg text-[var(--muted)] max-w-xl">{t('Plans, meubles et rendus photoréalistes, sur votre propre machine. Sans compte, sans cloud.')}</p>
+            <p className="text-base sm:text-lg text-[var(--muted)] max-w-xl">{t('Plans, meubles et rendus photoréalistes, dans votre navigateur. Sans compte, sans cloud.')}</p>
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
             <button className={card} disabled={!!busy} onClick={() => void start('trace')}>
@@ -49,10 +56,10 @@ export function Welcome() {
               <div className="font-semibold mt-2">{t('Partir de zéro')}</div>
               <div className="text-xs text-[var(--muted)] mt-1">{t('Tracez les pièces à la souris, en mètres, sur une grille de 5 cm.')}</div>
             </button>
-            <button className={card} disabled={!demo} onClick={() => demo && void loadHouse(demo.id)}>
+            <button className={card} disabled={!!busy} onClick={() => void visit()}>
               <Compass size={20} className="text-[var(--accent-2)]" />
               <div className="font-semibold mt-2">{t('Visiter la démo')}</div>
-              <div className="text-xs text-[var(--muted)] mt-1">{demo ? t('Ouvrir « {name} » et s’y promener.', { name: demo.name }) : t('Aucun projet existant.')}</div>
+              <div className="text-xs text-[var(--muted)] mt-1">{demo ? t('Ouvrir « {name} » et s’y promener.', { name: demo.name }) : t('Une petite maison meublée, prête à visiter.')}</div>
             </button>
           </div>
           <div className="text-xs text-[var(--muted)] flex items-center gap-2">

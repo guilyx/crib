@@ -97,6 +97,10 @@ export interface DesignItem {
   scale: [number, number, number]
   color?: string
   glb?: string // url of an imported model (optional)
+  /** what this piece costs, in euros, when the user knows better than the catalogue estimate */
+  price?: number
+  /** where to buy it */
+  link?: string
 }
 
 /** Structural edits live in the design layer: the plan stays the surveyed truth, the design says

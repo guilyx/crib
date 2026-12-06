@@ -6,6 +6,7 @@ import { effectiveLevel } from '../lib/structure'
 import { t, useLang } from '../lib/i18n'
 import { TopViewParts } from './TopView'
 import type { DesignItem, Vec2, Wall } from '../lib/types'
+import { dataUrl } from '../lib/api'
 
 const GRID = 0.05          // 5 cm placement grid
 const SNAP_POINT = 0.28    // snap radius to another wall's endpoint, in metres
@@ -50,7 +51,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
     if (!backdrop || !houseId) return
     const img = new Image()
     img.onload = () => setBackdropSize([img.naturalWidth, img.naturalHeight])
-    img.src = `/data/houses/${houseId}/${backdrop.file}`
+    img.src = dataUrl(houseId, backdrop.file)
   }, [backdrop, houseId])
   const level = plan?.levels.find((l) => l.id === levelId)
   const eff = useMemo(() => (plan ? effectiveLevel(plan, design, levelId) : null), [plan, design, levelId])
@@ -240,7 +241,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         </pattern>
       </defs>
       {backdrop?.transform && !backdrop.hidden && houseId && (
-        <image href={`/data/houses/${houseId}/${backdrop.file}`} opacity={backdrop.transform.opacity}
+        <image href={dataUrl(houseId, backdrop.file)} opacity={backdrop.transform.opacity}
           x={0} y={0} width={backdropSize[0] * backdrop.transform.scale} height={backdropSize[1] * backdrop.transform.scale}
           transform={`translate(${backdrop.transform.x} ${backdrop.transform.y}) rotate(${backdrop.transform.rotation})`}
           style={{ pointerEvents: 'none', imageRendering: 'auto' }} preserveAspectRatio="none" />

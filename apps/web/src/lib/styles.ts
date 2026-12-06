@@ -2,6 +2,12 @@
 import { tk } from './i18n'
 import type { FloorMaterialId, RoomOverride, RoomType } from './types'
 
+/** Floor finishes by name (the textures themselves are drawn in materials.ts, with the 3D view). */
+export const FLOOR_LABELS: Record<FloorMaterialId, string> = {
+  parquet: tk('Parquet chêne'), laminate: tk('Stratifié clair'), tile: tk('Carrelage gris'), tile_dark: tk('Carrelage noir'),
+  tile_pattern: tk('Carrelage rétro'), concrete: tk('Béton'), carpet: tk('Moquette'), stone: tk('Pierre'),
+}
+
 export interface RoomStyle {
   id: string
   name: string

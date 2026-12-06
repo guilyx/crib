@@ -5,14 +5,8 @@ import { OrbitControls } from '@react-three/drei'
 import { useStore } from '../store/useStore'
 import { floorHeightAt, levelFrame, wallLength, wallPoint } from '../lib/geometry'
 import type { Level } from '../lib/types'
+import { input } from './input'
 
-/** Shared input state written by the on-screen joystick / touch-look overlay. */
-export const input = {
-  move: { x: 0, y: 0 }, // -1..1 (strafe, forward)
-  look: { dx: 0, dy: 0 }, // accumulated pixels since last frame
-  keys: new Set<string>(),
-  run: false,
-}
 
 const EYE = 1.62
 const RADIUS = 0.28

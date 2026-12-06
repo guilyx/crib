@@ -7,13 +7,14 @@ import { House } from './House'
 import { Furniture } from './Furniture'
 import { Fixtures } from './Fixtures'
 import { FirstPersonControls, OrbitView } from './Controls'
-import { Post, Rendering } from './Rendering'
+import { Rendering } from './Rendering'
 
 // Loaded on first use: the path tracer, the splat renderer and the demo rig are most of the
 // bundle and most sessions never touch them.
 const PathTrace = lazy(() => import('./PathTrace').then((m) => ({ default: m.PathTrace })))
 const Splats = lazy(() => import('./Splat').then((m) => ({ default: m.Splats })))
 const DemoRig = lazy(() => import('./DemoRig').then((m) => ({ default: m.DemoRig })))
+const Post = lazy(() => import('./Post').then((m) => ({ default: m.Post })))
 
 function Measure() {
   const m = useStore((s) => s.measure)
@@ -65,7 +66,7 @@ export function Scene() {
       {demo ? <Suspense fallback={null}><DemoRig /></Suspense> : mode === 'tour' ? <FirstPersonControls /> : <OrbitView />}
       {/* mounted only while rendering: unmounting restores the scene exactly like switching off */}
       {render && <Suspense fallback={null}><PathTrace /></Suspense>}
-      {!render && <Post />}
+      {!render && <Suspense fallback={null}><Post /></Suspense>}
     </Canvas>
   )
 }

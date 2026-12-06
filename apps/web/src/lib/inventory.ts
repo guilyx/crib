@@ -3,6 +3,7 @@ import { CATALOG } from './catalog'
 import { pointInPoly } from './geometry'
 import { t } from './i18n'
 import type { Design, HousePlan } from './types'
+import { priceOf } from './prices'
 
 export interface InventoryRow {
   level: string
@@ -13,6 +14,9 @@ export interface InventoryRow {
   depth: number
   height: number
   color: string
+  /** each, in euros: the piece's own price, else the catalogue estimate */
+  price: number
+  link: string
 }
 
 const cm = (m: number) => Math.round(m * 100) / 100
@@ -36,8 +40,10 @@ export function inventory(plan: HousePlan, design: Design): InventoryRow[] {
       depth: cm(e.size[2] * it.scale[2]),
       height: cm(e.size[1] * it.scale[1]),
       color: (it.color ?? e.color).toLowerCase(),
+      price: priceOf(it),
+      link: it.link ?? '',
     }
-    const key = [li, row.room, row.item, row.width, row.depth, row.height, row.color].join('|')
+    const key = [li, row.room, row.item, row.width, row.depth, row.height, row.color, row.price, row.link].join('|')
     const seen = rows.get(key)
     if (seen) seen.row.qty++
     else rows.set(key, { order: li, row })
@@ -49,11 +55,24 @@ export function inventory(plan: HousePlan, design: Design): InventoryRow[] {
 
 /** CSV that Excel, Numbers and LibreOffice open as-is (UTF-8 mark, CRLF, quoted where needed). */
 export function inventoryCSV(rows: InventoryRow[]): string {
-  const head = [t('Niveau'), t('Pièce'), t('Meuble'), t('Quantité'), t('Largeur (m)'), t('Profondeur (m)'), t('Hauteur (m)'), t('Couleur')]
+  const head = [t('Niveau'), t('Pièce'), t('Meuble'), t('Quantité'), t('Largeur (m)'), t('Profondeur (m)'), t('Hauteur (m)'), t('Couleur'), t('Prix unitaire (€)'), t('Total (€)'), t('Lien')]
   const cell = (v: string | number) => {
     const s = String(v)
     return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const lines = [head, ...rows.map((r) => [r.level, r.room, r.item, r.qty, r.width, r.depth, r.height, r.color])]
+  const lines = [head, ...rows.map((r) => [r.level, r.room, r.item, r.qty, r.width, r.depth, r.height, r.color, r.price, r.price * r.qty, r.link])]
+  lines.push(['', '', t('Total'), rows.reduce((a, r) => a + r.qty, 0), '', '', '', '', '', budget(rows).total, ''])
   return '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
+/** What the furniture adds up to, in all and room by room. */
+export function budget(rows: InventoryRow[]) {
+  const rooms = new Map<string, number>()
+  let total = 0
+  for (const r of rows) {
+    const k = r.room || t('Hors pièce')
+    rooms.set(k, (rooms.get(k) ?? 0) + r.price * r.qty)
+    total += r.price * r.qty
+  }
+  return { total, rooms: [...rooms].sort((a, b) => b[1] - a[1]) }
 }

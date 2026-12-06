@@ -75,20 +75,29 @@ class LocalGuard:
         self.extra = [*(allowed_hosts or ()), *env.split(",")]
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
+        socket = scope["type"] == "websocket"
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         host = headers.get("host", "")
         if not allowed_host(host, self.extra):
-            await _deny(send, f"host {host!r} not allowed (set CRIB_ALLOWED_HOSTS to serve it)")
+            await (_refuse(receive, send) if socket else _deny(send, f"host {host!r} not allowed (set CRIB_ALLOWED_HOSTS to serve it)"))
             return
-        if scope["method"] not in SAFE_METHODS:
+        # a WebSocket is not covered by CORS at all: any page could open one to localhost and
+        # read along, so its origin is checked like a write's
+        if socket or scope["method"] not in SAFE_METHODS:
             origin = headers.get("origin")
             if headers.get("sec-fetch-site") == "cross-site" or (origin is not None and not same_origin(origin, host)):
-                await _deny(send, "cross-origin request refused")
+                await (_refuse(receive, send) if socket else _deny(send, "cross-origin request refused"))
                 return
         await self.app(scope, receive, send)
+
+
+async def _refuse(receive: Receive, send: Send) -> None:
+    """Turn a WebSocket handshake down; the browser sees a 403."""
+    await receive()  # websocket.connect
+    await send({"type": "websocket.close", "code": 1008})
 
 
 async def _deny(send: Send, reason: str) -> None:
