@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// the worker cannot start in a test DOM: stand in for it and check what it is handed
+vi.mock('./vectorize', () => ({
+  vectorizeInWorker: vi.fn(async (blob: Blob, opts: { metresPerPx: number; origin?: [number, number] }) =>
+    ({ walls: [], rooms: [], openings: [], notes: [`${blob.size} bytes`, `${opts.metresPerPx} m/px`, String(opts.origin)] })),
+}))
 import { createLocalApi, localFileUrl, type KV } from './local'
 import { samplePlan, sampleDesign } from './sample'
 import { effectiveLevel } from './structure'
@@ -51,6 +57,16 @@ describe('projects kept in the browser', () => {
     // re-importing the same file replaces it instead of listing it twice
     await api.uploadDrawings(id, [png])
     expect((await api.plan(id)).drawings).toHaveLength(1)
+  })
+
+  it('reads a drawing in the browser, from the stored file', async () => {
+    const api = createLocalApi(memoryKV())
+    const { id } = await api.createHouse({ name: 'p' })
+    const png = new window.File([new Uint8Array(7)], 'plan.png', { type: 'image/png' })
+    const { saved } = await api.uploadDrawings(id, [png])
+    const r = await api.vectorize(id, { drawing: saved[0].id, metresPerPx: 0.01, origin: [1, 2] })
+    expect(r.notes).toEqual(['7 bytes', '0.01 m/px', '1,2'])
+    await expect(api.vectorize(id, { drawing: 'nope', metresPerPx: 0.01, origin: [0, 0] })).rejects.toThrow(/not found/)
   })
 
   it('says plainly what needs the server', async () => {

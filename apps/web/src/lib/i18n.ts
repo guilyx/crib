@@ -116,6 +116,8 @@ const EN: Record<string, string> = {
   'P pièce · W mur · O ouverture · G/R/S déplacer, tourner, redimensionner · M mesurer · Ctrl+Z annuler':
     'P room · W wall · O opening · G/R/S move, rotate, scale · M measure · Ctrl+Z undo',
   'Générer le plan (murs, pièces, ouvertures)': 'Generate the plan (walls, rooms, openings)',
+  '{w} murs, {r} pièces, {o} ouvertures trouvés.': '{w} walls, {r} rooms, {o} openings found.',
+  'Aucun mur trouvé : vérifiez l’échelle, ou le plan est peut-être trop pâle.': 'No walls found: check the scale, or the drawing may be too faint.',
   'lecture du plan…': 'reading the plan…',
   'Détecte murs, pièces et ouvertures sur le plan importé': 'Detects walls, rooms and openings on the imported plan',
   'calibrez d’abord le plan de référence': 'calibrate the reference plan first',
@@ -160,7 +162,7 @@ const EN: Record<string, string> = {
   'ce fichier n’est pas un projet Crib': 'this file is not a Crib project', 'Projet importé': 'Imported project',
   'Une petite maison meublée, prête à visiter.': 'A small furnished house, ready to walk through.',
   'Plans, meubles et rendus photoréalistes, dans votre navigateur. Sans compte, sans cloud.': 'Plans, furniture and photoreal renders, in your browser. No account, no cloud.',
-  'Importer un projet (.json)': 'Import a project (.json)', 'dans ce navigateur': 'in this browser',
+  'dans ce navigateur': 'in this browser',
   'Les projets restent dans ce navigateur. Exportez-les en .json pour les sauvegarder ou les ouvrir ailleurs.': 'Projects stay in this browser. Export them as .json to back them up or open them elsewhere.',
   'La capture photo (Gaussian splats) tourne dans le serveur Crib, sur votre machine : lancez « pnpm api » puis rouvrez cette page.': 'Photo capture (Gaussian splats) runs in the Crib server on your machine: start it with “pnpm api”, then reload this page.',
   'Partager': 'Share', 'Lien copié': 'Link copied', 'Partagé': 'Shared',
@@ -227,6 +229,13 @@ const EN: Record<string, string> = {
   'Escalier : glissez la volée': 'Stair: drag the flight', 'clic': 'click', 'Sélection multiple': 'Select several', 'Tout sélectionner': 'Select all',
   'Décaler de 5 cm (Maj 50 cm, Alt 1 cm)': 'Nudge 5 cm (Shift 50 cm, Alt 1 cm)', 'Tourner de 15° (Maj 90°)': 'Turn 15° (Shift 90°)',
   'Escalier (E) — glissez du bas vers le haut de la volée': 'Stair (E): drag from the bottom to the top of the flight',
+  // smart plans
+  'Importer un projet ou un scan (.json)': 'Import a project or a scan (.json)',
+  'Un projet Crib exporté, ou une pièce scannée avec un iPhone (export RoomPlan)': 'An exported Crib project, or a room scanned with an iPhone (RoomPlan export)',
+  'ce scan ne contient aucun mur': 'this scan holds no walls', 'Scan importé': 'Imported scan',
+  'Meubler cette pièce': 'Furnish this room', 'Meubler les pièces vides': 'Furnish the empty rooms',
+  '{n} meubles posés.': '{n} pieces placed.', 'Pas la place pour : {list}.': 'No room for: {list}.',
+  'Rien n’a trouvé sa place ici.': 'Nothing found a place here.', 'Toutes les pièces ont déjà des meubles.': 'Every room already has furniture.',
 }
 
 const KEY = 'crib:lang'

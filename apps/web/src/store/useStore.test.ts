@@ -4,8 +4,10 @@ import type { LiveMessage } from '../lib/live'
 
 const saves: { kind: 'design' | 'plan'; body: unknown }[] = []
 let release: (() => void)[] = []
+const read = { walls: [] as unknown[], rooms: [] as unknown[], openings: [] as unknown[], notes: ['ok'] }
 vi.mock('../lib/api', () => ({
   api: {
+    vectorize: vi.fn(async () => read),
     saveDesign: vi.fn((_id: string, d: Design) => new Promise((ok) => {
       saves.push({ kind: 'design', body: d })
       release.push(() => ok({ ok: true, savedAt: 1 }))
@@ -309,6 +311,53 @@ describe('stairs', () => {
     expect(s().plan!.levels[1].floorHoles).toHaveLength(0)
     s().undo()
     expect(s().plan!.levels[1].floorHoles).toHaveLength(1)
+  })
+})
+
+describe('smart plans', () => {
+  const box = (id: string, x0: number, y0: number, x1: number, y1: number) =>
+    ({ id, name: 'Room', type: 'living' as const, polygon: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as [number, number][], floor: 'parquet' as const, wallColor: '#fff', ceiling: true })
+  const wall = (id: string, from: [number, number], to: [number, number], exterior = true) => ({ id, from, to, thickness: exterior ? 0.3 : 0.1, exterior })
+
+  it('reads a drawing into rooms typed by their shape and named in the interface language, as one step', async () => {
+    // two bedrooms-sized rooms and a big one with the windows: not three living rooms
+    read.walls = [wall('a', [0, 0], [12, 0]), wall('b', [12, 0], [12, 6]), wall('c', [12, 6], [0, 6]), wall('d', [0, 6], [0, 0]), wall('p', [6, 0], [6, 6], false), wall('q', [6, 3], [12, 3], false)]
+    read.rooms = [box('big', 0, 0, 6, 6), box('s1', 6, 0, 12, 3), box('s2', 6, 3, 12, 6)]
+    read.openings = [
+      { id: 'w1', wall: 'd', type: 'window', offset: 1.5, width: 1.2, height: 1.2, sill: 0.9 }, { id: 'w2', wall: 'd', type: 'window', offset: 4.5, width: 1.2, height: 1.2, sill: 0.9 },
+      { id: 'w3', wall: 'a', type: 'window', offset: 9, width: 1, height: 1.2, sill: 0.9 }, { id: 'w4', wall: 'c', type: 'window', offset: 3, width: 1, height: 1.2, sill: 0.9 },
+      { id: 'd1', wall: 'p', type: 'door', offset: 1.5, width: 0.8, height: 2, sill: 0 }, { id: 'd2', wall: 'p', type: 'door', offset: 4.5, width: 0.8, height: 2, sill: 0 },
+    ]
+    const p = plan()
+    p.drawings = [{ id: 'dr', name: 'plan', file: 'plans/p.png', transform: { x: 0, y: 0, scale: 0.01, rotation: 0, opacity: 1 } }]
+    useStore.setState({ plan: p, backdropId: 'dr' })
+    expect(await s().generateFromDrawing()).toBe('6 walls, 3 rooms, 6 openings found.')
+    const rooms = s().plan!.levels[0].rooms
+    const { ROOM_LABELS } = await import('../lib/styles')
+    const { t } = await import('../lib/i18n')
+    expect(new Set(rooms.map((r) => r.type)).size).toBeGreaterThan(1)
+    for (const r of rooms) expect(r.name.replace(/ \d+$/, '')).toBe(t(ROOM_LABELS[r.type]))
+    expect(s().history).toHaveLength(1)
+  })
+
+  it('furnishes a room around what already stands there, as one step, and the empty rooms of a level', async () => {
+    const p = plan()
+    p.levels[0].rooms = [{ ...box('bed', 0, 0, 4, 3.5), type: 'bedroom' }, { ...box('liv', 4, 0, 10, 5), type: 'living' }]
+    p.levels[0].walls = [wall('a', [0, 0], [10, 0]), wall('b', [10, 0], [10, 5]), wall('c', [10, 5], [0, 5]), wall('d', [0, 5], [0, 0]), wall('p', [4, 0], [4, 5], false)]
+    p.levels[0].openings = [{ id: 'd1', wall: 'p', type: 'door', offset: 4.2, width: 0.8, height: 2, sill: 0 }]
+    useStore.setState({ plan: p, design: { ...design(), items: [] } })
+    const one = await s().furnish('bed')
+    expect(one.added).toBeGreaterThan(2)
+    expect(s().design.items.some((i) => i.catalog.startsWith('bed_'))).toBe(true)
+    expect(s().history).toHaveLength(1)
+    const { checkLevel } = await import('../lib/clearance')
+    expect(checkLevel(s().plan!, s().design, 'rdc')).toEqual([])
+    // the level: only the living room is still empty
+    const before = s().design.items.length
+    const all = await s().furnish()
+    expect(all.added).toBeGreaterThan(2)
+    expect(s().design.items.slice(before).every((i) => i.position[0] > 4)).toBe(true)
+    expect((await s().furnish()).added).toBe(0) // nothing left empty
   })
 })
 
