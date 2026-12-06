@@ -1,7 +1,7 @@
 // "Will it fit?": what is wrong with where the furniture stands. Two pieces in the same spot, a
 // wardrobe through a wall, a bed in the way of a door. Footprints are rotated rectangles, tested
 // with the separating-axis theorem, so a sofa at 30° is judged by its real outline.
-import type { Design, DesignItem, HousePlan, Vec2 } from './types'
+import type { Design, DesignItem, HousePlan, Opening, Vec2 } from './types'
 import { CATALOG, type CatalogEntry } from './catalog'
 import { effectiveLevel } from './structure'
 
@@ -34,6 +34,12 @@ export function footprint(it: DesignItem, e: CatalogEntry, shrink = 0): Vec2[] {
   const c = Math.cos(it.rotationY), s = Math.sin(it.rotationY)
   return ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Vec2[]).map(([x, z]) => [it.position[0] + x * c + z * s, it.position[2] - x * s + z * c])
 }
+
+/** Openings something walks through. */
+export const WALK_THROUGH = new Set<Opening['type']>(['door', 'french', 'garage', 'hatch'])
+/** How far into the room, each side, a doorway needs keeping clear: one leaf's width up to 1.1 m,
+ *  half for a pair of leaves above that; a garage door rolls up, a passage has no leaf at all. */
+export const doorSweep = (o: Opening) => (o.type === 'garage' ? 0.3 : o.type === 'hatch' ? 0.6 : o.width > 1.1 ? o.width / 2 : o.width)
 
 /** Do two convex polygons overlap (touching does not count)? */
 export function overlap(a: Vec2[], b: Vec2[]): boolean {
@@ -79,7 +85,7 @@ export function checkLevel(plan: HousePlan, design: Design, levelId: string): Is
     }
   }
 
-  const doors = lv.openings.filter((o) => o.sill < 0.3) // doors and French windows: something walks through
+  const doors = lv.openings.filter((o) => WALK_THROUGH.has(o.type))
   for (const s of shapes) {
     if (FLAT.has(s.it.catalog)) continue
     for (const w of lv.walls) {
@@ -98,8 +104,8 @@ export function checkLevel(plan: HousePlan, design: Design, levelId: string): Is
       if (len < 1e-6) continue
       const ux = (w.to[0] - w.from[0]) / len, uz = (w.to[1] - w.from[1]) / len
       const c: Vec2 = [w.from[0] + ux * o.offset, w.from[1] + uz * o.offset]
-      // the leaf sweeps a square as deep as the door is wide, on either side: keep both clear
-      const zone = band([c[0] - ux * o.width / 2, c[1] - uz * o.width / 2], [c[0] + ux * o.width / 2, c[1] + uz * o.width / 2], o.width + w.thickness / 2)
+      // the leaf sweeps into one side or the other: keep both clear
+      const zone = band([c[0] - ux * o.width / 2, c[1] - uz * o.width / 2], [c[0] + ux * o.width / 2, c[1] + uz * o.width / 2], doorSweep(o) + w.thickness / 2)
       if (overlap(s.fp, zone)) out.push({ item: s.it.id, kind: 'door', other: o.id })
     }
   }

@@ -1,6 +1,25 @@
 // One-click looks for a room or a whole level: a floor and a wall colour that go together.
-import { tk } from './i18n'
-import type { FloorMaterialId, RoomOverride, RoomType } from './types'
+import { t, tk } from './i18n'
+import { polyArea } from './geometry'
+import type { FloorMaterialId, Room, RoomOverride, RoomType } from './types'
+
+/** Room types by name, in the order the type picker lists them. */
+export const ROOM_LABELS: Record<RoomType, string> = {
+  living: tk('Séjour'), bedroom: tk('Chambre'), kitchen: tk('Cuisine'), bathroom: tk('Salle de bain'), wc: tk('WC'), corridor: tk('Couloir'),
+  stairs: tk('Escalier'), storage: tk('Rangement'), laundry: tk('Buanderie'), garage: tk('Garage'), outdoor: tk('Extérieur'),
+}
+
+/** Rooms named after their type in the interface's language; several of a kind are numbered
+ *  biggest first, so "Chambre 1" is the main bedroom. */
+export function nameRooms<R extends Pick<Room, 'type' | 'polygon' | 'name'>>(rooms: R[]): R[] {
+  const byType = new Map<RoomType, R[]>()
+  for (const r of rooms) byType.set(r.type, [...(byType.get(r.type) ?? []), r])
+  return rooms.map((r) => {
+    const same = byType.get(r.type)!
+    const base = t(ROOM_LABELS[r.type])
+    return { ...r, name: same.length > 1 ? `${base} ${[...same].sort((a, b) => polyArea(b.polygon) - polyArea(a.polygon)).indexOf(r) + 1}` : base }
+  })
+}
 
 /** Floor finishes by name (the textures themselves are drawn in materials.ts, with the 3D view). */
 export const FLOOR_LABELS: Record<FloorMaterialId, string> = {

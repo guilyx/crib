@@ -12,6 +12,8 @@ import { decodeShare, sharedIn } from '../lib/share'
 import { drawStair, stairwell } from '../lib/stairs'
 import { checkLevel, type Issue } from '../lib/clearance'
 import { pointInPoly } from '../lib/geometry'
+import { blankPlan } from '../lib/blank'
+import { nameRooms } from '../lib/styles'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'stair' | 'calibrate'
@@ -146,8 +148,11 @@ interface State {
   createProject: (name: string, copyFrom?: string) => Promise<string>
   /** A furnished sample house, for a first look without drawing anything. */
   createSample: () => Promise<string>
-  /** A project exported as .json (plan + design), from this or another machine. */
+  /** A project exported as .json (plan + design), from this or another machine, or a room
+   *  scanned with an iPhone (Apple RoomPlan export). */
   importProject: (file: Blob) => Promise<string>
+  /** Lay furniture out by room type, in one room or every empty room of the level: one undo step. */
+  furnish: (roomId?: string) => Promise<{ added: number; skipped: string[] }>
   /** A new project holding a copy of `data` (an imported file, a share link). */
   addProject: (data: { plan?: HousePlan; design?: Design }) => Promise<string>
   renameProject: (name: string) => Promise<void>
@@ -659,19 +664,24 @@ export const useStore = create<State>((set, get) => {
       if (!houseId || !plan || !d?.transform) return t('calibrez d’abord le plan de référence')
       set({ generating: true })
       try {
-        const r = await api.vectorize(houseId, {
-          drawing: d.id, metresPerPx: d.transform.scale, origin: [d.transform.x, d.transform.y],
-        })
+        const [r, { guessRoomTypes }] = await Promise.all([
+          api.vectorize(houseId, { drawing: d.id, metresPerPx: d.transform.scale, origin: [d.transform.x, d.transform.y] }),
+          import('../lib/roomtype'),
+        ])
+        const walls = r.walls as Level['walls'], openings = r.openings as Level['openings']
+        // the reader sees outlines, not uses: tell the kitchen from the bedrooms by size, windows,
+        // doors and neighbours, then name the rooms in the interface's language
+        const read = { ...plan.levels.find((x) => x.id === levelId)!, walls, openings, rooms: r.rooms as Level['rooms'] }
+        const guess = guessRoomTypes(read, { exteriorWallIds: new Set(walls.filter((w) => w.exterior).map((w) => w.id)) })
+        const rooms = nameRooms(read.rooms.map((room) => ({ ...room, type: guess[room.id]?.type ?? room.type })))
         commitPlan((p) => {
           const l = p.levels.find((x) => x.id === levelId)
           if (!l) return
-          l.walls = r.walls as Level['walls']
-          // the reader numbers rooms in English; name them in the interface's language
-          l.rooms = (r.rooms as Level['rooms']).map((room, i) => ({ ...room, name: t('Pièce {n}', { n: i + 1 }) }))
-          l.openings = r.openings as Level['openings']
+          Object.assign(l, { walls, openings, rooms })
         })
         set({ selectedId: null })
-        return r.notes.join(' · ')
+        return walls.length ? t('{w} murs, {r} pièces, {o} ouvertures trouvés.', { w: walls.length, r: rooms.length, o: openings.length })
+          : t('Aucun mur trouvé : vérifiez l’échelle, ou le plan est peut-être trop pâle.')
       } catch (e) {
         set({ error: (e as Error).message })
         return (e as Error).message
@@ -695,7 +705,38 @@ export const useStore = create<State>((set, get) => {
       await get().loadHouse(r.id)
       return r.id
     },
-    importProject: async (file) => get().addProject(JSON.parse(await file.text()) as { plan?: HousePlan; design?: Design }),
+    importProject: async (file) => {
+      const data = JSON.parse(await file.text()) as unknown
+      const rp = await import('../lib/roomplan')
+      if (!rp.isRoomPlan(data)) return get().addProject(data as { plan?: HousePlan; design?: Design })
+      // a scan: one level holding what the phone saw, its furniture placed from the catalogue
+      const scan = rp.parseRoomPlan(data, { levelId: 'rdc' })
+      if (!scan.walls.length) throw new Error(scan.notes[0] ?? t('ce scan ne contient aucun mur'))
+      const plan = blankPlan('scan', t('Scan importé'), t('Rez-de-chaussée'))
+      Object.assign(plan.levels[0], { walls: scan.walls, openings: scan.openings, rooms: nameRooms(scan.rooms) })
+      const xs = scan.walls.flatMap((w) => [w.from[0], w.to[0]]), zs = scan.walls.flatMap((w) => [w.from[1], w.to[1]])
+      plan.footprint = { width: Math.ceil(Math.max(...xs) + 0.5), depth: Math.ceil(Math.max(...zs) + 0.5) }
+      const items = scan.items.map((i): DesignItem => ({ ...i, id: uid(), level: plan.levels[0].id }))
+      return get().addProject({ plan, design: { ...EMPTY, items } })
+    },
+    furnish: async (roomId) => {
+      const { furnishLevel, furnishRoom } = await import('../lib/layout')
+      const { plan, design, levelId } = get()
+      const level = plan?.levels.find((l) => l.id === levelId)
+      const room = level?.rooms.find((r) => r.id === roomId)
+      if (!plan || !level || (roomId && !room)) return { added: 0, skipped: [] }
+      const eff = effectiveLevel(plan, design, levelId) // with the walls and openings the user changed
+      const lv = { ...level, walls: eff.walls, openings: eff.openings }
+      // one room asked for by name is furnished around what it already holds; the whole level only
+      // where nothing stands yet
+      const r = room ? furnishRoom(room, lv, design.items.filter((i) => i.level === levelId)) : furnishLevel(lv, design.items)
+      const added = r.items.map((i): DesignItem => ({ ...i, id: uid(), level: levelId }))
+      if (added.length) {
+        lastKey = null
+        commit((d) => { d.items.push(...added) })
+      }
+      return { added: added.length, skipped: Array.isArray(r.skipped) ? r.skipped : Object.values(r.skipped).flat() }
+    },
     addProject: async (data) => {
       if (!data.plan?.levels?.length) throw new Error(t('ce fichier n’est pas un projet Crib'))
       const r = await api.createHouse({ name: data.plan.name || t('Projet importé') })

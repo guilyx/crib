@@ -114,9 +114,13 @@ export function createLocalApi(kv: KV) {
       await loadFiles(id)
       return { saved }
     },
-    /** Reading a drawing in the browser lands in the next change; the server reads it today. */
-    vectorize: async (_id: string, _body: { drawing: string; metresPerPx: number; origin: [number, number] }): Promise<{ walls: unknown[]; rooms: unknown[]; openings: unknown[]; notes: string[] }> => {
-      throw new Error('reading a plan image needs the crib server (pnpm api)')
+    /** Read a calibrated drawing into walls, rooms and openings, in a worker: no server needed. */
+    vectorize: async (id: string, body: { drawing: string; metresPerPx: number; origin: [number, number] }) => {
+      const d = (await read(id)).plan.drawings?.find((x) => x.id === body.drawing)
+      const blob = d && await kv.get<Blob>('files', `${id}/${d.file}`)
+      if (!blob) throw new Error(`drawing ${body.drawing} not found`)
+      const { vectorizeInWorker } = await import('./vectorize')
+      return vectorizeInWorker(blob, { metresPerPx: body.metresPerPx, origin: body.origin })
     },
     // photo capture and Gaussian splats need the Python pipeline
     scenes: async () => [],

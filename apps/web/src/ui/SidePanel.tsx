@@ -9,7 +9,7 @@ import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { t, tk, useLang } from '../lib/i18n'
 import { TopViewIcon } from './TopView'
-import { FLOOR_LABELS, FLOOR_SWATCH, ROOM_STYLES, styleFor, type RoomStyle } from '../lib/styles'
+import { FLOOR_LABELS, FLOOR_SWATCH, ROOM_LABELS, ROOM_STYLES, styleFor, type RoomStyle } from '../lib/styles'
 
 // the capture / reconstruction screen is its own chunk: most sessions never open it
 const Capture = lazy(() => import('./Capture').then((m) => ({ default: m.Capture })))
@@ -116,6 +116,8 @@ function Backdrop() {
           img.src = dataUrl(houseId, first.file)
         })
         useStore.getState().setDrawing(first.id, { x: 0, y: 0, scale: 12 / size[0], rotation: 0, opacity: 0.55 })
+        // the scale is a guess until two points and a known length fix it: ask for them straight away
+        useStore.setState({ tool: 'calibrate', calibrate: { a: null, b: null } })
       }
     } finally { setBusy(false) }
   }
@@ -193,6 +195,7 @@ function Rooms() {
           <StylePicker onPick={(st) => setRooms(Object.fromEntries(level.rooms.flatMap((r) => { const o = styleFor(st, r.type); return o ? [[r.id, o]] : [] })))} />
         </div>
       )}
+      {level.rooms.length > 0 && <Furnish key={level.id + plan.id} />}
       {level.rooms.length === 0 && <div className="text-xs text-[var(--muted)]">{t('Aucune pièce sur ce niveau. Outil Pièce (P) dans le plan : glissez un rectangle.')}</div>}
       {level.rooms.map((r) => {
         const o = design.rooms[r.id] ?? {}
@@ -370,8 +373,6 @@ function RoomInspector({ roomId }: { roomId: string }) {
   const room = level?.rooms.find((r) => r.id === roomId)
   if (!room || !level) return <div className="text-xs text-[var(--muted)]">{t('Cette pièce n’est pas sur le niveau courant.')}</div>
   const ov = design.rooms[roomId] ?? {}
-  const TYPES: [Room['type'], string][] = [['living', tk('Séjour')], ['bedroom', tk('Chambre')], ['kitchen', tk('Cuisine')], ['bathroom', tk('Salle de bain')],
-    ['wc', tk('WC')], ['corridor', tk('Couloir')], ['stairs', tk('Escalier')], ['storage', tk('Rangement')], ['laundry', tk('Buanderie')], ['garage', tk('Garage')], ['outdoor', tk('Extérieur')]]
   const c = centroid(room.polygon)
   return (
     <div className="space-y-3">
@@ -380,7 +381,7 @@ function RoomInspector({ roomId }: { roomId: string }) {
       <input className="input" value={ov.name ?? room.name} onChange={(e) => updateRoomPlan(roomId, { name: e.target.value })} />
       <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Type')}</span>
         <select className="input" value={room.type} onChange={(e) => updateRoomPlan(roomId, { type: e.target.value as Room['type'] })}>
-          {TYPES.map(([ty, l]) => <option key={ty} value={ty}>{t(l)}</option>)}
+          {Object.entries(ROOM_LABELS).map(([ty, l]) => <option key={ty} value={ty}>{t(l)}</option>)}
         </select></div>
       <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Sol')}</span>
         <select className="input" value={ov.floor ?? room.floor} onChange={(e) => setRoom(roomId, { floor: e.target.value as FloorMaterialId })}>
@@ -391,9 +392,32 @@ function RoomInspector({ roomId }: { roomId: string }) {
           onChange={(e) => setRoom(roomId, { wallColor: e.target.value })} />
         <label className="flex items-center gap-1 ml-2"><input type="checkbox" checked={ov.ceiling ?? room.ceiling}
           onChange={(e) => setRoom(roomId, { ceiling: e.target.checked })} />{t('Plafond')}</label></div>
+      <Furnish key={roomId} roomId={roomId} />
       <button className="btn w-full text-xs" onClick={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]])}>{t('Visiter cette pièce')}</button>
       <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeRoom(roomId)}>
         <Trash2 size={14} />{t('Supprimer la pièce')}</button>
+    </div>
+  )
+}
+
+/** Lay furniture out by the room's type: in one room, or in every empty room of the level. */
+function Furnish({ roomId }: { roomId?: string }) {
+  const [said, setSaid] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    setBusy(true)
+    try {
+      const r = await useStore.getState().furnish(roomId)
+      const missing = [...new Set(r.skipped)].map((id) => (CATALOG[id] ? t(CATALOG[id].name) : id))
+      setSaid(r.added ? t('{n} meubles posés.', { n: r.added }) + (missing.length ? ' ' + t('Pas la place pour : {list}.', { list: missing.join(', ') }) : '')
+        : roomId ? t('Rien n’a trouvé sa place ici.') : t('Toutes les pièces ont déjà des meubles.'))
+    } finally { setBusy(false) }
+  }
+  return (
+    <div className="space-y-1">
+      <button className="btn w-full text-xs flex items-center justify-center gap-1" disabled={busy} onClick={() => void run()}>
+        <Wand2 size={14} />{roomId ? t('Meubler cette pièce') : t('Meubler les pièces vides')}</button>
+      {said && <div className="text-[11px] text-[var(--muted)]">{said}</div>}
     </div>
   )
 }

@@ -63,8 +63,8 @@ export function Projects({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <label className="btn text-xs flex items-center gap-1 cursor-pointer">
-            <FileUp size={13} />{t('Importer un projet (.json)')}
+          <label className="btn text-xs flex items-center gap-1 cursor-pointer" title={t('Un projet Crib exporté, ou une pièce scannée avec un iPhone (export RoomPlan)')}>
+            <FileUp size={13} />{t('Importer un projet ou un scan (.json)')}
             <input type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
               const f = e.target.files?.[0]
               if (!f) return
