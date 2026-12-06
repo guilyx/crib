@@ -32,4 +32,11 @@ describe('project sheet', () => {
     expect(bare.querySelector('img.view')).toBeNull()
     expect(bare.querySelector('section.list')).toBeNull()
   })
+
+  it('makes links only of web addresses', () => {
+    const items = design.items.slice(0, 2).map((it, i) => ({ ...it, link: i ? 'javascript:alert(1)' : 'https://shop.example/sofa?a=1&b=2' }))
+    const d = new DOMParser().parseFromString(sheetHTML(plan, { ...design, items }), 'text/html')
+    const hrefs = [...d.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(['https://shop.example/sofa?a=1&b=2'])
+  })
 })

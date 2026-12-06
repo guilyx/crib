@@ -7,6 +7,7 @@ import { budget, inventory } from './inventory'
 import { euros } from './prices'
 import type { Design, HousePlan } from './types'
 
+// links come from the user or an imported file: only web addresses become links, never javascript:
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&${({ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' } as const)[c as '&']};`)
 
 export function sheetHTML(plan: HousePlan, design: Design, opts: { view?: string; date?: Date } = {}): string {
@@ -22,7 +23,7 @@ export function sheetHTML(plan: HousePlan, design: Design, opts: { view?: string
   const table = rows.length ? `
     <section class="list"><h2>${t('Meubles')} <small>${t('{n} pièces de mobilier', { n: rows.reduce((a, r) => a + r.qty, 0) })}</small></h2>
     <table><thead><tr><th>${t('Pièce')}</th><th>${t('Meuble')}</th><th class="n">${t('Qté')}</th><th class="n">${t('L × P × H (cm)')}</th>${cost.total ? `<th class="n">${t('Prix')}</th>` : ''}</tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.room)}</td><td>${r.link ? `<a href="${esc(r.link)}">${esc(r.item)}</a>` : esc(r.item)}</td><td class="n">${r.qty}</td><td class="n">${[r.width, r.depth, r.height].map((v) => Math.round(v * 100)).join(' × ')}</td>${cost.total ? `<td class="n">${r.price ? money(r.price * r.qty) : '—'}</td>` : ''}</tr>`).join('')}
+    ${rows.map((r) => `<tr><td>${esc(r.room)}</td><td>${/^https?:\/\//i.test(r.link) ? `<a href="${esc(r.link)}">${esc(r.item)}</a>` : esc(r.item)}</td><td class="n">${r.qty}</td><td class="n">${[r.width, r.depth, r.height].map((v) => Math.round(v * 100)).join(' × ')}</td>${cost.total ? `<td class="n">${r.price ? money(r.price * r.qty) : '—'}</td>` : ''}</tr>`).join('')}
     </tbody>${cost.total ? `<tfoot><tr><td colspan="4">${t('Total estimé')}</td><td class="n">${money(cost.total)}</td></tr></tfoot>` : ''}</table></section>` : ''
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(plan.name)}</title><style>
   @page { size: A4; margin: 12mm }
