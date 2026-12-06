@@ -9,9 +9,12 @@ import { snapToWall, snaps } from '../lib/snap'
 import { CATALOG } from '../lib/catalog'
 import { t } from '../lib/i18n'
 import { decodeShare, sharedIn } from '../lib/share'
+import { drawStair, stairwell } from '../lib/stairs'
+import { checkLevel, type Issue } from '../lib/clearance'
+import { pointInPoly } from '../lib/geometry'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
-export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'calibrate'
+export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'stair' | 'calibrate'
 export type Quality = 'fast' | 'balanced' | 'high'
 export type PanelTab = 'rooms' | 'catalog' | 'inspector' | 'scenes' | 'photos' | 'settings'
 
@@ -51,6 +54,8 @@ interface State {
   tool: Tool
   levelId: string
   selectedId: string | null
+  /** furniture picked together (Shift/Ctrl+click, box select, Ctrl+A); holds selectedId too */
+  multi: string[]
   hoverRoomId: string | null
   panelTab: PanelTab
   panelOpen: boolean
@@ -104,10 +109,21 @@ interface State {
   updateItem: (id: string, patch: Partial<DesignItem>) => void
   removeItem: (id: string) => void
   duplicateItem: (id: string) => void
-  /** Copy a piece of furniture; the copy survives a project switch, so it can be pasted elsewhere. */
-  copyItem: (id: string) => void
-  /** Paste the copied piece on the current level. Returns false when there is nothing to paste. */
+  /** Copy furniture; the copy survives a project switch, so it can be pasted elsewhere. */
+  copyItems: (ids: string[]) => void
+  /** Paste the copied pieces on the current level. Returns false when there is nothing to paste. */
   pasteItem: () => boolean
+  /** Pick several pieces at once; the last is the one the inspector shows. */
+  selectMany: (ids: string[]) => void
+  /** Add a piece to the selection, or take it out of it (Shift/Ctrl+click). */
+  toggleSelect: (id: string) => void
+  /** Several pieces changed as one undo step: a group moved, turned or lined up. */
+  updateItems: (patches: Record<string, Partial<DesignItem>>) => void
+  removeItems: (ids: string[]) => void
+  duplicateItems: (ids: string[]) => void
+  /** A straight flight from a to b on the current level, with its opening in the floor above. */
+  addStair: (a: Vec2, b: Vec2) => string | null
+  removeStair: (id: string) => void
   setRoom: (roomId: string, patch: RoomOverride) => void
   /** several rooms at once (a style applied to a level), as one undo step */
   setRooms: (patches: Record<string, RoomOverride>) => void
@@ -256,7 +272,7 @@ export const useStore = create<State>((set, get) => {
     houseId: null, houses: [], plan: null, design: EMPTY, scenes: [], history: [], future: [],
     dirty: false, planDirty: false, saving: false, savedAt: null, error: null,
     // open on the dollhouse view: the whole home at a glance, furniture one click away
-    mode: 'design', tool: 'select', levelId: 'etg', selectedId: null, hoverRoomId: null,
+    mode: 'design', tool: 'select', levelId: 'etg', selectedId: null, multi: [], hoverRoomId: null,
     panelTab: 'rooms', projectsOpen: false, shortcutsOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
     showPhotosInRooms: true, xray: false, lights: 'auto', sun: 0.45,
@@ -335,9 +351,18 @@ export const useStore = create<State>((set, get) => {
       const restart = mode === 'tour' && plan && level && (!spawn || spawn.auto)
       set({ mode, selectedId: mode === 'tour' ? null : get().selectedId, panelOpen, ...(restart && { spawn: startSpot(plan, design, level) }) })
     },
-    setTool: (tool) => set({ tool, measure: { a: null, b: null }, wallDraft: null }),
+    setTool: (tool) => {
+      set({ tool, measure: { a: null, b: null }, wallDraft: null })
+      // rooms and stairs are drawn on the plan
+      if ((tool === 'room' || tool === 'stair') && get().mode !== 'plan') get().setMode('plan')
+    },
     setLevel: (levelId) => set({ levelId }),
-    select: (selectedId) => set({ selectedId, panelTab: selectedId ? 'inspector' : get().panelTab }),
+    select: (selectedId) => set({ selectedId, multi: [], panelTab: selectedId ? 'inspector' : get().panelTab }),
+    selectMany: (ids) => set({ selectedId: ids.at(-1) ?? null, multi: ids.length > 1 ? ids : [], ...(ids.length && { panelTab: 'inspector' as const }) }),
+    toggleSelect: (id) => {
+      const cur = selectedItems(get())
+      get().selectMany(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id])
+    },
     setHoverRoom: (hoverRoomId) => set({ hoverRoomId }),
     setPanel: (panelTab, open = true) => set({ panelTab, panelOpen: open }),
     togglePanel: () => set({ panelOpen: !get().panelOpen }),
@@ -366,37 +391,47 @@ export const useStore = create<State>((set, get) => {
       const it = d.items.find((i) => i.id === id)
       if (it) Object.assign(it, patch)
     }, keyOf('item', id, patch)),
-    removeItem: (id) => {
-      commit((d) => { d.items = d.items.filter((i) => i.id !== id) })
-      if (get().selectedId === id) set({ selectedId: null })
+    updateItems: (patches) => {
+      const ids = Object.keys(patches)
+      if (!ids.length) return
+      commit((d) => { for (const it of d.items) if (patches[it.id]) Object.assign(it, patches[it.id]) },
+        keyOf('items', ids.sort().join('+'), patches[ids[0]]))
     },
-    duplicateItem: (id) => {
-      const src = get().design.items.find((i) => i.id === id)
-      if (!src) return
-      const nid = uid()
-      commit((d) => {
-        d.items.push({ ...structuredClone(src), id: nid, position: [src.position[0] + 0.6, src.position[1], src.position[2] + 0.6] })
-      })
-      set({ selectedId: nid })
+    removeItem: (id) => get().removeItems([id]),
+    removeItems: (ids) => {
+      const gone = new Set(ids)
+      commit((d) => { d.items = d.items.filter((i) => !gone.has(i.id)) })
+      if (gone.has(get().selectedId ?? '')) set({ selectedId: null, multi: [] })
     },
-    copyItem: (id) => {
-      const src = get().design.items.find((i) => i.id === id)
-      if (src) localStorage.setItem('crib:clipboard', JSON.stringify(src))
+    duplicateItem: (id) => get().duplicateItems([id]),
+    duplicateItems: (ids) => {
+      const src = get().design.items.filter((i) => ids.includes(i.id))
+      if (!src.length) return
+      const copies = src.map((it) => ({ ...structuredClone(it), id: uid(), position: [it.position[0] + 0.6, it.position[1], it.position[2] + 0.6] as DesignItem['position'] }))
+      lastKey = null
+      commit((d) => { d.items.push(...copies) })
+      get().selectMany(copies.map((c) => c.id))
+    },
+    copyItems: (ids) => {
+      const src = get().design.items.filter((i) => ids.includes(i.id))
+      if (src.length) localStorage.setItem('crib:clipboard', JSON.stringify(src))
     },
     pasteItem: () => {
       const { plan, levelId } = get()
       const raw = localStorage.getItem('crib:clipboard')
       const level = plan?.levels.find((l) => l.id === levelId)
       if (!raw || !level) return false
-      let src: DesignItem
-      try { src = JSON.parse(raw) as DesignItem } catch { return false }
-      if (!CATALOG[src.catalog]) return false
-      const nid = uid()
-      // same level: beside the original, like a duplicate; another level: same spot, on its floor
-      const [x, y, z] = src.level === levelId ? [src.position[0] + 0.6, src.position[1], src.position[2] + 0.6] : [src.position[0], level.elevation, src.position[2]]
+      let src: DesignItem[]
+      try { const v = JSON.parse(raw) as DesignItem | DesignItem[]; src = (Array.isArray(v) ? v : [v]).filter((i) => CATALOG[i?.catalog]) } catch { return false }
+      if (!src.length) return false
+      // same level: beside the originals, like a duplicate; another level: same spot, on its floor
+      const copies = src.map((it): DesignItem => ({
+        ...it, id: uid(), level: levelId,
+        position: it.level === levelId ? [it.position[0] + 0.6, it.position[1], it.position[2] + 0.6] : [it.position[0], level.elevation, it.position[2]],
+      }))
       lastKey = null
-      commit((d) => { d.items.push({ ...src, id: nid, level: levelId, position: [x, y, z] }) })
-      set({ selectedId: nid, panelTab: 'inspector' })
+      commit((d) => { d.items.push(...copies) })
+      get().selectMany(copies.map((c) => c.id))
       return true
     },
     alignToWall: (itemId) => {
@@ -557,6 +592,34 @@ export const useStore = create<State>((set, get) => {
       let y = p.levels[0].elevation
       for (const lv of p.levels) { lv.elevation = y; y += lv.height + lv.slab }
     }, keyOf('level', levelId, patch)),
+    addStair: (a, b) => {
+      const { plan, levelId } = get()
+      const i = plan?.levels.findIndex((l) => l.id === levelId) ?? -1
+      if (!plan || i < 0) return null
+      const level = plan.levels[i]
+      const s = drawStair(a, b, level)
+      if (!s) return null
+      commitPlan((p) => {
+        ;(p.levels[i].stairs ??= []).push(s)
+        // the floor above gets the hole the flight climbs through
+        if (p.levels[i + 1]) (p.levels[i + 1].floorHoles ??= []).push(stairwell(s, level))
+      })
+      set({ selectedId: `stair:${s.id}`, multi: [], panelTab: 'inspector' })
+      return s.id
+    },
+    removeStair: (id) => {
+      const plan = get().plan
+      const i = plan?.levels.findIndex((l) => l.stairs?.some((s) => s.id === id)) ?? -1
+      if (!plan || i < 0) return
+      const s = plan.levels[i].stairs!.find((x) => x.id === id)!
+      const hole = JSON.stringify(stairwell(s, plan.levels[i]))
+      commitPlan((p) => {
+        p.levels[i].stairs = p.levels[i].stairs!.filter((x) => x.id !== id)
+        const above = p.levels[i + 1]
+        if (above?.floorHoles) above.floorHoles = above.floorHoles.filter((h) => JSON.stringify(h) !== hole)
+      })
+      if (get().selectedId === `stair:${id}`) set({ selectedId: null })
+    },
     removeLevel: (levelId) => {
       const { plan } = get()
       if (!plan || plan.levels.length <= 1) return
@@ -784,13 +847,26 @@ export function centroid(poly: [number, number][]): [number, number] {
   return [x / poly.length, y / poly.length]
 }
 
-export function pointInPoly(p: [number, number], poly: [number, number][]) {
-  let inside = false
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+export { pointInPoly }
+
+/** The furniture selected right now, whichever way it was picked. */
+export function selectedItems(s: Pick<State, 'selectedId' | 'multi' | 'design'>): string[] {
+  const ids = s.selectedId && s.multi.includes(s.selectedId) ? s.multi : s.selectedId ? [s.selectedId] : []
+  return ids.filter((id) => s.design.items.some((i) => i.id === id))
+}
+
+const NO_ISSUES = new Map<string, Issue[]>()
+let issueMemo: { plan: HousePlan; design: Design; levelId: string; out: Map<string, Issue[]> } | null = null
+/** What is wrong with where the furniture of the current level stands, by item. Worked out once
+ *  per edit, however many components ask. */
+export function issuesOf(s: Pick<State, 'plan' | 'design' | 'levelId'>): Map<string, Issue[]> {
+  // the same object for the same state, always: React re-renders forever on a fresh one
+  if (!s.plan) return NO_ISSUES
+  if (issueMemo && issueMemo.plan === s.plan && issueMemo.design === s.design && issueMemo.levelId === s.levelId) return issueMemo.out
+  const out = new Map<string, Issue[]>()
+  for (const i of checkLevel(s.plan, s.design, s.levelId)) out.set(i.item, [...(out.get(i.item) ?? []), i])
+  issueMemo = { plan: s.plan, design: s.design, levelId: s.levelId, out }
+  return out
 }
 
 /** effective walls + openings of a level after structural edits. Stable across edits that do not

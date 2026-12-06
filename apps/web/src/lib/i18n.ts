@@ -211,6 +211,22 @@ const EN: Record<string, string> = {
   'Armoire 2 portes': '2-door wardrobe', 'Armoire 3 portes': '3-door wardrobe',
   'Lit simple 90': 'Single bed 90', 'Lit double 140': 'Double bed 140', 'Lit queen 160': 'Queen bed 160', 'Lit king 180': 'King bed 180',
   'Meuble bas 60': 'Low cabinet 60', 'Meuble bas 120': 'Low cabinet 120',
+  // precise editing
+  'Empiète sur « {name} »': 'Overlaps “{name}”', 'Traverse un mur': 'Goes through a wall', 'Gêne le passage d’une porte': 'Blocks a doorway',
+  'Profondeur': 'Depth', 'Taille d’origine': 'Original size',
+  'Aligner à gauche': 'Align left', 'Centrer horizontalement': 'Centre horizontally', 'Aligner à droite': 'Align right',
+  'Aligner en haut': 'Align top', 'Centrer verticalement': 'Centre vertically', 'Aligner en bas': 'Align bottom',
+  '{n} meubles sélectionnés': '{n} pieces selected', '{n} mal placé(s) : sélectionnez-les un par un pour voir pourquoi': '{n} badly placed: select them one at a time to see why',
+  'Aligner': 'Align', 'Espacer en largeur': 'Space out across', 'Espacer en hauteur': 'Space out down',
+  '90° à gauche': '90° left', '90° à droite': '90° right',
+  'Flèches : décaler · [ et ] : tourner · Maj+clic : ajouter ou retirer': 'Arrows: nudge · [ and ]: turn · Shift+click: add or remove',
+  'Escalier droit': 'Straight stair', 'Marches': 'Steps', 'Hauteur de marche': 'Riser height', 'Giron': 'Going',
+  'Confortable : 2 hauteurs + 1 giron = {v} cm': 'Comfortable: 2 risers + 1 going = {v} cm',
+  'Peu confortable : 2 hauteurs + 1 giron = {v} cm, visez 60 à 65 (allongez ou raccourcissez la volée)': 'Uncomfortable: 2 risers + 1 going = {v} cm, aim for 60 to 65 (make the flight longer or shorter)',
+  'Supprimer l’escalier': 'Delete the stair', '{n} marches de {rise} cm': '{n} steps of {rise} cm',
+  'Escalier : glissez la volée': 'Stair: drag the flight', 'clic': 'click', 'Sélection multiple': 'Select several', 'Tout sélectionner': 'Select all',
+  'Décaler de 5 cm (Maj 50 cm, Alt 1 cm)': 'Nudge 5 cm (Shift 50 cm, Alt 1 cm)', 'Tourner de 15° (Maj 90°)': 'Turn 15° (Shift 90°)',
+  'Escalier (E) — glissez du bas vers le haut de la volée': 'Stair (E): drag from the bottom to the top of the flight',
 }
 
 const KEY = 'crib:lang'

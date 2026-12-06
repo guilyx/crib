@@ -1,7 +1,8 @@
 import { useMemo, useState, lazy, Suspense } from 'react'
-import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
-import { useStore, centroid, type PanelTab, useStorePick } from '../store/useStore'
-import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
+import { Box, BrickWall, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
+import { useStore, centroid, selectedItems, type PanelTab, useStorePick } from '../store/useStore'
+import { GroupInspector, ItemInspector, StairInspector } from './Inspect'
+import { CATALOG, CATALOG_LIST, CATEGORIES, DRAG_TYPE } from '../lib/catalog'
 import { api, dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
 import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
@@ -261,7 +262,9 @@ function Catalog() {
       <div className="grid grid-cols-2 gap-2">
         {list.map((e) => (
           <button key={e.id} className={`text-left rounded-lg border p-2 bg-[var(--panel-2)] hover:border-[var(--accent)] flex items-center gap-2 ${placing === e.id ? 'border-[var(--accent)]' : 'border-[var(--line)]'}`}
-            onClick={() => { set({ placing: e.id }); if (mode === 'tour') setMode('design') }}>
+            onClick={() => { set({ placing: e.id }); if (mode === 'tour') setMode('design') }}
+            // or drag it straight onto the plan or the 3D view
+            draggable onDragStart={(ev) => { ev.dataTransfer.setData(DRAG_TYPE, e.id); ev.dataTransfer.effectAllowed = 'copy'; if (mode === 'tour') setMode('design') }}>
             <span className="shrink-0 grid place-items-center w-11 h-11 rounded-md bg-[var(--bg)] blueprint-grid !bg-[length:8px_8px]"><TopViewIcon entry={e} size={40} /></span>
             <span className="min-w-0">
               <span className="block text-xs font-medium leading-tight">{t(e.name)}</span>
@@ -396,42 +399,19 @@ function RoomInspector({ roomId }: { roomId: string }) {
 }
 
 function Inspector() {
-  const { selectedId, design, updateItem, removeItem, duplicateItem, plan, setTool, tool } = useStorePick('selectedId', 'design', 'updateItem', 'removeItem', 'duplicateItem', 'plan', 'setTool', 'tool')
+  const selectedId = useStore((s) => s.selectedId)
+  const item = useStore((s) => s.design.items.find((i) => i.id === s.selectedId))
+  const group = useStore((s) => selectedItems(s).length > 1)
   if (selectedId?.startsWith('room:')) return <RoomInspector roomId={selectedId.slice(5)} />
   if (selectedId?.startsWith('wall:')) return <WallInspector wallId={selectedId.slice(5)} />
   if (selectedId?.startsWith('opening:')) return <OpeningInspector openingId={selectedId.slice(8)} />
-  const item = design.items.find((i) => i.id === selectedId)
-  if (!item) return (
+  if (selectedId?.startsWith('stair:')) return <StairInspector id={selectedId.slice(6)} />
+  if (group) return <GroupInspector />
+  if (item) return <ItemInspector item={item} />
+  return (
     <div className="text-[var(--muted)] text-xs space-y-3">
       <div>{t('Sélectionnez un meuble, un mur ou une ouverture dans la vue 3D.')}</div>
       <button className="btn text-xs" onClick={() => useStore.setState({ shortcutsOpen: true })}>{t('Raccourcis clavier')} <kbd className="ml-1 text-[10px]">?</kbd></button>
-    </div>
-  )
-  const e = CATALOG[item.catalog]
-  const num = (v: number) => Math.round(v * 100) / 100
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2"><input className="input" value={item.name ?? (e ? t(e.name) : '')} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} /></div>
-      <div className="flex gap-1">{(['translate', 'rotate', 'scale'] as const).map((x) => <button key={x} className={`btn flex-1 text-xs ${tool === x ? 'btn-active' : ''}`} onClick={() => setTool(x)}>{x === 'translate' ? t('Déplacer') : x === 'rotate' ? t('Tourner') : t('Échelle')}</button>)}</div>
-      <div className="grid grid-cols-3 gap-1 text-xs">
-        {(['x', 'y', 'z'] as const).map((ax, i) => (
-          <label key={ax} className="flex flex-col"><span className="label">{ax}</span><input className="input" type="number" step={0.05} value={num(item.position[i])} onChange={(ev) => { const p = [...item.position] as [number, number, number]; p[i] = +ev.target.value; updateItem(item.id, { position: p }) }} /></label>
-        ))}
-      </div>
-      <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Rotation')}</span><input type="range" min={-180} max={180} step={5} value={Math.round(item.rotationY * 180 / Math.PI)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} className="flex-1" /><span className="w-10 text-right">{Math.round(item.rotationY * 180 / Math.PI)}°</span></label>
-      <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Taille')}</span><input type="range" min={0.5} max={2} step={0.05} value={item.scale[0]} onChange={(ev) => { const s = +ev.target.value; updateItem(item.id, { scale: [s, s, s] }) }} className="flex-1" /><span className="w-10 text-right">{Math.round(item.scale[0] * 100)}%</span></label>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Couleur')}</span><input type="color" value={item.color ?? e?.color ?? '#888888'} onChange={(ev) => updateItem(item.id, { color: ev.target.value })} className="h-7 w-10 bg-transparent" />
-        {item.color && <button className="btn !py-0.5 text-xs" onClick={() => updateItem(item.id, { color: undefined })}>{t('défaut')}</button>}</div>
-      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Niveau')}</span>
-        <select className="input" value={item.level} onChange={(ev) => { const l = plan?.levels.find((x) => x.id === ev.target.value); if (l) updateItem(item.id, { level: l.id, position: [item.position[0], l.elevation, item.position[2]] }) }}>
-          {plan?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select></div>
-      {e && <div className="text-[11px] text-[var(--muted)]">{t(e.name)} · {e.size[0]} × {e.size[2]} m, {t('h')} {e.size[1]} m</div>}
-      <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>{t('Aligner contre le mur le plus proche')}</button>
-      <div className="flex gap-1">
-        <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />{t('Dupliquer')}</button>
-        <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeItem(item.id)}><Trash2 size={14} />{t('Supprimer')}</button>
-      </div>
     </div>
   )
 }

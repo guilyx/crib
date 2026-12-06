@@ -4,7 +4,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
 import { useStore } from '../store/useStore'
 import { House } from './House'
-import { Furniture } from './Furniture'
+import { CatalogDrop, Furniture } from './Furniture'
 import { Fixtures } from './Fixtures'
 import { FirstPersonControls, OrbitView } from './Controls'
 import { Rendering } from './Rendering'
@@ -60,6 +60,7 @@ export function Scene() {
         {showModel && <House />}
         <Fixtures />
         <Furniture />
+        <CatalogDrop />
         {splats && <Splats />}
         <Measure />
       </Suspense>

@@ -11,7 +11,12 @@ const TOOLS: { id: Tool; icon: React.ReactNode; title: string; plan?: boolean }[
   { id: 'room', icon: <Square size={16} />, title: tk('Dessiner une pièce (P) — glissez un rectangle sur le plan'), plan: true },
   { id: 'wall', icon: <BrickWall size={16} />, title: tk('Tracer un mur (W) — cliquez deux points'), plan: true },
   { id: 'opening', icon: <DoorOpen size={16} />, title: tk('Percer une ouverture (O) — cliquez sur un mur'), plan: true },
+  { id: 'stair', icon: <StairIcon />, title: tk('Escalier (E) — glissez du bas vers le haut de la volée'), plan: true },
 ]
+
+function StairIcon() {
+  return <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 20h5v-5h5v-5h5V5h3" /></svg>
+}
 
 /** The editing tools, floating over the view (bottom centre), like a drawing app's tool tray. */
 export function Toolbar() {

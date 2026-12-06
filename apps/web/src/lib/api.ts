@@ -63,8 +63,10 @@ let impl: Api = backend === 'server' ? server : browser
 export const backendKind = () => backend
 
 /** Is there a crib server behind this page? A static host answers /api with its HTML 404 page, a
- *  dev server without the backend with a proxy error; either way, keep projects in the browser. */
-export async function detectBackend(): Promise<Backend> {
+ *  dev server without the backend with a proxy error; either way, keep projects in the browser.
+ *  Asked once; every call waits for the answer, so a click during start-up goes to the right place. */
+let detecting: Promise<Backend> | null = null
+export const detectBackend = () => (detecting ??= (async () => {
   if (backend === 'server') {
     try {
       const r = await fetch(`${base}/api/houses`, { signal: AbortSignal.timeout(5000) })
@@ -73,9 +75,12 @@ export async function detectBackend(): Promise<Backend> {
   }
   impl = browser
   return (backend = 'browser')
-}
+})())
 
 /** Every call goes to whichever backend was detected, so callers never branch on it. */
-export const api = Object.fromEntries(Object.keys(server).map((k) => [k, (...a: unknown[]) => (impl[k as keyof Api] as (...x: unknown[]) => unknown)(...a)])) as Api
+export const api = Object.fromEntries(Object.keys(server).map((k) => [k, async (...a: unknown[]) => {
+  await detectBackend()
+  return (impl[k as keyof Api] as (...x: unknown[]) => unknown)(...a)
+}])) as Api
 
 export const dataUrl = (houseId: string, rel: string) => (backend === 'browser' && localFileUrl(houseId, rel)) || `${base}/data/houses/${houseId}/${rel}`

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useStore, centroid, pointInPoly } from '../store/useStore'
-import { CATALOG } from '../lib/catalog'
+import { useShallow } from 'zustand/react/shallow'
+import { useStore, centroid, issuesOf, pointInPoly, selectedItems } from '../store/useStore'
+import { CATALOG, DRAG_TYPE } from '../lib/catalog'
+import { within } from '../lib/arrange'
+import { drawStair } from '../lib/stairs'
 import { placeOpenings, polyArea, wallLength } from '../lib/geometry'
 import { effectiveLevel } from '../lib/structure'
 import { t, useLang } from '../lib/i18n'
 import { TopViewParts } from './TopView'
-import type { DesignItem, Vec2, Wall } from '../lib/types'
+import type { DesignItem, Stair, Vec2, Wall } from '../lib/types'
 import { dataUrl } from '../lib/api'
 
 const GRID = 0.05          // 5 cm placement grid
@@ -13,7 +16,9 @@ const SNAP_POINT = 0.28    // snap radius to another wall's endpoint, in metres
 const snap = (v: number) => Math.round(v / GRID) * GRID
 
 type Drag =
-  | { kind: 'item'; id: string; dx: number; dz: number }
+  | { kind: 'items'; hit: string; start: Record<string, Vec2>; ax: number; az: number }
+  | { kind: 'box'; start: Vec2; now: Vec2; room?: string }
+  | { kind: 'stair'; start: Vec2; now: Vec2 }
   | { kind: 'wall'; id: string; from: Vec2; to: Vec2; ax: number; az: number }
   | { kind: 'end'; id: string; end: 'from' | 'to' }
   | { kind: 'room'; start: Vec2; now: Vec2 }
@@ -31,10 +36,11 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   const items = useStore((s) => s.design.items)
   const overrides = useStore((s) => s.design.rooms)
   const selectedId = useStore((s) => s.selectedId)
+  const selected = useStore(useShallow(selectedItems))
+  const issues = useStore(issuesOf)
   const tool = useStore((s) => s.tool)
   const placing = useStore((s) => s.placing)
   const select = useStore((s) => s.select)
-  const updateItem = useStore((s) => s.updateItem)
   const teleport = useStore((s) => s.teleport)
   const addItem = useStore((s) => s.addItem)
   const svg = useRef<SVGSVGElement>(null)
@@ -99,13 +105,11 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   const onDown = (e: React.PointerEvent) => {
     if (mini) return
     const p = toPlan(e)
-    if (e.button === 1 || e.button === 2 || e.shiftKey) {
-      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y })
-      touched.current = true
-      return
-    }
+    const pan = () => { setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }); touched.current = true }
+    if (e.button === 1 || e.button === 2) return pan()
     if (e.button !== 0) return
     const st = useStore.getState()
+    // Shift keeps the piece in hand to place several
     if (placing) { addItem(placing, [p[0], level.elevation, p[1]]); if (!e.shiftKey) useStore.setState({ placing: null }); return }
     if (tool === 'wall') {
       const q = snapPoint(p)
@@ -123,6 +127,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
       return
     }
     if (tool === 'room') { setDrag({ kind: 'room', start: [snap(p[0]), snap(p[1])], now: [snap(p[0]), snap(p[1])] }); return }
+    if (tool === 'stair') { const q: Vec2 = [snap(p[0]), snap(p[1])]; setDrag({ kind: 'stair', start: q, now: q }); return }
     if (tool === 'opening') {
       const hit = nearestWall(eff.walls, p, 0.4)
       if (hit) st.addOpening(hit.wall.id, hit.offset, 'door')
@@ -138,12 +143,21 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
       }
     }
     const it = [...levelItems].reverse().find((i) => hitItem(i, p))
-    if (it) { select(it.id); setDrag({ kind: 'item', id: it.id, dx: it.position[0] - p[0], dz: it.position[2] - p[1] }); return }
+    if (it) {
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { st.toggleSelect(it.id); return }
+      // a piece of a selected group drags the whole group
+      const ids = selected.includes(it.id) ? selected : [it.id]
+      if (!selected.includes(it.id)) select(it.id)
+      setDrag({ kind: 'items', hit: it.id, ax: p[0], az: p[1], start: Object.fromEntries(levelItems.filter((i) => ids.includes(i.id)).map((i) => [i.id, [i.position[0], i.position[2]]])) })
+      return
+    }
+    if (e.shiftKey) return pan() // Shift-drag on the floor still pans
+    const stair = level.stairs?.find((x) => hitStair(x, p))
+    if (stair) { select(`stair:${stair.id}`); return }
     const hit = nearestWall(eff.walls, p, 0.25)
     if (hit) { select(`wall:${hit.wall.id}`); setDrag({ kind: 'wall', id: hit.wall.id, from: hit.wall.from, to: hit.wall.to, ax: p[0], az: p[1] }); return }
-    const room = level.rooms.find((r) => pointInPoly(p, r.polygon))
-    if (room) { select(`room:${room.id}`); return }
-    select(null)
+    // a click picks the room under it, a drag draws a box around furniture
+    setDrag({ kind: 'box', start: p, now: p, room: level.rooms.find((r) => pointInPoly(p, r.polygon))?.id })
   }
 
   const onMove = (e: React.PointerEvent) => {
@@ -155,8 +169,18 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
       const r = svg.current!.getBoundingClientRect()
       const s = Math.min(r.width / view.w, r.height / view.h)
       setView({ ...view, x: drag.vx - (e.clientX - drag.sx) / s, y: drag.vy - (e.clientY - drag.sy) / s })
-    } else if (drag.kind === 'item') {
-      updateItem(drag.id, { position: [snap(p[0] + drag.dx), level.elevation, snap(p[1] + drag.dz)] })
+    } else if (drag.kind === 'items') {
+      const ids = Object.keys(drag.start), dx = p[0] - drag.ax, dz = p[1] - drag.az
+      if (Math.hypot(dx, dz) < px(3)) return // a click, not a drag yet
+      // one piece lands on the grid; a group moves by whole grid steps, keeping its layout
+      st.updateItems(Object.fromEntries(ids.map((id) => {
+        const [x, z] = drag.start[id]
+        return [id, { position: ids.length === 1 ? [snap(x + dx), level.elevation, snap(z + dz)] : [x + snap(dx), level.elevation, z + snap(dz)] }]
+      })))
+    } else if (drag.kind === 'box') {
+      setDrag({ ...drag, now: p })
+    } else if (drag.kind === 'stair') {
+      setDrag({ ...drag, now: [snap(p[0]), snap(p[1])] })
     } else if (drag.kind === 'end') {
       const w = eff.walls.find((x) => x.id === drag.id)
       if (w) {
@@ -184,6 +208,23 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   }
 
   const onUp = (e?: React.PointerEvent) => {
+    const st = useStore.getState()
+    if (drag?.kind === 'box') {
+      setDrag(null)
+      if (Math.hypot(drag.now[0] - drag.start[0], drag.now[1] - drag.start[1]) < px(8)) return select(drag.room ? `room:${drag.room}` : null)
+      const ids = within(levelItems, drag.start, drag.now)
+      return st.selectMany(e?.ctrlKey || e?.metaKey ? [...new Set([...selected, ...ids])] : ids)
+    }
+    // a click (no drag) on one piece of a group picks that piece alone
+    if (drag?.kind === 'items' && e && Object.keys(drag.start).length > 1) {
+      const p = toPlan(e)
+      if (Math.hypot(p[0] - drag.ax, p[1] - drag.az) < px(3)) { setDrag(null); return select(drag.hit) }
+    }
+    if (drag?.kind === 'stair') {
+      setDrag(null)
+      if (st.addStair(drag.start, drag.now)) st.setTool('select')
+      return
+    }
     if (drag?.kind === 'room') {
       const moved = Math.hypot(drag.now[0] - drag.start[0], drag.now[1] - drag.start[1])
       if (moved < 0.25) {
@@ -228,13 +269,22 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   })
 
   const draft = useStore.getState().wallDraft
+  const stairDraft = drag?.kind === 'stair' ? drawStair(drag.start, drag.now, level) : null
   const roomRect = drag?.kind === 'room' ? drag : null
 
   return (
-    <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-full select-none"
+    <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-full select-none" role={mini ? undefined : "application"} aria-label={mini ? undefined : t('Plan')}
       style={{ touchAction: 'none', cursor: tool === 'select' ? 'default' : 'crosshair' }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => onUp()}
-      onWheel={onWheel} onContextMenu={(e) => e.preventDefault()}>
+      onWheel={onWheel} onContextMenu={(e) => e.preventDefault()}
+      onDragOver={(e) => { if (!mini && e.dataTransfer.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
+      onDrop={(e) => {
+        const id = e.dataTransfer.getData(DRAG_TYPE)
+        if (mini || !CATALOG[id]) return
+        e.preventDefault()
+        const p = toPlan(e)
+        addItem(id, [snap(p[0]), level.elevation, snap(p[1])])
+      }}>
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#2a2f3a" strokeWidth={px(0.6)} />
@@ -290,19 +340,33 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         )
       })}
 
-      {/* furniture footprints */}
+      {/* stairs: the flight with its treads, an arrow up; the hole a flight from below makes */}
+      {(level.floorHoles ?? []).map((h, i) => (
+        <polygon key={i} points={h.map((p) => p.join(',')).join(' ')} fill="rgba(15,17,21,0.6)" stroke="#6b7484" strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`} style={{ pointerEvents: 'none' }} />
+      ))}
+      {(level.stairs ?? []).map((st) => <StairPlan key={st.id} stair={st} on={selectedId === `stair:${st.id}`} px={px} fontSize={view.w / 80} />)}
+      {stairDraft && <StairPlan stair={stairDraft} on px={px} fontSize={view.w / 80} />}
+
+      {/* furniture footprints; red when it clashes with something */}
       {levelItems.map((i) => {
         const e = CATALOG[i.catalog]
         if (!e) return null
-        const sel = selectedId === i.id
+        const sel = selected.includes(i.id)
+        const bad = !mini && issues.has(i.id)
         return (
           <g key={i.id} transform={`translate(${i.position[0]} ${i.position[2]}) rotate(${(-i.rotationY * 180) / Math.PI})`}>
             <g transform={`scale(${i.scale[0]} ${i.scale[2]})`}><TopViewParts entry={e} color={i.color} opacity={mini ? 0.7 : 0.9} stroke={px(0.6)} /></g>
             <rect x={-e.size[0] * i.scale[0] / 2} y={-e.size[2] * i.scale[2] / 2} width={e.size[0] * i.scale[0]} height={e.size[2] * i.scale[2]}
-              fill={sel ? 'rgba(245,185,66,0.25)' : 'none'} stroke={sel ? '#f5b942' : 'rgba(107,116,132,0.6)'} strokeWidth={px(sel ? 1.5 : 0.75)} />
+              fill={sel ? 'rgba(245,185,66,0.25)' : bad ? 'rgba(239,68,68,0.18)' : 'none'} stroke={bad ? '#ef4444' : sel ? '#f5b942' : 'rgba(107,116,132,0.6)'}
+              strokeWidth={px(sel || bad ? 1.5 : 0.75)} strokeDasharray={bad && sel ? `${px(4)} ${px(2)}` : undefined} />
           </g>
         )
       })}
+      {drag?.kind === 'box' && (
+        <rect x={Math.min(drag.start[0], drag.now[0])} y={Math.min(drag.start[1], drag.now[1])}
+          width={Math.abs(drag.now[0] - drag.start[0])} height={Math.abs(drag.now[1] - drag.start[1])}
+          fill="rgba(245,185,66,0.08)" stroke="#f5b942" strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`} />
+      )}
 
       {/* room names on top of the furniture, with an ink halo so they read over anything */}
       {!mini && level.rooms.map((r) => {
@@ -377,6 +441,31 @@ function nearestWall(walls: Wall[], p: Vec2, max: number) {
     if (d < Math.max(max, w.thickness) && (!best || d < best.d)) best = { wall: w, offset: t * Math.sqrt(len2), d }
   }
   return best
+}
+
+/** A flight seen from above: outline, one line per tread, an arrow pointing up the stairs. */
+function StairPlan({ stair: s, on, px, fontSize }: { stair: Stair; on: boolean; px: (n: number) => number; fontSize: number }) {
+  const [dx, dz] = s.dir, nx = -dz * s.width / 2, nz = dx * s.width / 2
+  const at = (t: number, side: number): Vec2 => [s.from[0] + dx * t + nx * side, s.from[1] + dz * t + nz * side]
+  const len = s.steps * s.run
+  const color = on ? '#f5b942' : '#9aa2b1'
+  const tip = at(len - 0.05, 0), wing = Math.min(0.2, s.width / 3)
+  return (
+    <g style={{ pointerEvents: 'none' }}>
+      <polygon points={[at(0, 1), at(len, 1), at(len, -1), at(0, -1)].map((p) => p.join(',')).join(' ')} fill={on ? 'rgba(245,185,66,0.15)' : 'rgba(255,255,255,0.06)'} stroke={color} strokeWidth={px(1.2)} />
+      {Array.from({ length: s.steps - 1 }, (_, i) => { const a = at((i + 1) * s.run, 1), b = at((i + 1) * s.run, -1); return <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color} strokeWidth={px(0.6)} /> })}
+      <polyline points={[at(0.1, 0), tip].map((p) => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth={px(1.2)} />
+      <polyline points={[[tip[0] - dx * wing + nx / s.width * wing * 2 * 0.6, tip[1] - dz * wing + nz / s.width * wing * 2 * 0.6], tip, [tip[0] - dx * wing - nx / s.width * wing * 2 * 0.6, tip[1] - dz * wing - nz / s.width * wing * 2 * 0.6]].map((p) => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth={px(1.2)} />
+      {on && <text x={at(len / 2, 0)[0]} y={at(len / 2, 0)[1]} textAnchor="middle" fill={color} fontSize={fontSize} stroke="#0f1115" strokeWidth={px(3)} paintOrder="stroke">
+        {t('{n} marches de {rise} cm', { n: s.steps, rise: (s.rise * 100).toFixed(1) })}</text>}
+    </g>
+  )
+}
+
+function hitStair(s: Stair, p: Vec2) {
+  const x = p[0] - s.from[0], z = p[1] - s.from[1]
+  const along = x * s.dir[0] + z * s.dir[1], across = Math.abs(-x * s.dir[1] + z * s.dir[0])
+  return along >= 0 && along <= s.steps * s.run && across <= s.width / 2
 }
 
 function hitItem(i: DesignItem, p: Vec2) {
