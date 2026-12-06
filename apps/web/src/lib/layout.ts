@@ -9,10 +9,11 @@
 // Frames: plan x/y are three.js X/Z. An item's back is its local −Z; rotationY turns its local +Z
 // towards (sin r, cos r) — the snap.ts convention, so a sofa placed here sits exactly where
 // snapToWall would put it.
-import { CATALOG } from './catalog'
+import { CATALOG, type Category } from './catalog'
 import { doorSweep, WALK_THROUGH } from './clearance'
 import { pointInPoly, polyArea } from './geometry'
-import type { DesignItem, Level, Opening, Room, RoomType, Vec2, Wall } from './types'
+import { effectiveLevel } from './structure'
+import type { Design, DesignItem, HousePlan, Level, Opening, Room, RoomType, Vec2, Wall } from './types'
 
 export type FurnishStyle = 'compact' | 'roomy'
 export type NewItem = Omit<DesignItem, 'id' | 'level'>
@@ -555,4 +556,48 @@ export function furnishLevel(
     if (r.skipped.length) skipped[room.id] = r.skipped
   }
   return { items, skipped }
+}
+
+/** Where a piece of each category usually goes, when no room is named. */
+export const ROOM_FOR: Partial<Record<Category, RoomType>> = {
+  'Chambre': 'bedroom', 'Salon': 'living', 'Salle à manger': 'living', 'Cuisine': 'kitchen', 'Salle de bain': 'bathroom', 'Bureau': 'bedroom', 'Extérieur': 'outdoor',
+}
+
+/** A level as it stands with the user's structural edits (walls knocked through, windows cut). */
+const asBuilt = (plan: HousePlan, design: Design, level: Level): Level => {
+  const eff = effectiveLevel(plan, design, level.id)
+  return { ...level, walls: eff.walls, openings: eff.openings }
+}
+
+/** Up to `qty` (12 at most) of one piece in a room: the one asked for, else the biggest of the kind
+ *  the piece belongs in. Fewer when the room runs out of space; none when there is no room. */
+export function placeIn(
+  plan: HousePlan, design: Design, levelId: string, id: string,
+  opts: { roomId?: string; qty?: number; width?: number; face?: 'window' | 'door' } = {},
+): Omit<DesignItem, 'id'>[] {
+  const level = plan.levels.find((l) => l.id === levelId), e = CATALOG[id]
+  if (!level || !e) return []
+  const want = ROOM_FOR[e.category], area = (r: Room) => polyArea(r.polygon)
+  const room = opts.roomId ? level.rooms.find((r) => r.id === opts.roomId)
+    : [...level.rooms].filter((r) => r.type !== 'outdoor' || want === 'outdoor').sort((a, b) => Number(b.type === want) - Number(a.type === want) || area(b) - area(a))[0]
+  if (!room) return []
+  const lv = asBuilt(plan, design, level), here = design.items.filter((i) => i.level === levelId), out: Omit<DesignItem, 'id'>[] = []
+  const scale: [number, number, number] = [opts.width ? Math.round((opts.width / e.size[0]) * 1000) / 1000 : 1, 1, 1]
+  for (let k = 0; k < Math.min(opts.qty ?? 1, 12); k++) {
+    const it = placeOne(room, lv, [...here, ...out], id, { scale, face: opts.face })
+    if (!it) break
+    out.push({ ...it, level: levelId })
+  }
+  return out
+}
+
+/** One room furnished around what it already holds, or, with no room, every room of the level
+ *  where nothing stands yet. */
+export function furnishIn(plan: HousePlan, design: Design, levelId: string, roomId?: string): { items: Omit<DesignItem, 'id'>[]; skipped: string[] } {
+  const level = plan.levels.find((l) => l.id === levelId), room = level?.rooms.find((r) => r.id === roomId)
+  if (!level || (roomId && !room)) return { items: [], skipped: [] }
+  const lv = asBuilt(plan, design, level)
+  if (!room) { const r = furnishLevel(lv, design.items); return { items: r.items, skipped: Object.values(r.skipped).flat() } }
+  const r = furnishRoom(room, lv, design.items.filter((i) => i.level === levelId))
+  return { items: r.items.map((i) => ({ ...i, level: levelId })), skipped: r.skipped }
 }

@@ -4,22 +4,17 @@ import { useShallow } from 'zustand/react/shallow'
 import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer'
 import { api, backendKind, detectBackend } from '../lib/api'
 import { connectLive, type Live, type LiveMessage } from '../lib/live'
-import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, RoomType, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
-import { effectiveLevel } from '../lib/structure'
+import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
+import { effectiveLevel, OPENING_SIZES } from '../lib/structure'
 import { snapToWall, snaps } from '../lib/snap'
-import { CATALOG, syncModels, type Category } from '../lib/catalog'
+import { CATALOG, syncModels } from '../lib/catalog'
 import { t } from '../lib/i18n'
 import { decodeShare, sharedIn } from '../lib/share'
 import { drawStair, stairwell } from '../lib/stairs'
 import { checkLevel, type Issue } from '../lib/clearance'
-import { pointInPoly, polyArea } from '../lib/geometry'
+import { pointInPoly } from '../lib/geometry'
 import { blankPlan } from '../lib/blank'
 import { nameRooms } from '../lib/styles'
-
-/** Where a piece of each category usually goes, when no room is named. */
-const ROOM_FOR: Partial<Record<Category, RoomType>> = {
-  'Chambre': 'bedroom', 'Salon': 'living', 'Salle à manger': 'living', 'Cuisine': 'kitchen', 'Salle de bain': 'bathroom', 'Bureau': 'bedroom', 'Extérieur': 'outdoor',
-}
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'stair' | 'calibrate'
@@ -553,15 +548,7 @@ export const useStore = create<State>((set, get) => {
     },
     addOpening: (wallId, offset, type) => {
       const id = `o_${uid()}`
-      const spec: Record<string, { width: number; height: number; sill: number }> = {
-        door: { width: 0.83, height: 2.04, sill: 0 },
-        french: { width: 1.4, height: 2.15, sill: 0 },
-        window: { width: 1.2, height: 1.15, sill: 0.95 },
-        garage: { width: 2.4, height: 2.0, sill: 0 },
-        glassblock: { width: 0.6, height: 0.6, sill: 1.2 },
-        hatch: { width: 0.9, height: 2.1, sill: 0 },
-      }
-      const s0 = spec[type] ?? spec.door
+      const s0 = OPENING_SIZES[type] ?? OPENING_SIZES.door
       commitPlan((p) => {
         for (const l of p.levels) {
           if (l.walls.some((w) => w.id === wallId)) l.openings.push({ id, wall: wallId, type, offset, ...s0 })
@@ -752,40 +739,22 @@ export const useStore = create<State>((set, get) => {
       d.items = d.items.filter((i) => i.catalog !== `model:${id}`)
     }),
     furnish: async (roomId) => {
-      const { furnishLevel, furnishRoom } = await import('../lib/layout')
+      const { furnishIn } = await import('../lib/layout')
       const { plan, design, levelId } = get()
-      const level = plan?.levels.find((l) => l.id === levelId)
-      const room = level?.rooms.find((r) => r.id === roomId)
-      if (!plan || !level || (roomId && !room)) return { added: 0, skipped: [] }
-      const eff = effectiveLevel(plan, design, levelId) // with the walls and openings the user changed
-      const lv = { ...level, walls: eff.walls, openings: eff.openings }
-      // one room asked for by name is furnished around what it already holds; the whole level only
-      // where nothing stands yet
-      const r = room ? furnishRoom(room, lv, design.items.filter((i) => i.level === levelId)) : furnishLevel(lv, design.items)
-      const added = r.items.map((i): DesignItem => ({ ...i, id: uid(), level: levelId }))
+      if (!plan) return { added: 0, skipped: [] }
+      const r = furnishIn(plan, design, levelId, roomId)
+      const added = r.items.map((i): DesignItem => ({ ...i, id: uid() }))
       if (added.length) {
         lastKey = null
         commit((d) => { d.items.push(...added) })
       }
-      return { added: added.length, skipped: Array.isArray(r.skipped) ? r.skipped : Object.values(r.skipped).flat() }
+      return { added: added.length, skipped: r.skipped }
     },
     place: async (catalogId, opts = {}) => {
-      const { placeOne } = await import('../lib/layout')
+      const { placeIn } = await import('../lib/layout')
       const { plan, design, levelId } = get()
-      const level = plan?.levels.find((l) => l.id === levelId), e = CATALOG[catalogId]
-      if (!plan || !level || !e) return 0
-      const want = ROOM_FOR[e.category], area = (r: Room) => Math.abs(polyArea(r.polygon))
-      const room = level.rooms.find((r) => r.id === opts.roomId)
-        ?? [...level.rooms].filter((r) => r.type !== 'outdoor' || want === 'outdoor').sort((a, b) => Number(b.type === want) - Number(a.type === want) || area(b) - area(a))[0]
-      if (!room) return 0
-      const eff = effectiveLevel(plan, design, levelId), lv = { ...level, walls: eff.walls, openings: eff.openings }
-      const scale: [number, number, number] = [opts.width ? Math.round((opts.width / e.size[0]) * 1000) / 1000 : 1, 1, 1]
-      const added: DesignItem[] = [], here = design.items.filter((i) => i.level === levelId)
-      for (let k = 0; k < Math.min(opts.qty ?? 1, 12); k++) {
-        const it = placeOne(room, lv, [...here, ...added], catalogId, { scale, face: opts.face })
-        if (!it) break
-        added.push({ ...it, id: uid(), level: levelId })
-      }
+      if (!plan) return 0
+      const added = placeIn(plan, design, levelId, catalogId, opts).map((i): DesignItem => ({ ...i, id: uid() }))
       if (added.length) {
         lastKey = null
         commit((d) => { d.items.push(...added) })

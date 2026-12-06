@@ -1,7 +1,17 @@
 // Merge of the surveyed plan with the structural edits held in the design layer.
 // The plan file is never rewritten: removing a wall or cutting a new window is an override, so a
 // design can always be replayed against a re-surveyed plan, and "reset" is one delete away.
-import type { AddedOpening, AddedWall, Design, HousePlan, Level, Opening, Wall } from './types'
+import type { AddedOpening, AddedWall, Design, HousePlan, Level, Opening, OpeningType, Wall } from './types'
+
+/** A new opening's size, by kind: what the editor draws and what an agent gets unless it says. */
+export const OPENING_SIZES: Record<OpeningType, { width: number; height: number; sill: number }> = {
+  door: { width: 0.83, height: 2.04, sill: 0 },
+  french: { width: 1.4, height: 2.15, sill: 0 },
+  window: { width: 1.2, height: 1.15, sill: 0.95 },
+  garage: { width: 2.4, height: 2.0, sill: 0 },
+  glassblock: { width: 0.6, height: 0.6, sill: 1.2 },
+  hatch: { width: 0.9, height: 2.1, sill: 0 },
+}
 
 export interface EffectiveLevel {
   walls: Wall[]
