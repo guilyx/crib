@@ -16,7 +16,7 @@ import { backendKind } from '../lib/api'
 function ExportMenu() {
   useLang()
   const [busy, setBusy] = useState('')
-  const { plan, design, mode } = useStorePick('plan', 'design', 'mode')
+  const { plan, design, mode, levelId } = useStorePick('plan', 'design', 'mode', 'levelId')
   const name = (plan?.name ?? 'crib').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()
   const item = (id: string, label: string, sub: string, fn: () => void | Promise<void>, close: () => void, disabled = false) => (
     <button className="w-full text-left px-2 py-1.5 rounded hover:bg-white/5 disabled:opacity-40" disabled={disabled || !!busy}
@@ -31,11 +31,16 @@ function ExportMenu() {
     <Popover title={t('Exporter')} width={240} button={<Download size={15} />}>
       {(close) => (
         <div className="text-xs -m-2">
-          {item('glb', tk('Modèle 3D (.glb)'), 'Blender, SketchUp, Twinmotion…', async () => (await exporters()).exportGLB(name), close)}
+          {item('sheet', tk('Fiche projet (PDF)'), tk('plans, vue 3D, meubles et budget, à imprimer'), async () => { if (plan) await (await exporters()).printSheet(plan, design) }, close)}
+          {item('svg', tk('Plan 2D (.svg)'), tk('le niveau affiché, à l’échelle 1:50'), async () => { if (plan && levelId) (await exporters()).exportPlanSVG(name, plan, design, levelId) }, close)}
+          {item('dxf', tk('Plan DAO (.dxf)'), 'AutoCAD, LibreCAD, DraftSight…', async () => { if (plan) (await exporters()).exportDXF(name, plan, design) }, close)}
+          {item('ifc', tk('Maquette BIM (.ifc)'), 'Revit, Archicad, Bonsai…', async () => { if (plan) (await exporters()).exportIFC(name, plan, design) }, close)}
+          {item('glb', tk('Modèle 3D (.glb)'), 'Blender, SketchUp, Twinmotion…', async () => (await exporters()).exportGLB(name), close, mode === 'plan')}
+          {item('usdz', tk('Réalité augmentée (.usdz)'), tk('iPhone et iPad : la maison en taille réelle chez vous'), async () => (await exporters()).exportUSDZ(name), close, mode === 'plan')}
           {item('png', tk('Vue 3D (.png)'), tk('la vue courante, pleine résolution'), async () => (await exporters()).exportViewPNG(name), close, mode === 'plan')}
-          {item('svg', tk('Plan 2D (.svg)'), tk('vectoriel, imprimable à l’échelle'), async () => (await exporters()).exportPlanSVG(name), close)}
           {item('csv', tk('Liste des meubles (.csv)'), tk('pièce par pièce, avec quantités et dimensions'), async () => { if (plan) (await exporters()).exportFurnitureCSV(name, plan, design) }, close, !design.items.length)}
           {item('json', tk('Projet (.json)'), tk('plan + aménagement'), async () => (await exporters()).exportProjectJSON(name, { plan, design }), close)}
+          {mode === 'plan' && <div className="px-2 pt-1 text-[10px] text-[var(--muted)]">{t('Les exports 3D se font depuis Visite ou Design.')}</div>}
         </div>
       )}
     </Popover>
