@@ -16,8 +16,9 @@ laptop, and your plans and photos never leave it.
 
 https://github.com/guilyx/crib/raw/main/docs/demo-app.mp4
 
-[▶ 1-minute demo](docs/demo-app.mp4) — import a plan, set its scale, generate the walls and rooms,
-style and furnish it in 3D, render it, walk through it, open it on a phone.
+[▶ 90-second demo](docs/demo-app.mp4) — import a plan, set its scale, generate the walls and rooms,
+style and furnish it in 3D (by hand or by asking), render it, walk through it, open it on a phone;
+then an AI agent builds a flat over MCP while the tab updates live.
 
 | Draw | Furnish | Render |
 |---|---|---|
@@ -93,7 +94,8 @@ URL parameters for quick links: `?mode=tour|design|plan|capture`, `?level=rdc|et
 recorded frame by frame; see `apps/web/src/demo.ts` to edit the shot list).
 The app demo (`docs/demo-app.mp4`) is recorded by `apps/web/scripts/record-demo.mjs`: it builds a
 house from `apps/web/scripts/demo-plan.png` on a throwaway data folder (your projects are never
-touched), clicking and typing like a person, frame by frame. Run `pnpm build` first; it needs uv,
+touched), clicking and typing like a person, frame by frame, then drives the MCP server through a
+fixed list of tool calls. Run `pnpm build` and `pnpm build:mcp` first; it needs uv,
 ffmpeg and Playwright. `--preview` records at 3 frames a second to check a change quickly. The full
 recording takes about 50 minutes without a GPU, most of it the path-traced render.
 

@@ -80,7 +80,8 @@ await ctx.addInitScript(() => {
     for (const cb of q.values()) { try { cb(now) } catch (e) { console.error(e) } }
   }
 })
-// overlay: cursor, click ring, caption, end card. Not part of the app: drawn over it.
+// overlay: cursor, click ring, caption, end card, the agent's calls (over the side panel). Not
+// part of the app: drawn over it.
 const logo = readFileSync(join(root, 'docs/brand/logo-on-dark.svg'), 'utf8').replace(/width="\d+" height="\d+"/, 'height="72"')
 await ctx.addInitScript((logoSvg) => addEventListener('DOMContentLoaded', () => {
   const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; const n = d.firstElementChild; document.body.appendChild(n); return n }
@@ -96,8 +97,8 @@ await ctx.addInitScript((logoSvg) => addEventListener('DOMContentLoaded', () => 
       Draw your home. Furnish it.<br><span style="color:#F5B942">Walk through it.</span></div>
     <div style="font-size:20px;color:#9AA3B2;letter-spacing:.06em">OPEN SOURCE · NO ACCOUNT · NO CLOUD</div>
     <div style="font-size:20px;color:#4FB3FF">github.com/guilyx/crib</div></div>`)
-  el(`<div id="rec-agent" style="position:fixed;z-index:99995;right:22px;top:66px;width:400px;opacity:0;pointer-events:none;padding:14px 16px;border-radius:14px;
-    background:rgba(15,17,21,.94);border:1px solid #2A2F3A;box-shadow:0 12px 40px rgba(0,0,0,.45);font-family:'Inter Variable',sans-serif;color:#E8EAF0">
+  el(`<div id="rec-agent" style="position:fixed;z-index:99995;left:8px;top:54px;width:326px;opacity:0;pointer-events:none;padding:14px 16px;border-radius:14px;
+    background:#0F1115;border:1px solid #2A2F3A;box-shadow:0 12px 40px rgba(0,0,0,.45);font-family:'Inter Variable',sans-serif;color:#E8EAF0">
     <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:8px"><span style="width:9px;height:9px;border-radius:50%;background:#4ADE80"></span>Agent · MCP
       <span style="margin-left:auto;font-weight:500;font-size:12px;color:#9AA3B2">tool calls</span></div>
     <div id="rec-agent-log" style="display:flex;flex-direction:column;gap:7px;font-size:13px;line-height:1.35"></div></div>`)
@@ -475,7 +476,7 @@ await page.keyboard.press('Escape')
 
 // 12. take it with you
 log('export')
-caption('Export it: 3D model, plan, furniture list')
+caption('Export it: PDF, CAD, BIM, 3D, AR, furniture list')
 await clickOn(page.locator('button[title="Export"]'), 0.8)
 await moveTo(...(await center(page.getByText('Furniture list (.csv)'))), 0.7)
 await hold(1.8)
