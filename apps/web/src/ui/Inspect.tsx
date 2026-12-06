@@ -1,11 +1,12 @@
 // The selection panel for furniture and stairs: one piece with its exact sizes and what is wrong
 // with where it stands, several pieces with the tools to line them up, a flight with its numbers.
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, Copy, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, Copy, ExternalLink, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { issuesOf, selectedItems, useStore, useStorePick } from '../store/useStore'
 import { CATALOG } from '../lib/catalog'
 import { align, distribute, rotateGroup, type Edge } from '../lib/arrange'
 import { comfortable } from '../lib/stairs'
+import { PRICES } from '../lib/prices'
 import type { Issue } from '../lib/clearance'
 import type { DesignItem } from '../lib/types'
 import { t, tk } from '../lib/i18n'
@@ -62,6 +63,17 @@ export function ItemInspector({ item }: { item: DesignItem }) {
         <select className="input" value={item.level} onChange={(ev) => { const l = plan?.levels.find((x) => x.id === ev.target.value); if (l) updateItem(item.id, { level: l.id, position: [item.position[0], l.elevation, item.position[2]] }) }}>
           {plan?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select></div>
+      {/* what it really costs and where to buy it: the budget and the project sheet use them */}
+      <div className="grid grid-cols-[5rem_1fr] gap-1 text-xs">
+        <label className="flex flex-col"><span className="label">{t('Prix (€)')}</span>
+          <input className="input" type="number" min={0} step={1} placeholder={PRICES[item.catalog] ? `~${PRICES[item.catalog]}` : ''} value={item.price ?? ''}
+            onChange={(ev) => updateItem(item.id, { price: ev.target.value === '' ? undefined : Math.max(0, +ev.target.value) })} /></label>
+        <label className="flex flex-col min-w-0"><span className="label">{t('Lien d’achat')}</span>
+          <span className="flex gap-1">
+            <input className="input min-w-0" type="url" placeholder="https://…" value={item.link ?? ''} onChange={(ev) => updateItem(item.id, { link: ev.target.value.trim() || undefined })} />
+            {/^https?:\/\//i.test(item.link ?? '') && <a className="btn !px-1.5 grid place-items-center" href={item.link} target="_blank" rel="noopener noreferrer" title={t('Ouvrir')} aria-label={t('Ouvrir')}><ExternalLink size={13} /></a>}
+          </span></label>
+      </div>
       <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>{t('Aligner contre le mur le plus proche')}</button>
       <div className="flex gap-1">
         <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />{t('Dupliquer')}</button>

@@ -114,6 +114,13 @@ export function createLocalApi(kv: KV) {
       await loadFiles(id)
       return { saved }
     },
+    uploadModel: async (id: string, file: File) => {
+      if (new TextDecoder().decode(await file.slice(0, 4).arrayBuffer()) !== 'glTF') throw new Error('a .glb file (binary glTF) is expected')
+      const rel = `models/${Math.random().toString(36).slice(2, 14)}.glb`
+      await kv.put('files', `${id}/${rel}`, file)
+      await loadFiles(id)
+      return { file: rel }
+    },
     /** Read a calibrated drawing into walls, rooms and openings, in a worker: no server needed. */
     vectorize: async (id: string, body: { drawing: string; metresPerPx: number; origin: [number, number] }) => {
       const d = (await read(id)).plan.drawings?.find((x) => x.id === body.drawing)

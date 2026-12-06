@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { BoxGeometry, Mesh, MeshStandardMaterial, Scene } from 'three'
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { inMetres, measure } from './models'
+
+/** A .glb holding one box of the given size, the way a shop's model would arrive. */
+async function boxGLB(w: number, h: number, d: number): Promise<ArrayBuffer> {
+  const scene = new Scene()
+  scene.add(new Mesh(new BoxGeometry(w, h, d), new MeshStandardMaterial()))
+  return new GLTFExporter().parseAsync(scene, { binary: true }) as Promise<ArrayBuffer>
+}
+
+describe('imported models', () => {
+  it('reads metres, centimetres and millimetres as metres', () => {
+    expect(inMetres([0.8, 0.9, 0.6])).toEqual([0.8, 0.9, 0.6])
+    expect(inMetres([220, 80, 95])).toEqual([2.2, 0.8, 0.95]) // a sofa from a centimetre tool
+    expect(inMetres([1400, 750, 700])).toEqual([1.4, 0.75, 0.7]) // a desk in millimetres
+    expect(inMetres([12, 3, 9])).toEqual([12, 3, 9]) // a whole floor in metres stays as it is
+  })
+
+  it('measures a .glb', async () => {
+    expect(await measure(await boxGLB(0.5, 0.9, 0.45))).toEqual([0.5, 0.9, 0.45])
+  })
+
+  it('refuses a file that is not a model', async () => {
+    await expect(measure(new TextEncoder().encode('<html>').buffer as ArrayBuffer)).rejects.toThrow()
+  })
+})

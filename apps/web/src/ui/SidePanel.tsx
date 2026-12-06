@@ -249,33 +249,66 @@ function StylePicker({ onPick }: { onPick: (style: RoomStyle) => void }) {
   )
 }
 
+// the furniture list and its costing load with the furniture tab, not with the app
+const Budget = lazy(() => import('./Budget'))
+const MINE = 'Mes modèles' as const
+
 function Catalog() {
-  const { placing, set, setMode, mode } = useStorePick('placing', 'set', 'setMode', 'mode')
-  const [cat, setCat] = useState(CATEGORIES[0])
+  const { placing, set, setMode, mode, design } = useStorePick('placing', 'set', 'setMode', 'mode', 'design')
+  const [cat, setCat] = useState<string>(CATEGORIES[0])
   const [q, setQ] = useState('')
-  // search matches the name in either language
-  const list = useMemo(() => CATALOG_LIST.filter((e) => (q ? `${e.name} ${t(e.name)}`.toLowerCase().includes(q.toLowerCase()) : e.category === cat)), [cat, q])
+  const models = design.models
+  // the user's own models first, then the catalogue; search matches the name in either language
+  const all = useMemo(() => [...Object.keys(models ?? {}).map((id) => CATALOG[`model:${id}`]).filter(Boolean), ...CATALOG_LIST], [models])
+  const list = useMemo(() => all.filter((e) => (q ? `${e.name} ${t(e.name)}`.toLowerCase().includes(q.toLowerCase()) : e.category === cat)), [all, cat, q])
   return (
     <div className="space-y-2">
+      <Suspense fallback={null}><Budget /></Suspense>
       <input className="input" placeholder={t('Rechercher…')} value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="flex flex-wrap gap-1">{CATEGORIES.map((c) => <button key={c} className={`btn !px-2 !py-0.5 text-xs ${cat === c && !q ? 'btn-active' : ''}`} onClick={() => { setCat(c); setQ('') }}>{t(c)}</button>)}</div>
+      <div className="flex flex-wrap gap-1">{[...CATEGORIES, MINE].map((c) => <button key={c} className={`btn !px-2 !py-0.5 text-xs ${cat === c && !q ? 'btn-active' : ''}`} onClick={() => { setCat(c); setQ('') }}>{t(c)}</button>)}</div>
+      {cat === MINE && !q && <ImportModel />}
       {placing && <div className="text-xs text-[var(--accent)]">{t('Cliquez sur un sol pour poser « {name} » (Maj = plusieurs).', { name: t(CATALOG[placing].name) })} <button className="underline" onClick={() => set({ placing: null })}>{t('annuler')}</button></div>}
-      {!q && list.length === 0 && <div className="text-xs text-[var(--muted)]">{t('Rien dans cette catégorie.')}</div>}
+      {!q && list.length === 0 && cat !== MINE && <div className="text-xs text-[var(--muted)]">{t('Rien dans cette catégorie.')}</div>}
       {q && list.length === 0 && <div className="text-xs text-[var(--muted)]">{t('Aucun meuble ne correspond à « {q} ».', { q })}</div>}
       <div className="grid grid-cols-2 gap-2">
         {list.map((e) => (
-          <button key={e.id} className={`text-left rounded-lg border p-2 bg-[var(--panel-2)] hover:border-[var(--accent)] flex items-center gap-2 ${placing === e.id ? 'border-[var(--accent)]' : 'border-[var(--line)]'}`}
-            onClick={() => { set({ placing: e.id }); if (mode === 'tour') setMode('design') }}
-            // or drag it straight onto the plan or the 3D view
-            draggable onDragStart={(ev) => { ev.dataTransfer.setData(DRAG_TYPE, e.id); ev.dataTransfer.effectAllowed = 'copy'; if (mode === 'tour') setMode('design') }}>
-            <span className="shrink-0 grid place-items-center w-11 h-11 rounded-md bg-[var(--bg)] blueprint-grid !bg-[length:8px_8px]"><TopViewIcon entry={e} size={40} /></span>
-            <span className="min-w-0">
-              <span className="block text-xs font-medium leading-tight">{t(e.name)}</span>
-              <span className="block text-[10px] text-[var(--muted)] mt-0.5">{e.size[0]}×{e.size[2]} m</span>
-            </span>
-          </button>
+          <div key={e.id} className="relative">
+            <button className={`w-full h-full text-left rounded-lg border p-2 bg-[var(--panel-2)] hover:border-[var(--accent)] flex items-center gap-2 ${placing === e.id ? 'border-[var(--accent)]' : 'border-[var(--line)]'}`}
+              onClick={() => { set({ placing: e.id }); if (mode === 'tour') setMode('design') }}
+              // or drag it straight onto the plan or the 3D view
+              draggable onDragStart={(ev) => { ev.dataTransfer.setData(DRAG_TYPE, e.id); ev.dataTransfer.effectAllowed = 'copy'; if (mode === 'tour') setMode('design') }}>
+              <span className="shrink-0 grid place-items-center w-11 h-11 rounded-md bg-[var(--bg)] blueprint-grid !bg-[length:8px_8px]"><TopViewIcon entry={e} size={40} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-medium leading-tight break-words">{t(e.name)}</span>
+                <span className="block text-[10px] text-[var(--muted)] mt-0.5">{e.size[0]}×{e.size[2]} m</span>
+              </span>
+            </button>
+            {e.glb && <button className="absolute top-1 right-1 p-0.5 rounded text-[var(--muted)] hover:text-red-300" title={t('Retirer ce modèle et ses meubles')} aria-label={t('Retirer ce modèle et ses meubles')}
+              onClick={() => useStore.getState().removeModel(e.id.slice(6))}><Trash2 size={13} /></button>}
+          </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Bring in a piece of one's own: a .glb from a shop's site, Sketchfab, Polycam or Blender. */
+function ImportModel() {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const pick = async (f?: File) => {
+    if (!f) return
+    setBusy(true); setErr('')
+    try { await useStore.getState().importModel(f) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="space-y-1">
+      <label className="btn w-full text-xs flex items-center justify-center gap-1 cursor-pointer">
+        <Upload size={13} />{busy ? t('lecture du modèle…') : t('Importer un meuble 3D (.glb)')}
+        <input type="file" accept=".glb,model/gltf-binary" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+      </label>
+      <div className="text-[10px] text-[var(--muted)]">{t('Le modèle d’un magasin, de Sketchfab, de Polycam ou de Blender ; sa taille est relevée à l’import.')}</div>
+      {err && <div className="text-[11px] text-red-300">{err}</div>}
     </div>
   )
 }

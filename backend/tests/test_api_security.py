@@ -157,3 +157,17 @@ def test_new_project_names_its_first_level_in_the_app_language(client):
     assert plan["levels"][0]["name"] == "Ground floor"
     r = client.post("/api/houses", json={"name": "Maison"}, headers={"Origin": "http://localhost:8787"})
     assert client.get(f"/api/houses/{r.json()['id']}/plan").json()["levels"][0]["name"] == "Rez-de-chaussée"
+
+
+def test_furniture_models_are_stored_under_a_fresh_name_and_served(client):
+    glb = b"glTF" + b"\x02\x00\x00\x00" + b"\x00" * 64
+    r = client.post("/api/houses/demo/models", files={"file": ("../../evil name.glb", glb, "model/gltf-binary")})
+    assert r.status_code == 200
+    rel = r.json()["file"]
+    assert rel.startswith("models/") and rel.endswith(".glb") and ".." not in rel and " " not in rel
+    assert client.get(f"/data/houses/demo/{rel}").content == glb
+
+
+@pytest.mark.parametrize(("name", "body"), [("chair.obj", b"glTF...."), ("chair.glb", b"<html>"), ("chair.glb", b"")])
+def test_only_binary_gltf_is_accepted_as_a_model(client, name, body):
+    assert client.post("/api/houses/demo/models", files={"file": (name, body)}).status_code == 400

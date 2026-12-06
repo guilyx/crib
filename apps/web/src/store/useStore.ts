@@ -6,7 +6,7 @@ import { connectLive, type Live, type LiveMessage } from '../lib/live'
 import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { snapToWall, snaps } from '../lib/snap'
-import { CATALOG } from '../lib/catalog'
+import { CATALOG, syncModels } from '../lib/catalog'
 import { t } from '../lib/i18n'
 import { decodeShare, sharedIn } from '../lib/share'
 import { drawStair, stairwell } from '../lib/stairs'
@@ -151,6 +151,11 @@ interface State {
   /** A project exported as .json (plan + design), from this or another machine, or a room
    *  scanned with an iPhone (Apple RoomPlan export). */
   importProject: (file: Blob) => Promise<string>
+  /** A furniture model of one's own (.glb): measured, stored with the project, added to the
+   *  catalogue, and picked up for placing. Returns its catalogue id. */
+  importModel: (file: File) => Promise<string>
+  /** Drop an imported model and every piece made from it, in one undo step. */
+  removeModel: (id: string) => void
   /** Lay furniture out by room type, in one room or every empty room of the level: one undo step. */
   furnish: (roomId?: string) => Promise<{ added: number; skipped: string[] }>
   /** A new project holding a copy of `data` (an imported file, a share link). */
@@ -719,6 +724,21 @@ export const useStore = create<State>((set, get) => {
       const items = scan.items.map((i): DesignItem => ({ ...i, id: uid(), level: plan.levels[0].id }))
       return get().addProject({ plan, design: { ...EMPTY, items } })
     },
+    importModel: async (file) => {
+      const houseId = get().houseId
+      if (!houseId) throw new Error('no project open')
+      const { measure } = await import('../lib/models')
+      const size = await measure(await file.arrayBuffer())
+      const { file: rel } = await api.uploadModel(houseId, file)
+      const id = uid()
+      commit((d) => { (d.models ??= {})[id] = { name: file.name.replace(/\.glb$/i, ''), file: rel, size } })
+      set({ placing: `model:${id}` })
+      return `model:${id}`
+    },
+    removeModel: (id) => commit((d) => {
+      if (d.models) delete d.models[id]
+      d.items = d.items.filter((i) => i.catalog !== `model:${id}`)
+    }),
     furnish: async (roomId) => {
       const { furnishLevel, furnishRoom } = await import('../lib/layout')
       const { plan, design, levelId } = get()
@@ -838,6 +858,10 @@ export const useStore = create<State>((set, get) => {
     },
   }
 })
+
+// imported models live in the design but are looked up in the catalogue: keep the two in step,
+// whatever changed the design (opening a project, undo, a peer's edit)
+useStore.subscribe((s, prev) => { if (s.design.models !== prev.design.models) syncModels(s.design.models) })
 
 /** Nudge a point out of any furniture footprint so the visitor never spawns inside a sofa. */
 export function freeSpot(design: Design, levelId: string, p: [number, number]): [number, number] {

@@ -243,6 +243,15 @@ const EN: Record<string, string> = {
   'Meubler cette pièce': 'Furnish this room', 'Meubler les pièces vides': 'Furnish the empty rooms',
   '{n} meubles posés.': '{n} pieces placed.', 'Pas la place pour : {list}.': 'No room for: {list}.',
   'Rien n’a trouvé sa place ici.': 'Nothing found a place here.', 'Toutes les pièces ont déjà des meubles.': 'Every room already has furniture.',
+  // furniture
+  'Mes modèles': 'My models', 'Importer un meuble 3D (.glb)': 'Import a 3D piece (.glb)', 'lecture du modèle…': 'reading the model…',
+  'Le modèle d’un magasin, de Sketchfab, de Polycam ou de Blender ; sa taille est relevée à l’import.': 'A model from a shop, Sketchfab, Polycam or Blender; its size is measured on import.',
+  'Retirer ce modèle et ses meubles': 'Remove this model and its pieces', 'Budget': 'Budget',
+  'Prix catalogue indicatifs : mettez le vôtre et le lien d’achat dans l’inspecteur du meuble.': 'Catalogue prices are estimates: put in your own, and where to buy it, in the piece’s inspector.',
+  'Prix (€)': 'Price (€)', 'Lien d’achat': 'Where to buy', 'Ouvrir': 'Open',
+  'Lit bébé': 'Baby cot', 'Lit superposé': 'Bunk bed', 'Canapé d’angle': 'Corner sofa', 'Pouf': 'Pouf', 'Console': 'Console table',
+  'Meuble à chaussures': 'Shoe cabinet', 'Banc d’entrée': 'Hall bench', 'Porte-manteau': 'Coat stand', 'Tabouret de bar': 'Bar stool',
+  'Lave-vaisselle': 'Dishwasher', 'Colonne four': 'Oven tower', 'Sèche-linge': 'Tumble dryer',
 }
 
 const KEY = 'crib:lang'

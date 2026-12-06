@@ -133,7 +133,17 @@ export interface Design {
   addedWalls: AddedWall[]
   openings: Record<string, OpeningEdit>
   addedOpenings: AddedOpening[]
+  /** furniture models brought in by the user (.glb), by id; items use them as catalog `model:<id>` */
+  models?: Record<string, ModelEntry>
   savedAt?: number
+}
+
+export interface ModelEntry {
+  name: string
+  /** project-relative path of the .glb */
+  file: string
+  /** width, height, depth in metres, measured when imported */
+  size: [number, number, number]
 }
 
 // ---- API shapes ------------------------------------------------------------------------

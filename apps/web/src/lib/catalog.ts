@@ -13,7 +13,7 @@ export type Part = {
   tint?: boolean // takes the item colour
   rough?: number
 }
-export type Category = 'Chambre' | 'Salon' | 'Salle à manger' | 'Cuisine' | 'Salle de bain' | 'Rangement' | 'Bureau' | 'Déco' | 'Extérieur' | 'Technique'
+export type Category = 'Chambre' | 'Salon' | 'Salle à manger' | 'Cuisine' | 'Salle de bain' | 'Rangement' | 'Bureau' | 'Déco' | 'Extérieur' | 'Technique' | 'Mes modèles'
 export interface CatalogEntry {
   id: string
   name: string
@@ -21,6 +21,8 @@ export interface CatalogEntry {
   size: [number, number, number] // w,h,d footprint for placement/snapping
   color: string
   parts: Part[]
+  /** an imported model (project-relative .glb), drawn instead of the parts once it has loaded */
+  glb?: string
 }
 
 const box = (pos: Part['pos'], size: Part['size'], opts: Partial<Part> = {}): Part => ({ kind: 'box', pos, size, ...opts })
@@ -140,6 +142,32 @@ export const CATALOG_LIST: CatalogEntry[] = [
   { id: 'planter', name: 'Jardinière', category: 'Extérieur', size: [0.8, 0.5, 0.35], color: '#b5623a', parts: [box([0, 0.2, 0], [0.8, 0.4, 0.35], { tint: true }), box([0, 0.5, 0], [0.7, 0.3, 0.3], { color: '#3f8a3f', rough: 1 })] },
   { id: 'boiler', name: 'Chaudière', category: 'Technique', size: [0.6, 0.9, 0.5], color: '#e0e0e0', parts: [box([0, 1.2, 0], [0.6, 0.9, 0.5], { tint: true, mat: 'gloss' })] },
   { id: 'shelving', name: 'Étagère métal', category: 'Rangement', size: [0.9, 1.8, 0.4], color: '#8c8c8c', parts: [...[0.05, 0.5, 0.95, 1.4, 1.8].map((y) => box([0, y, 0], [0.9, 0.03, 0.4], { tint: true, mat: 'metal' })), ...legs(0.9, 0.4, 1.8, 0.015, '#666')] },
+  // more of what a home holds
+  {
+    id: 'cot', name: 'Lit bébé', category: 'Chambre', size: [0.66, 0.9, 1.26], color: '#e9e1d3',
+    parts: [box([0, 0.3, 0], [0.6, 0.12, 1.2], { color: '#f4f4f4', mat: 'fabric' }), ...[-0.31, 0.31].map((x) => box([x, 0.45, 0], [0.04, 0.9, 1.26], { tint: true, mat: 'wood' })),
+      ...[-0.61, 0.61].flatMap((z) => [box([0, 0.86, z], [0.62, 0.05, 0.04], { tint: true, mat: 'wood' }), ...[-0.2, -0.1, 0, 0.1, 0.2].map((x) => cyl([x, 0.58, z], [0.012, 0.56, 0.012], { tint: true, mat: 'wood' }))])],
+  },
+  {
+    id: 'bunk_bed', name: 'Lit superposé', category: 'Chambre', size: [0.97, 1.6, 2.06], color: '#c9d3e3',
+    parts: [...[0.25, 1.25].flatMap((y) => [box([0, y, 0], [0.97, 0.08, 2.06], { color: '#b08a5e', mat: 'wood' }), box([0, y + 0.1, 0], [0.9, 0.14, 1.98], { tint: true, rough: 1, mat: 'fabric' })]),
+      ...legs(0.97, 2.06, 1.6, 0.035, '#b08a5e'), box([0.45, 0.9, 0.7], [0.04, 1.4, 0.4], { color: '#b08a5e', mat: 'wood' })],
+  },
+  {
+    id: 'sofa_corner', name: 'Canapé d’angle', category: 'Salon', size: [2.6, 0.8, 1.8], color: '#6b6f78',
+    parts: [box([0, 0.2, -0.425], [2.6, 0.4, 0.95], { tint: true, mat: 'fabric' }), box([0.875, 0.2, 0.425], [0.85, 0.4, 0.95], { tint: true, mat: 'fabric' }),
+      box([0, 0.55, -0.775], [2.6, 0.5, 0.25], { tint: true, mat: 'fabric' }), box([-1.2, 0.4, -0.425], [0.2, 0.3, 0.95], { tint: true, mat: 'fabric' }),
+      box([-0.3, 0.46, -0.36], [1.6, 0.12, 0.6], { tint: true, rough: 1, mat: 'fabric' }), box([0.875, 0.46, 0.2], [0.75, 0.12, 1.3], { tint: true, rough: 1, mat: 'fabric' })],
+  },
+  { id: 'pouf', name: 'Pouf', category: 'Salon', size: [0.45, 0.42, 0.45], color: '#c58f5a', parts: [cyl([0, 0.21, 0], [0.225, 0.42, 0.225], { tint: true, rough: 1, mat: 'fabric' })] },
+  { id: 'console', name: 'Console', category: 'Rangement', size: [1.0, 0.8, 0.35], color: '#8a6a4a', parts: [box([0, 0.78, 0], [1.0, 0.04, 0.35], { tint: true, mat: 'wood' }), box([0, 0.15, 0], [0.96, 0.02, 0.31], { tint: true, mat: 'wood' }), ...legs(1.0, 0.35, 0.76, 0.02, '#2b2b2b', 'metal')] },
+  cabinet('shoe_cabinet', 'Meuble à chaussures', 'Rangement', 0.8, 1.0, 0.3, '#e8e2d6', 2),
+  { id: 'bench', name: 'Banc d’entrée', category: 'Rangement', size: [1.0, 0.45, 0.35], color: '#a9855e', parts: [box([0, 0.43, 0], [1.0, 0.04, 0.35], { tint: true, mat: 'wood' }), box([0, 0.12, 0], [0.96, 0.02, 0.31], { tint: true, mat: 'wood' }), ...legs(1.0, 0.35, 0.41, 0.02)] },
+  { id: 'coat_rack', name: 'Porte-manteau', category: 'Rangement', size: [0.5, 1.8, 0.5], color: '#3a2a1a', parts: [cyl([0, 0.02, 0], [0.22, 0.04, 0.22], { tint: true, mat: 'wood' }), cyl([0, 0.9, 0], [0.025, 1.8, 0.025], { tint: true, mat: 'wood' }), box([0, 1.7, 0], [0.4, 0.03, 0.03], { tint: true, mat: 'wood' }), box([0, 1.7, 0], [0.03, 0.03, 0.4], { tint: true, mat: 'wood' })] },
+  { id: 'bar_stool', name: 'Tabouret de bar', category: 'Cuisine', size: [0.4, 0.75, 0.4], color: '#2b2b2b', parts: [cyl([0, 0.73, 0], [0.18, 0.05, 0.18], { tint: true, mat: 'fabric' }), cyl([0, 0.36, 0], [0.025, 0.7, 0.025], { color: '#9a9a9a', mat: 'metal' }), cyl([0, 0.01, 0], [0.2, 0.02, 0.2], { color: '#9a9a9a', mat: 'metal' })] },
+  { id: 'dishwasher', name: 'Lave-vaisselle', category: 'Cuisine', size: [0.6, 0.85, 0.6], color: '#f2f2f2', parts: [box([0, 0.425, 0], [0.6, 0.85, 0.6], { tint: true, mat: 'gloss' }), box([0, 0.78, 0.305], [0.56, 0.06, 0.01], { color: '#2b2b2b', mat: 'screen' })] },
+  { id: 'oven_tower', name: 'Colonne four', category: 'Cuisine', size: [0.6, 2.1, 0.6], color: '#e8e8e8', parts: [box([0, 1.05, 0], [0.6, 2.1, 0.6], { tint: true, mat: 'wood' }), box([0, 1.0, 0.305], [0.56, 0.58, 0.01], { color: '#1a1a1a', mat: 'glass' }), box([0, 1.45, 0.305], [0.56, 0.38, 0.01], { color: '#1a1a1a', mat: 'glass' })] },
+  { id: 'dryer', name: 'Sèche-linge', category: 'Technique', size: [0.6, 0.85, 0.6], color: '#f2f2f2', parts: [box([0, 0.425, 0], [0.6, 0.85, 0.6], { tint: true, mat: 'gloss' }), cyl([0, 0.45, 0.305], [0.18, 0.01, 0.18], { color: '#9aa3ad', mat: 'glass' })] },
 ]
 
 export const CATALOG: Record<string, CatalogEntry> = Object.fromEntries(CATALOG_LIST.map((e) => [e.id, e]))
@@ -147,3 +175,12 @@ export const CATEGORIES: Category[] = [...new Set(CATALOG_LIST.map((e) => e.cate
 
 /** dataTransfer type of a catalogue entry dragged onto the plan or the 3D view */
 export const DRAG_TYPE = 'application/x-crib-catalog'
+
+/** Imported models join the catalogue as `model:<id>`, so every check, list, layout and export
+ *  treats them like any other piece; the parts are a box of the model's size until it loads. */
+export function syncModels(models: Record<string, { name: string; file: string; size: [number, number, number] }> = {}) {
+  for (const k of Object.keys(CATALOG)) if (k.startsWith('model:') && !models[k.slice(6)]) delete CATALOG[k]
+  for (const [id, m] of Object.entries(models)) {
+    CATALOG[`model:${id}`] = { id: `model:${id}`, name: m.name, category: 'Mes modèles', size: m.size, color: '#a7adb7', glb: m.file, parts: [box([0, m.size[1] / 2, 0], m.size, { tint: true })] }
+  }
+}

@@ -69,6 +69,15 @@ describe('projects kept in the browser', () => {
     await expect(api.vectorize(id, { drawing: 'nope', metresPerPx: 0.01, origin: [0, 0] })).rejects.toThrow(/not found/)
   })
 
+  it('keeps furniture models as files, and only real .glb ones', async () => {
+    const api = createLocalApi(memoryKV())
+    const { id } = await api.createHouse({ name: 'M' })
+    await expect(api.uploadModel(id, new File(['<html>'], 'x.glb'))).rejects.toThrow(/glb/)
+    const { file } = await api.uploadModel(id, new File([new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0])], 'chair.glb'))
+    expect(file).toMatch(/^models\/[a-z0-9]+\.glb$/)
+    expect(localFileUrl(id, file)).toMatch(/^blob:/)
+  })
+
   it('says plainly what needs the server', async () => {
     const api = createLocalApi(memoryKV())
     expect(await api.scenes()).toEqual([])

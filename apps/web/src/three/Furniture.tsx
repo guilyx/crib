@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Gizmo } from './Gizmo'
 import { issuesOf, useStore } from '../store/useStore'
@@ -6,6 +6,9 @@ import { CATALOG, DRAG_TYPE, type CatalogEntry, type Material } from '../lib/cat
 import type { DesignItem } from '../lib/types'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { boxGeometry, mergeAll } from '../lib/merge'
+import { dataUrl } from '../lib/api'
+
+const ImportedModel = lazy(() => import('./Model'))
 
 const matCache = new Map<string, THREE.Material>()
 /** see-through parts (rgba colours): one shared material instead of a new one per part per render */
@@ -109,6 +112,7 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
   const tool = useStore((s) => s.tool)
   const select = useStore((s) => s.select)
   const updateItem = useStore((s) => s.updateItem)
+  const houseId = useStore((s) => s.houseId)
   const entry = CATALOG[item.catalog]
   const ref = useRef<THREE.Group>(null)
   const outline = useMemo(() => new THREE.MeshBasicMaterial({ color: '#f5b942', wireframe: true }), [])
@@ -132,7 +136,9 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
   return (
     <>
       <group ref={ref} position={item.position} rotation={[0, item.rotationY, 0]} scale={item.scale} onClick={onClick}>
-        <CatalogModel entry={entry} color={item.color} />
+        {entry.glb && houseId
+          ? <Suspense fallback={<CatalogModel entry={entry} color={item.color} />}><ImportedModel url={dataUrl(houseId, entry.glb)} size={entry.size} fallback={<CatalogModel entry={entry} color={item.color} />} /></Suspense>
+          : <CatalogModel entry={entry} color={item.color} />}
         {(selected || (bad && mode !== 'tour')) && (
           <mesh position={[0, entry.size[1] / 2, 0]} material={bad ? warn : outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
         )}

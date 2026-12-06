@@ -29,6 +29,12 @@ const server = {
     for (const f of files) fd.append('files', f)
     return j<{ saved: { id: string; name: string; file: string }[] }>(`/api/houses/${id}/drawings`, { method: 'POST', body: fd })
   },
+  /** A piece of furniture of one's own, as a .glb: stored with the project, under a fresh name. */
+  uploadModel: (id: string, file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return j<{ file: string }>(`/api/houses/${id}/models`, { method: 'POST', body: fd })
+  },
   scenes: (id: string) => j<SceneMeta[]>(`/api/houses/${id}/scenes`),
   deleteScene: (id: string, name: string) => j(`/api/houses/${id}/scenes/${name}`, { method: 'DELETE' }),
   media: (id: string) => j<MediaBatch[]>(`/api/houses/${id}/media`),
