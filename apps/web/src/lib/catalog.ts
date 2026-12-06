@@ -144,3 +144,6 @@ export const CATALOG_LIST: CatalogEntry[] = [
 
 export const CATALOG: Record<string, CatalogEntry> = Object.fromEntries(CATALOG_LIST.map((e) => [e.id, e]))
 export const CATEGORIES: Category[] = [...new Set(CATALOG_LIST.map((e) => e.category))]
+
+/** dataTransfer type of a catalogue entry dragged onto the plan or the 3D view */
+export const DRAG_TYPE = 'application/x-crib-catalog'

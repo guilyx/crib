@@ -1,10 +1,10 @@
-import { memo, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Gizmo } from './Gizmo'
-import { useStore } from '../store/useStore'
-import { CATALOG, type CatalogEntry, type Material } from '../lib/catalog'
+import { issuesOf, useStore } from '../store/useStore'
+import { CATALOG, DRAG_TYPE, type CatalogEntry, type Material } from '../lib/catalog'
 import type { DesignItem } from '../lib/types'
-import type { ThreeEvent } from '@react-three/fiber'
+import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { boxGeometry, mergeAll } from '../lib/merge'
 
 const matCache = new Map<string, THREE.Material>()
@@ -101,7 +101,10 @@ export function CatalogModel({ entry, color }: { entry: CatalogEntry; color?: st
 /** Memoised: an item re-renders only when its own record changes (the store shares unchanged
  *  items between edits), not when any other item on the floor moves. */
 const Item = memo(function Item({ item }: { item: DesignItem }) {
-  const selected = useStore((s) => s.selectedId === item.id)
+  // cheap per item: no lookup over the whole design, the item is here so it exists
+  const selected = useStore((s) => s.selectedId === item.id || (s.multi.includes(item.id) && s.multi.includes(s.selectedId ?? '')))
+  const primary = useStore((s) => s.selectedId === item.id)
+  const bad = useStore((s) => issuesOf(s).has(item.id))
   const mode = useStore((s) => s.mode)
   const tool = useStore((s) => s.tool)
   const select = useStore((s) => s.select)
@@ -109,12 +112,14 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
   const entry = CATALOG[item.catalog]
   const ref = useRef<THREE.Group>(null)
   const outline = useMemo(() => new THREE.MeshBasicMaterial({ color: '#f5b942', wireframe: true }), [])
+  const warn = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ef4444', wireframe: true }), [])
   if (!entry) return null
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (mode === 'tour') return
     e.stopPropagation()
-    select(item.id)
+    if (e.shiftKey || e.ctrlKey || e.metaKey) useStore.getState().toggleSelect(item.id)
+    else select(item.id)
   }
   const commit = () => {
     const g = ref.current
@@ -122,13 +127,14 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
     updateItem(item.id, { position: [g.position.x, g.position.y, g.position.z], rotationY: g.rotation.y, scale: [g.scale.x, g.scale.y, g.scale.z] })
     useStore.getState().endGesture() // each handle drag is its own undo step
   }
-  const gizmo = selected && mode === 'design' && (tool === 'translate' || tool === 'rotate' || tool === 'scale')
+  // the handles act on one piece: the one picked last
+  const gizmo = primary && mode === 'design' && (tool === 'translate' || tool === 'rotate' || tool === 'scale')
   return (
     <>
       <group ref={ref} position={item.position} rotation={[0, item.rotationY, 0]} scale={item.scale} onClick={onClick}>
         <CatalogModel entry={entry} color={item.color} />
-        {selected && (
-          <mesh position={[0, entry.size[1] / 2, 0]} material={outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
+        {(selected || (bad && mode !== 'tour')) && (
+          <mesh position={[0, entry.size[1] / 2, 0]} material={bad ? warn : outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
         )}
       </group>
       {gizmo && <Gizmo object={ref.current} mode={tool} onCommit={commit} showY={tool !== 'translate'} />}
@@ -152,10 +158,28 @@ export function Furniture() {
   return <>{visible.map((it) => <Item key={it.id} item={it} />)}</>
 }
 
-/** Ghost preview following the cursor while placing */
-export function PlacingGhost() {
-  const placing = useStore((s) => s.placing)
-  const entry = placing ? CATALOG[placing] : null
-  if (!entry) return null
+/** Furniture dragged from the catalogue lands where it is dropped, on the current level's floor,
+ *  backed against a wall when one is near (as a click-placed piece would be). */
+export function CatalogDrop() {
+  const { gl, camera } = useThree()
+  useEffect(() => {
+    const el = gl.domElement
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3()
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }
+    const drop = (e: DragEvent) => {
+      const id = e.dataTransfer?.getData(DRAG_TYPE)
+      const st = useStore.getState()
+      const level = st.plan?.levels.find((l) => l.id === st.levelId)
+      if (!id || !CATALOG[id] || !level || st.mode === 'tour') return
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -level.elevation), hit)) st.addItem(id, [hit.x, level.elevation, hit.z])
+    }
+    el.addEventListener('dragover', over)
+    el.addEventListener('drop', drop)
+    return () => { el.removeEventListener('dragover', over); el.removeEventListener('drop', drop) }
+  }, [gl, camera])
   return null
 }

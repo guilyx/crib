@@ -4,8 +4,8 @@ import { t, tk, useLang } from '../lib/i18n'
 
 const GROUPS: { title: string; keys: [string, string][] }[] = [
   { title: tk('Modes'), keys: [['1', tk('Visite')], ['2', tk('Design')], ['3', tk('Plan')], ['4', tk('Capture')]] },
-  { title: tk('Dessiner'), keys: [['P', tk('Pièce : glissez un rectangle')], ['W', tk('Mur : cliquez deux points')], ['O', tk('Ouverture : cliquez sur un mur')], ['M', tk('Mesurer')], ['V', tk('Sélection')]] },
-  { title: tk('Meubles'), keys: [['G', tk('Déplacer')], ['R', tk('Tourner')], ['S', tk('Échelle')], ['Ctrl D', tk('Dupliquer')], ['Ctrl C / Ctrl V', tk('Copier / coller')], [tk('Suppr'), tk('Supprimer')]] },
+  { title: tk('Dessiner'), keys: [['P', tk('Pièce : glissez un rectangle')], ['W', tk('Mur : cliquez deux points')], ['O', tk('Ouverture : cliquez sur un mur')], ['E', tk('Escalier : glissez la volée')], ['M', tk('Mesurer')], ['V', tk('Sélection')]] },
+  { title: tk('Meubles'), keys: [['G', tk('Déplacer')], ['R', tk('Tourner')], ['S', tk('Échelle')], ['Ctrl D', tk('Dupliquer')], ['Ctrl C / Ctrl V', tk('Copier / coller')], [tk('Suppr'), tk('Supprimer')], [tk('Maj') + ' ' + tk('clic'), tk('Sélection multiple')], ['Ctrl A', tk('Tout sélectionner')], ['← ↑ → ↓', tk('Décaler de 5 cm (Maj 50 cm, Alt 1 cm)')], ['[ / ]', tk('Tourner de 15° (Maj 90°)')]] },
   { title: tk('Visite'), keys: [['W A S D / Z Q S D', tk('Marcher')], [tk('Maj'), tk('Courir')], ['F', tk('Vol libre (E/Q monter, descendre)')], [tk('Échap'), tk('Libérer la souris')]] },
   { title: tk('Projet'), keys: [['Ctrl Z', tk('Annuler l’action')], ['Ctrl Y / Ctrl Maj Z', tk('Rétablir')], ['Ctrl S', tk('Enregistrer')], ['?', tk('Cette aide')]] },
 ]

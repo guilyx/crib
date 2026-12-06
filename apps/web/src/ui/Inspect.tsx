@@ -1,0 +1,132 @@
+// The selection panel for furniture and stairs: one piece with its exact sizes and what is wrong
+// with where it stands, several pieces with the tools to line them up, a flight with its numbers.
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, Copy, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
+import { issuesOf, selectedItems, useStore, useStorePick } from '../store/useStore'
+import { CATALOG } from '../lib/catalog'
+import { align, distribute, rotateGroup, type Edge } from '../lib/arrange'
+import { comfortable } from '../lib/stairs'
+import type { Issue } from '../lib/clearance'
+import type { DesignItem } from '../lib/types'
+import { t, tk } from '../lib/i18n'
+
+const nameOf = (it?: DesignItem) => (it ? it.name ?? (CATALOG[it.catalog] ? t(CATALOG[it.catalog].name) : it.catalog) : '')
+const NONE: Issue[] = []
+const deg = (r: number) => Math.round((r * 180) / Math.PI)
+
+function Issues({ list }: { list: Issue[] }) {
+  const items = useStore((s) => s.design.items)
+  if (!list.length) return null
+  const say = (i: Issue) => i.kind === 'overlap' ? t('Empiète sur « {name} »', { name: nameOf(items.find((x) => x.id === i.other)) })
+    : i.kind === 'wall' ? t('Traverse un mur') : t('Gêne le passage d’une porte')
+  return (
+    <div className="rounded-lg border border-red-900/70 bg-red-950/30 p-2 text-xs space-y-1" role="status">
+      {list.map((i, n) => <div key={n} className="flex items-center gap-1.5 text-red-300"><TriangleAlert size={13} className="shrink-0" />{say(i)}</div>)}
+    </div>
+  )
+}
+
+export function ItemInspector({ item }: { item: DesignItem }) {
+  const { updateItem, removeItem, duplicateItem, plan, setTool, tool } = useStorePick('updateItem', 'removeItem', 'duplicateItem', 'plan', 'setTool', 'tool')
+  const issues = useStore((s) => issuesOf(s).get(item.id)) ?? NONE
+  const e = CATALOG[item.catalog]
+  const num = (v: number) => Math.round(v * 100) / 100
+  // sizes in centimetres, what a tape measure and a shop listing give
+  const size = (k: 0 | 1 | 2) => Math.round((e?.size[k] ?? 1) * item.scale[k] * 100)
+  const setSize = (k: 0 | 1 | 2, cm: number) => {
+    if (!e || !(cm > 0)) return
+    const s = [...item.scale] as DesignItem['scale']
+    s[k] = cm / 100 / e.size[k]
+    updateItem(item.id, { scale: s })
+  }
+  return (
+    <div className="space-y-3">
+      <input className="input" aria-label={t('Nom')} value={nameOf(item)} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} />
+      <Issues list={issues} />
+      <div className="flex gap-1">{(['translate', 'rotate', 'scale'] as const).map((x) => <button key={x} className={`btn flex-1 text-xs ${tool === x ? 'btn-active' : ''}`} onClick={() => setTool(x)}>{x === 'translate' ? t('Déplacer') : x === 'rotate' ? t('Tourner') : t('Échelle')}</button>)}</div>
+      <div className="grid grid-cols-3 gap-1 text-xs">
+        {(['x', 'y', 'z'] as const).map((ax, i) => (
+          <label key={ax} className="flex flex-col"><span className="label">{ax} (m)</span><input className="input" type="number" step={0.05} value={num(item.position[i])} onChange={(ev) => { const p = [...item.position] as DesignItem['position']; p[i] = +ev.target.value; updateItem(item.id, { position: p }) }} /></label>
+        ))}
+        {e && ([[0, t('Largeur')], [2, t('Profondeur')], [1, t('Hauteur')]] as const).map(([k, label]) => (
+          <label key={k} className="flex flex-col"><span className="label">{label} (cm)</span><input className="input" type="number" min={1} step={1} value={size(k)} onChange={(ev) => setSize(k, +ev.target.value)} /></label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Rotation')}</span>
+        <input type="range" min={-180} max={180} step={5} value={deg(item.rotationY)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} className="flex-1" />
+        <input className="input !w-16" type="number" step={1} aria-label={t('Rotation')} value={deg(item.rotationY)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} /></label>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Couleur')}</span><input type="color" value={item.color ?? e?.color ?? '#888888'} onChange={(ev) => updateItem(item.id, { color: ev.target.value })} className="h-7 w-10 bg-transparent" />
+        {item.color && <button className="btn !py-0.5 text-xs" onClick={() => updateItem(item.id, { color: undefined })}>{t('défaut')}</button>}
+        {item.scale.some((v) => v !== 1) && <button className="btn !py-0.5 text-xs ml-auto" onClick={() => updateItem(item.id, { scale: [1, 1, 1] })}>{t('Taille d’origine')}</button>}</div>
+      <div className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Niveau')}</span>
+        <select className="input" value={item.level} onChange={(ev) => { const l = plan?.levels.find((x) => x.id === ev.target.value); if (l) updateItem(item.id, { level: l.id, position: [item.position[0], l.elevation, item.position[2]] }) }}>
+          {plan?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select></div>
+      <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>{t('Aligner contre le mur le plus proche')}</button>
+      <div className="flex gap-1">
+        <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />{t('Dupliquer')}</button>
+        <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeItem(item.id)}><Trash2 size={14} />{t('Supprimer')}</button>
+      </div>
+    </div>
+  )
+}
+
+const ALIGN: [0 | 1, Edge, React.ReactNode, string][] = [
+  [0, 'start', <AlignStartVertical size={15} />, tk('Aligner à gauche')], [0, 'center', <AlignCenterVertical size={15} />, tk('Centrer horizontalement')], [0, 'end', <AlignEndVertical size={15} />, tk('Aligner à droite')],
+  [1, 'start', <AlignStartHorizontal size={15} />, tk('Aligner en haut')], [1, 'center', <AlignCenterHorizontal size={15} />, tk('Centrer verticalement')], [1, 'end', <AlignEndHorizontal size={15} />, tk('Aligner en bas')],
+]
+
+/** Several pieces: line them up, space them out, turn them together. */
+export function GroupInspector() {
+  const ids = useStore(useShallow(selectedItems))
+  const items = useStore((s) => s.design.items)
+  const issues = useStore(issuesOf)
+  const picked = items.filter((i) => ids.includes(i.id))
+  const st = useStore.getState()
+  const clashes = picked.filter((i) => issues.has(i.id)).length
+  const icon = 'btn !px-0 h-8 grid place-items-center'
+  return (
+    <div className="space-y-3">
+      <div className="font-medium">{t('{n} meubles sélectionnés', { n: picked.length })}</div>
+      {clashes > 0 && <div className="text-xs text-red-300 flex items-center gap-1.5"><TriangleAlert size={13} />{t('{n} mal placé(s) : sélectionnez-les un par un pour voir pourquoi', { n: clashes })}</div>}
+      <div className="label">{t('Aligner')}</div>
+      <div className="grid grid-cols-6 gap-1">
+        {ALIGN.map(([axis, edge, ic, title]) => <button key={title} className={icon} title={t(title)} aria-label={t(title)} onClick={() => st.updateItems(align(picked, axis, edge))}>{ic}</button>)}
+      </div>
+      <div className="grid grid-cols-2 gap-1">
+        <button className="btn text-xs flex items-center justify-center gap-1" disabled={picked.length < 3} onClick={() => st.updateItems(distribute(picked, 0))}><AlignHorizontalDistributeCenter size={14} />{t('Espacer en largeur')}</button>
+        <button className="btn text-xs flex items-center justify-center gap-1" disabled={picked.length < 3} onClick={() => st.updateItems(distribute(picked, 1))}><AlignVerticalDistributeCenter size={14} />{t('Espacer en hauteur')}</button>
+        <button className="btn text-xs flex items-center justify-center gap-1" onClick={() => st.updateItems(rotateGroup(picked, Math.PI / 2))}><RotateCcw size={14} />{t('90° à gauche')}</button>
+        <button className="btn text-xs flex items-center justify-center gap-1" onClick={() => st.updateItems(rotateGroup(picked, -Math.PI / 2))}><RotateCw size={14} />{t('90° à droite')}</button>
+      </div>
+      <div className="flex gap-1">
+        <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => st.duplicateItems(ids)}><Copy size={14} />{t('Dupliquer')}</button>
+        <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => st.removeItems(ids)}><Trash2 size={14} />{t('Supprimer')}</button>
+      </div>
+      <div className="text-[11px] text-[var(--muted)]">{t('Flèches : décaler · [ et ] : tourner · Maj+clic : ajouter ou retirer')}</div>
+    </div>
+  )
+}
+
+export function StairInspector({ id }: { id: string }) {
+  const s = useStore((st) => st.plan?.levels.flatMap((l) => l.stairs ?? []).find((x) => x.id === id))
+  if (!s) return null
+  const cm = (v: number) => (v * 100).toFixed(1)
+  const ok = comfortable(s)
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="font-medium text-sm">{t('Escalier droit')}</div>
+      <div className="grid grid-cols-2 gap-y-1">
+        <span className="text-[var(--muted)]">{t('Marches')}</span><span>{s.steps}</span>
+        <span className="text-[var(--muted)]">{t('Hauteur de marche')}</span><span>{cm(s.rise)} cm</span>
+        <span className="text-[var(--muted)]">{t('Giron')}</span><span>{cm(s.run)} cm</span>
+        <span className="text-[var(--muted)]">{t('Largeur')}</span><span>{cm(s.width)} cm</span>
+      </div>
+      <div className={ok ? 'text-[var(--accent-2)]' : 'text-amber-300'}>
+        {ok ? t('Confortable : 2 hauteurs + 1 giron = {v} cm', { v: cm(2 * s.rise + s.run) })
+          : t('Peu confortable : 2 hauteurs + 1 giron = {v} cm, visez 60 à 65 (allongez ou raccourcissez la volée)', { v: cm(2 * s.rise + s.run) })}
+      </div>
+      <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => useStore.getState().removeStair(id)}><Trash2 size={14} />{t('Supprimer l’escalier')}</button>
+    </div>
+  )
+}

@@ -3,7 +3,8 @@ import { TopBar } from './ui/TopBar'
 import { SidePanel } from './ui/SidePanel'
 import { PlanView } from './ui/PlanView'
 import { Joystick } from './ui/Joystick'
-import { useStore, useStorePick } from './store/useStore'
+import { selectedItems, useStore, useStorePick, type Tool } from './store/useStore'
+import { nudge, rotateGroup } from './lib/arrange'
 import { t, useLang } from './lib/i18n'
 import { CATALOG } from './lib/catalog'
 import { RenderHud } from './ui/RenderHud'
@@ -34,7 +35,7 @@ function ProjectsHost() {
 
 export default function App() {
   useLang()
-  const { init, error, mode, plan, pointerLocked, selectedId, removeItem, duplicateItem, undo, redo, setTool, placing, panelOpen, demo, houses } = useStorePick('init', 'error', 'mode', 'plan', 'pointerLocked', 'selectedId', 'removeItem', 'duplicateItem', 'undo', 'redo', 'setTool', 'placing', 'panelOpen', 'demo', 'houses')
+  const { init, error, mode, plan, pointerLocked, undo, redo, setTool, placing, panelOpen, demo, houses } = useStorePick('init', 'error', 'mode', 'plan', 'pointerLocked', 'undo', 'redo', 'setTool', 'placing', 'panelOpen', 'demo', 'houses')
   const isTouch = 'ontouchstart' in window
   useEffect(() => {
     void init()
@@ -46,41 +47,50 @@ export default function App() {
       const tag = (e.target as HTMLElement)?.tagName
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
       const s = useStore.getState()
+      const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
+      const sel = selectedItems(s)
+      const picked = () => s.design.items.filter((i) => sel.includes(i.id))
+      const editing = s.mode === 'design' || s.mode === 'plan'
       if (e.key === '?') { useStore.setState({ shortcutsOpen: !s.shortcutsOpen }); return }
-      if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null, shortcutsOpen: false }); if (document.pointerLockElement) document.exitPointerLock() }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) { e.preventDefault(); duplicateItem(selectedId) }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void s.save() }
+      if (e.key === 'Escape') { useStore.setState({ placing: null, selectedId: null, multi: [], shortcutsOpen: false }); if (document.pointerLockElement) document.exitPointerLock() }
+      if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
+      if (mod && key === 'y') { e.preventDefault(); redo() }
+      if (mod && key === 's') { e.preventDefault(); void s.save() }
       // furniture only: text selections and other objects keep the browser's own copy
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selectedId && s.design.items.some((i) => i.id === selectedId)) { e.preventDefault(); s.copyItem(selectedId) }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && s.mode !== 'capture') { if (s.pasteItem()) e.preventDefault() }
-      if (s.mode === 'design' || s.mode === 'plan') {
+      if (mod && key === 'd' && sel.length) { e.preventDefault(); s.duplicateItems(sel) }
+      if (mod && key === 'c' && sel.length) { e.preventDefault(); s.copyItems(sel) }
+      if (mod && key === 'v' && s.mode !== 'capture') { if (s.pasteItem()) e.preventDefault() }
+      if (mod && key === 'a' && editing) { e.preventDefault(); s.selectMany(s.design.items.filter((i) => i.level === s.levelId).map((i) => i.id)) }
+      if (editing) {
         if (e.key === 'Delete' || e.key === 'Backspace') {
-          if (selectedId?.startsWith('wall:')) s.removeWall(selectedId.slice(5))
-          else if (selectedId?.startsWith('opening:')) s.removeOpening(selectedId.slice(8))
-          else if (selectedId?.startsWith('room:')) s.removeRoom(selectedId.slice(5))
-          else if (selectedId) removeItem(selectedId)
+          const id = s.selectedId ?? ''
+          if (id.startsWith('wall:')) s.removeWall(id.slice(5))
+          else if (id.startsWith('opening:')) s.removeOpening(id.slice(8))
+          else if (id.startsWith('room:')) s.removeRoom(id.slice(5))
+          else if (id.startsWith('stair:')) s.removeStair(id.slice(6))
+          else if (sel.length) s.removeItems(sel)
         }
-        if (e.key === 'g') setTool('translate')
-        if (e.key === 'r') setTool('rotate')
-        if (e.key === 's') setTool('scale')
-        if (e.key === 'v') setTool('select')
-        if (e.key === 'm') setTool('measure')
-        if (e.key === 'w') setTool('wall')
-        if (e.key === 'o') setTool('opening')
-        if (e.key === 'p') setTool('room')
+        // arrows nudge on the 5 cm grid (Shift 50 cm, Alt 1 cm); [ and ] turn by 15° (Shift 90°)
+        const step = e.shiftKey ? 0.5 : e.altKey ? 0.01 : 0.05
+        const arrow = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key]
+        if (arrow && sel.length) { e.preventDefault(); s.updateItems(nudge(picked(), ...arrow)) }
+        if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && sel.length) {
+          e.preventDefault()
+          s.updateItems(rotateGroup(picked(), (e.code === 'BracketLeft' ? 1 : -1) * (e.shiftKey ? Math.PI / 2 : Math.PI / 12)))
+        }
+        const tools: Record<string, Tool> = { g: 'translate', r: 'rotate', s: 'scale', v: 'select', m: 'measure', w: 'wall', o: 'opening', p: 'room', e: 'stair' }
+        if (!mod && !e.altKey && tools[key]) setTool(tools[key])
       }
-      if (e.key === '1') s.setMode('tour'); if (e.key === '2') s.setMode('design'); if (e.key === '3') s.setMode('plan'); if (e.key === '4') s.setMode('capture')
+      if (!mod) { if (e.key === '1') s.setMode('tour'); if (e.key === '2') s.setMode('design'); if (e.key === '3') s.setMode('plan'); if (e.key === '4') s.setMode('capture') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, removeItem, duplicateItem, undo, redo, setTool])
+  }, [undo, redo, setTool])
 
   return (
     <div className="relative w-full h-full">
       <div className={`absolute inset-0 ${demo ? '' : 'pt-[46px]'}`}>
-        {mode === 'plan' ? <div className="w-full h-full bg-[var(--bg)]"><PlanView /></div> : <Suspense fallback={null}><Scene /></Suspense>}
+        {mode === 'plan' ? <div className={`w-full h-full bg-[var(--bg)] ${panelOpen ? 'sm:pl-[340px]' : ''}`}><PlanView /></div> : <Suspense fallback={null}><Scene /></Suspense>}
       </div>
       {!demo && <TopBar />}
       {!demo && <SidePanel />}

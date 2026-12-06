@@ -17,7 +17,7 @@ vi.mock('../lib/api', () => ({
   },
 }))
 
-const { useStore, startSpot, attachLive } = await import('./useStore')
+const { useStore, startSpot, attachLive, selectedItems, issuesOf } = await import('./useStore')
 const { effectiveLevel } = await import('../lib/structure')
 
 const plan = (): HousePlan => ({
@@ -241,3 +241,74 @@ describe('live editing', () => {
     expect(useStore.getState().design.items).toHaveLength(2)
   })
 })
+
+describe('several pieces at once', () => {
+  const real = (id: string, x: number, z: number) => ({ id, catalog: 'nightstand', level: 'rdc', position: [x, 0, z] as [number, number, number], rotationY: 0, scale: [1, 1, 1] as [number, number, number] })
+
+  it('Shift+click builds a selection, a plain click starts over, deleted pieces drop out', () => {
+    s().select('a'); s().toggleSelect('b')
+    expect(selectedItems(s())).toEqual(['a', 'b'])
+    expect(s().selectedId).toBe('b') // the inspector shows the last one picked
+    s().toggleSelect('a')
+    expect(selectedItems(s())).toEqual(['b'])
+    s().selectMany(['a', 'b']); s().select('a')
+    expect(selectedItems(s())).toEqual(['a'])
+    s().selectMany(['a', 'b']); s().removeItems(['a'])
+    expect(selectedItems(s())).toEqual(['b'])
+  })
+
+  it('moves, duplicates and deletes a group, one undo step each', () => {
+    s().updateItems({ a: { position: [2, 0, 1] }, b: { position: [4, 0, 2] } })
+    s().updateItems({ a: { position: [2.05, 0, 1] }, b: { position: [4.05, 0, 2] } }) // the same drag
+    expect(s().history).toHaveLength(1)
+    s().duplicateItems(['a', 'b'])
+    expect(s().design.items).toHaveLength(4)
+    const copies = selectedItems(s())
+    expect(copies).toHaveLength(2)
+    expect(copies).not.toContain('a')
+    s().removeItems(copies)
+    expect(s().design.items.map((i) => i.id)).toEqual(['a', 'b'])
+    s().undo()
+    expect(s().design.items).toHaveLength(4)
+    expect(s().history).toHaveLength(2)
+  })
+
+  it('copies and pastes a group beside the originals', () => {
+    useStore.setState({ design: { ...design(), items: [real('n1', 1, 1), real('n2', 2, 1)] } })
+    s().copyItems(['n1', 'n2'])
+    expect(s().pasteItem()).toBe(true)
+    const pasted = s().design.items.slice(2)
+    expect(pasted.map((i) => i.position)).toEqual([[1.6, 0, 1.6], [2.6, 0, 1.6]])
+    expect(selectedItems(s())).toEqual(pasted.map((i) => i.id))
+  })
+
+  it('works out furniture problems once per edit', () => {
+    useStore.setState({ design: { ...design(), items: [real('n1', 1, 1), real('n2', 1.2, 1)] } })
+    const first = issuesOf(s())
+    expect(first.get('n1')?.[0]).toMatchObject({ kind: 'overlap', other: 'n2' })
+    expect(issuesOf(s())).toBe(first) // nothing changed, nothing worked out again
+    s().updateItems({ n2: { position: [3, 0, 2] } })
+    expect(issuesOf(s()).size).toBe(0)
+  })
+})
+
+describe('stairs', () => {
+  it('a flight comes with its hole in the floor above; both go, and come back, together', () => {
+    const p = plan()
+    p.levels.push({ ...p.levels[0], id: 'etg', name: 'Étage', elevation: 2.7, rooms: [], walls: [], stairs: [], floorHoles: [] })
+    useStore.setState({ plan: p })
+    const id = s().addStair([1, 1], [4.5, 1])!
+    const [rdc, etg] = s().plan!.levels
+    expect(rdc.stairs).toHaveLength(1)
+    expect(rdc.stairs![0].steps).toBe(15) // 2.7 m in 18 cm risers
+    expect(etg.floorHoles).toHaveLength(1)
+    expect(s().selectedId).toBe(`stair:${id}`)
+    expect(s().addStair([1, 1], [1.2, 1])).toBeNull() // too short to be a flight
+    s().removeStair(id)
+    expect(s().plan!.levels[0].stairs).toHaveLength(0)
+    expect(s().plan!.levels[1].floorHoles).toHaveLength(0)
+    s().undo()
+    expect(s().plan!.levels[1].floorHoles).toHaveLength(1)
+  })
+})
+
