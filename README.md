@@ -50,6 +50,8 @@ style and furnish it in 3D, render it, walk through it, open it on a phone.
 * **Ask for it** — press `/` and type "2 m sofa facing the window", "4 chairs in the kitchen",
   "furnish the bedroom" or "export to PDF". Common requests work with no AI at all; freer sentences
   go to a local model when you run one (see *Local AI*).
+* **Let an agent build it** — crib is an MCP server: Claude, Cursor or your own chat can lay out
+  rooms, doors and windows, furnish and export while you watch it happen (see *Connect an agent*).
 * **Restyle a view** — an image model redraws the 3D view in a style while the walls, windows and
   furniture stay where they are, held by depth and edge maps rendered from the model itself.
 * **English or French** — the interface ships in both; it follows your browser, and the switch
@@ -190,6 +192,61 @@ Everything runs on your computer and nothing is required: without these, crib wo
 * **[Brush](https://github.com/ArthurBrussee/brush)** trains splats without CUDA (AMD, Intel, Apple
   GPUs). Put `brush-cli` on `PATH` or set `CRIB_BRUSH`; with `--trainer auto` (the default) the
   pipeline uses it when gsplat cannot run.
+
+## Connect an agent (MCP)
+
+crib is an [MCP](https://modelcontextprotocol.io) server, so any agent can design with it: Claude
+Desktop, Claude Code, Cursor, or your own chat. The agent gets 15 tools (create a project, add rooms,
+doors and windows, place or move furniture, furnish, apply a style, add a level, undo, export to
+SVG/DXF/IFC/CSV/JSON) and builds with the same code as the app. Anyone with the project open in crib
+sees each edit as it happens.
+
+```sh
+pnpm build:mcp   # once: apps/web/dist-mcp/crib-mcp.mjs, one file, nothing else to install
+pnpm api         # the crib server must be running (projects are saved there)
+```
+
+**Over stdio** (Claude Desktop, Cursor and most agent SDKs start it themselves):
+
+```sh
+claude mcp add crib -- node /path/to/crib/apps/web/dist-mcp/crib-mcp.mjs
+```
+
+```json
+{ "mcpServers": { "crib": { "command": "node", "args": ["/path/to/crib/apps/web/dist-mcp/crib-mcp.mjs"] } } }
+```
+
+That JSON goes in `claude_desktop_config.json` or `.cursor/mcp.json`. Add `"env": { "CRIB_URL": "http://host:8787" }`
+when crib runs elsewhere.
+
+**Over HTTP**, for an agent that connects by URL (your own chat, a web app):
+
+```sh
+pnpm mcp --http 8788      # http://127.0.0.1:8788/mcp, Streamable HTTP
+```
+
+It only answers this machine, and only pages served from localhost: other sites cannot drive it.
+To reach it from another machine, set a token (`CRIB_MCP_TOKEN=... pnpm mcp --http 8788 --host 0.0.0.0`)
+and send `Authorization: Bearer <token>`; a web page on another origin also needs
+`CRIB_MCP_ORIGINS=https://your.app`.
+
+**Your own chat**: list the tools once and hand them to your model as tool definitions; when it
+calls one, forward the call. With plain `fetch`, no SDK:
+
+```js
+const mcp = async (method, params) => (await (await fetch('http://127.0.0.1:8788/mcp', {
+  method: 'POST', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+})).json()).result
+
+const { tools } = await mcp('tools/list')           // name, description, inputSchema: your model's tool format
+const out = await mcp('tools/call', { name: 'add_room', arguments: { project: 'my-flat', name: 'Kitchen', x: 0, y: 0, width: 3, depth: 4 } })
+console.log(out.content[0].text)                      // "Added Kitchen (r_…, kitchen, 12 m²) with 4 new walls."
+```
+
+Errors come back as tool results the model can read and fix ("no room “Garage”. There are:
+Living room, Kitchen"). `get_project` lists what is wrong (furniture overlapping, blocking a door,
+through a wall), so the agent can check its own work.
 
 ## Reconstruction pipeline
 

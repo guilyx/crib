@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @crib/web dev",
     "build": "pnpm --filter @crib/web build",
-    "typecheck": "pnpm --filter @crib/web exec tsc -p tsconfig.app.json --noEmit",
+    "typecheck": "pnpm --filter @crib/web exec tsc -b",
     "lint": "pnpm --filter @crib/web lint",
     "test": "pnpm --filter @crib/web test && cd backend && uv run pytest -q",
     "test:web": "pnpm --filter @crib/web test",
@@ -14,6 +14,8 @@
     "api:dev": "cd backend && CRIB_RELOAD=1 uv run crib-api",
     "pipeline": "cd backend && uv run crib-pipeline",
     "plan:lrsy": "python3 data/houses/lrsy/digitize_plan.py",
-    "size": "pnpm --filter @crib/web size"
+    "size": "pnpm --filter @crib/web size",
+    "build:mcp": "pnpm --filter @crib/web build:mcp",
+    "mcp": "node apps/web/dist-mcp/crib-mcp.mjs"
   }
 }
