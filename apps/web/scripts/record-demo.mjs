@@ -1,7 +1,8 @@
 // Records docs/demo-app.mp4: the app used the way a person would, from an empty project to a
-// furnished, rendered home. Frame by frame, so it looks the same on a laptop without a GPU.
+// furnished, rendered home, then an agent building a flat over MCP. Frame by frame, so it looks
+// the same on a laptop without a GPU.
 //
-//   pnpm build
+//   pnpm build && pnpm build:mcp
 //   NODE_PATH=<dir holding playwright> node apps/web/scripts/record-demo.mjs [out.mp4] [--preview]
 //
 // It starts its own API on a throwaway data folder (port 8790), so your projects are never read
@@ -40,6 +41,25 @@ for (let i = 0; ; i++) {
   await new Promise((r) => setTimeout(r, 500))
 }
 
+// ---- an agent: the MCP server Claude, Cursor or your own chat would start, on stdio -----------
+function mcpClient() {
+  const proc = spawn('node', [join(here, '../dist-mcp/crib-mcp.mjs')], { env: { ...process.env, CRIB_URL: URL }, stdio: ['pipe', 'pipe', 'ignore'] })
+  process.on('exit', () => proc.kill())
+  const waiting = new Map()
+  let n = 0, buf = ''
+  proc.stdout.on('data', (d) => {
+    buf += d
+    for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { const m = JSON.parse(buf.slice(0, i)); waiting.get(m.id)?.(m); waiting.delete(m.id) }
+  })
+  const rpc = (method, params) => new Promise((ok) => { const id = ++n; waiting.set(id, ok); proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`) })
+  const call = async (name, args) => {
+    const r = (await rpc('tools/call', { name, arguments: args })).result
+    if (r.isError) throw new Error(`${name}: ${r.content[0].text}`)
+    return r
+  }
+  return { rpc, call }
+}
+
 // ---- ffmpeg reads JPEG frames on stdin ------------------------------------------------------
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] })
@@ -60,17 +80,9 @@ await ctx.addInitScript(() => {
     for (const cb of q.values()) { try { cb(now) } catch (e) { console.error(e) } }
   }
 })
-const page = await ctx.newPage()
-page.on('pageerror', (e) => console.error('page error:', String(e)))
-// a fixed, example network address for the phone QR code (never the recording machine's)
-await page.route('**/api/network', (r) => r.fulfill({ contentType: 'application/json', body: '{"addresses":["192.168.1.20"]}' }))
-const cdp = await ctx.newCDPSession(page)
-await page.goto(URL)
-await page.waitForTimeout(1500)
-
 // overlay: cursor, click ring, caption, end card. Not part of the app: drawn over it.
 const logo = readFileSync(join(root, 'docs/brand/logo-on-dark.svg'), 'utf8').replace(/width="\d+" height="\d+"/, 'height="72"')
-await page.evaluate((logoSvg) => {
+await ctx.addInitScript((logoSvg) => addEventListener('DOMContentLoaded', () => {
   const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; const n = d.firstElementChild; document.body.appendChild(n); return n }
   el(`<div id="rec-ring" style="position:fixed;z-index:99998;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #F5B942;opacity:0;pointer-events:none"></div>`)
   el(`<svg id="rec-cursor" width="24" height="24" viewBox="0 0 24 24" style="position:fixed;z-index:99999;left:0;top:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))"><path d="M3 2l7.5 19 2.6-7.4L20.5 11z" fill="#fff" stroke="#0F1115" stroke-width="1.6" stroke-linejoin="round"/></svg>`)
@@ -84,104 +96,22 @@ await page.evaluate((logoSvg) => {
       Draw your home. Furnish it.<br><span style="color:#F5B942">Walk through it.</span></div>
     <div style="font-size:20px;color:#9AA3B2;letter-spacing:.06em">OPEN SOURCE · NO ACCOUNT · NO CLOUD</div>
     <div style="font-size:20px;color:#4FB3FF">github.com/guilyx/crib</div></div>`)
-}, logo)
-
-// ---- director -------------------------------------------------------------------------------
-const DT = 1000 / FPS
-const sec = (s) => Math.max(1, Math.round(s * FPS))
-const cur = { x: W * 0.78, y: H * 0.92 }
-let ring = 0 // frames left of the click ring
-let cap = { text: '', alpha: 0, target: 0 }
-let card = { alpha: 0, target: 0 }
-let frames = 0
-
-const t0 = Date.now()
-const log = (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  frame ${frames}  ${what}`)
-async function grab() {
-  const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 })
-  const buf = Buffer.from(data, 'base64')
-  if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r))
-  frames++
-}
-/** Advances the page one video frame and records it. */
-async function tick(n = 1) {
-  for (let i = 0; i < n; i++) {
-    cap.alpha += Math.sign(cap.target - cap.alpha) * Math.min(Math.abs(cap.target - cap.alpha), 0.25 * 15 / FPS)
-    card.alpha += Math.sign(card.target - card.alpha) * Math.min(Math.abs(card.target - card.alpha), 0.12 * 15 / FPS)
-    const r = ring > 0 ? 1 - ring / sec(0.45) : 0
-    await page.evaluate(({ dt, x, y, cap, card, r, ringOn }) => {
-      window.__step(dt)
-      document.getElementById('rec-cursor').style.transform = `translate(${x - 3}px, ${y - 2}px)`
-      const g = document.getElementById('rec-ring')
-      g.style.opacity = ringOn ? String(1 - r) : '0'
-      g.style.transform = `translate(${x}px, ${y}px) scale(${0.4 + r * 1.2})`
-      const c = document.getElementById('rec-caption')
-      if (c.dataset.text !== cap.text) { c.innerHTML = cap.text; c.dataset.text = cap.text }
-      c.style.opacity = String(cap.alpha)
-      c.style.transform = `translateX(-50%) translateY(${(1 - cap.alpha) * 10}px)`
-      document.getElementById('rec-card').style.opacity = String(card.alpha)
-    }, { dt: DT, x: cur.x, y: cur.y, cap, card, r, ringOn: ring > 0 })
-    if (ring > 0) ring--
-    await grab()
+  el(`<div id="rec-agent" style="position:fixed;z-index:99995;right:22px;top:66px;width:400px;opacity:0;pointer-events:none;padding:14px 16px;border-radius:14px;
+    background:rgba(15,17,21,.94);border:1px solid #2A2F3A;box-shadow:0 12px 40px rgba(0,0,0,.45);font-family:'Inter Variable',sans-serif;color:#E8EAF0">
+    <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:8px"><span style="width:9px;height:9px;border-radius:50%;background:#4ADE80"></span>Agent · MCP
+      <span style="margin-left:auto;font-weight:500;font-size:12px;color:#9AA3B2">tool calls</span></div>
+    <div id="rec-agent-log" style="display:flex;flex-direction:column;gap:7px;font-size:13px;line-height:1.35"></div></div>`)
+  window.__recAgent = (tool, args, said) => {
+    const log = document.getElementById('rec-agent-log'), d = document.createElement('div')
+    d.innerHTML = `<div><span style="font-family:ui-monospace,monospace;color:#4FB3FF">${tool}</span> <span style="color:#C9CED8">${args}</span></div>`
+      + (said ? `<div style="color:#9AA3B2;font-size:12px">→ ${said}</div>` : '')
+    log.appendChild(d)
+    while (log.children.length > 9) log.firstElementChild.remove()
   }
-}
-const hold = (s) => tick(sec(s))
-/** Lets the page run (and the server answer) without recording, until `fn` is true in the page. */
-async function until(fn, arg, max = 400) {
-  for (let i = 0; i < max; i++) {
-    if (await page.evaluate(fn, arg)) return
-    await page.evaluate((dt) => window.__step(dt), DT)
-    await page.waitForTimeout(40)
-  }
-  throw new Error(`timed out waiting for ${fn}`)
-}
-async function moveTo(x, y, s = 0.8) {
-  const n = sec(s), x0 = cur.x, y0 = cur.y
-  for (let i = 1; i <= n; i++) {
-    const t = i / n, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
-    cur.x = x0 + (x - x0) * e; cur.y = y0 + (y - y0) * e
-    await page.mouse.move(cur.x, cur.y)
-    await tick()
-  }
-}
-/** Moves there and clicks. `settle`, if given, runs unrecorded until it is true in the page, so a
- *  view that takes a moment to load never shows as a blank frame. */
-async function click(x, y, s = 0.8, settle) {
-  await moveTo(x, y, s)
-  await page.mouse.click(x, y)
-  ring = sec(0.45)
-  if (settle) await until(settle)
-  await tick()
-}
-async function center(locator) {
-  const b = await locator.boundingBox()
-  if (!b) throw new Error(`not on screen: ${locator}`)
-  return [b.x + b.width / 2, b.y + b.height / 2]
-}
-const clickOn = async (locator, s, settle) => { const [x, y] = await center(locator); await click(x, y, s, settle) }
-function caption(n, text) {
-  cap.text = text ? `<span style="color:#F5B942;margin-right:12px">${n}</span>${text}` : cap.text
-  cap.target = text ? 1 : 0
-}
-async function typeText(text) {
-  for (const ch of text) { await page.keyboard.type(ch); await tick(2) }
-}
-/** Drags from (x, y) by (dx, dy) over `s` seconds, recorded. */
-async function drag(x, y, dx, dy, s, button = 'left') {
-  await moveTo(x, y, 0.5)
-  await page.mouse.down({ button })
-  const n = sec(s)
-  for (let i = 1; i <= n; i++) {
-    const t = i / n, e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
-    cur.x = x + dx * e; cur.y = y + dy * e
-    await page.mouse.move(cur.x, cur.y)
-    await tick()
-  }
-  await page.mouse.up({ button })
-}
+}), logo)
 // Room geometry, asked of the 3D scene itself: where a floor is on screen, and a point on it that
 // the cursor would really land on (not a wall, a window or a label in front of it).
-await page.evaluate(() => {
+await ctx.addInitScript(() => {
   const R = () => window.__cribR3F
   window.__recFloors = () => {
     const out = []
@@ -234,6 +164,112 @@ await page.evaluate(() => {
     return null
   }
 })
+const page = await ctx.newPage()
+page.on('pageerror', (e) => console.error('page error:', String(e)))
+// a fixed, example network address for the phone QR code (never the recording machine's)
+await page.route('**/api/network', (r) => r.fulfill({ contentType: 'application/json', body: '{"addresses":["192.168.1.20"]}' }))
+const cdp = await ctx.newCDPSession(page)
+await page.goto(URL)
+await page.waitForTimeout(1500)
+
+
+// ---- director -------------------------------------------------------------------------------
+const DT = 1000 / FPS
+const sec = (s) => Math.max(1, Math.round(s * FPS))
+const cur = { x: W * 0.78, y: H * 0.92 }
+let ring = 0 // frames left of the click ring
+let cap = { text: '', alpha: 0, target: 0 }
+let card = { alpha: 0, target: 0 }
+let agentPanel = { alpha: 0, target: 0 }
+let frames = 0
+
+const t0 = Date.now()
+const log = (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  frame ${frames}  ${what}`)
+async function grab() {
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 })
+  const buf = Buffer.from(data, 'base64')
+  if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r))
+  frames++
+}
+/** Advances the page one video frame and records it. */
+async function tick(n = 1) {
+  for (let i = 0; i < n; i++) {
+    cap.alpha += Math.sign(cap.target - cap.alpha) * Math.min(Math.abs(cap.target - cap.alpha), 0.25 * 15 / FPS)
+    card.alpha += Math.sign(card.target - card.alpha) * Math.min(Math.abs(card.target - card.alpha), 0.12 * 15 / FPS)
+    agentPanel.alpha += Math.sign(agentPanel.target - agentPanel.alpha) * Math.min(Math.abs(agentPanel.target - agentPanel.alpha), 0.2 * 15 / FPS)
+    const r = ring > 0 ? 1 - ring / sec(0.45) : 0
+    await page.evaluate(({ dt, x, y, cap, card, agent, r, ringOn }) => {
+      window.__step(dt)
+      document.getElementById('rec-cursor').style.transform = `translate(${x - 3}px, ${y - 2}px)`
+      const g = document.getElementById('rec-ring')
+      g.style.opacity = ringOn ? String(1 - r) : '0'
+      g.style.transform = `translate(${x}px, ${y}px) scale(${0.4 + r * 1.2})`
+      const c = document.getElementById('rec-caption')
+      if (c.dataset.text !== cap.text) { c.innerHTML = cap.text; c.dataset.text = cap.text }
+      c.style.opacity = String(cap.alpha)
+      c.style.transform = `translateX(-50%) translateY(${(1 - cap.alpha) * 10}px)`
+      document.getElementById('rec-card').style.opacity = String(card.alpha)
+      document.getElementById('rec-agent').style.opacity = String(agent)
+    }, { dt: DT, x: cur.x, y: cur.y, cap, card, agent: agentPanel.alpha, r, ringOn: ring > 0 })
+    if (ring > 0) ring--
+    await grab()
+  }
+}
+const hold = (s) => tick(sec(s))
+/** Lets the page run (and the server answer) without recording, until `fn` is true in the page. */
+async function until(fn, arg, max = 400) {
+  for (let i = 0; i < max; i++) {
+    if (await page.evaluate(fn, arg)) return
+    await page.evaluate((dt) => window.__step(dt), DT)
+    await page.waitForTimeout(40)
+  }
+  throw new Error(`timed out waiting for ${fn}`)
+}
+async function moveTo(x, y, s = 0.8) {
+  const n = sec(s), x0 = cur.x, y0 = cur.y
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+    cur.x = x0 + (x - x0) * e; cur.y = y0 + (y - y0) * e
+    await page.mouse.move(cur.x, cur.y)
+    await tick()
+  }
+}
+/** Moves there and clicks. `settle`, if given, runs unrecorded until it is true in the page, so a
+ *  view that takes a moment to load never shows as a blank frame. */
+async function click(x, y, s = 0.8, settle) {
+  await moveTo(x, y, s)
+  await page.mouse.click(x, y)
+  ring = sec(0.45)
+  if (settle) await until(settle)
+  await tick()
+}
+async function center(locator) {
+  const b = await locator.boundingBox()
+  if (!b) throw new Error(`not on screen: ${locator}`)
+  return [b.x + b.width / 2, b.y + b.height / 2]
+}
+const clickOn = async (locator, s, settle) => { const [x, y] = await center(locator); await click(x, y, s, settle) }
+let step = 0
+function caption(text) {
+  cap.text = text ? `<span style="color:#F5B942;margin-right:12px">${++step}</span>${text}` : cap.text
+  cap.target = text ? 1 : 0
+}
+async function typeText(text) {
+  for (const ch of text) { await page.keyboard.type(ch); await tick(2) }
+}
+/** Drags from (x, y) by (dx, dy) over `s` seconds, recorded. */
+async function drag(x, y, dx, dy, s, button = 'left') {
+  await moveTo(x, y, 0.5)
+  await page.mouse.down({ button })
+  const n = sec(s)
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+    cur.x = x + dx * e; cur.y = y + dy * e
+    await page.mouse.move(cur.x, cur.y)
+    await tick()
+  }
+  await page.mouse.up({ button })
+}
 const roomPoint = async (n, u, v, spread = 0.05) => {
   for (const k of [1, 2, 3]) {
     const p = await page.evaluate(([n, u, v, s]) => window.__recPoint(n, u, v, s), [n, u, v, spread * k])
@@ -259,7 +295,7 @@ await until(() => !!document.querySelector('svg') && document.body.innerText.inc
 await hold(0.6)
 
 // 2. import the drawing
-caption(1, 'Import the plan you already have')
+caption('Import the plan you already have')
 const importBtn = page.getByText('Import a plan image', { exact: true })
 const [chooser] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await clickOn(importBtn, 0.9) })()])
 await chooser.setFiles(join(here, 'demo-plan.png'))
@@ -267,7 +303,7 @@ await until(() => { const i = document.querySelector('svg image'); return !!i &&
 await hold(1.6)
 
 // 3. set its scale: two clicks on a wall whose length is known, then type it
-caption(2, 'Set the scale from one length you know')
+caption('Set the scale from one length you know')
 await clickOn(page.getByRole('button', { name: 'Set the scale' }), 0.8)
 const px = (x, y) => page.evaluate(([x, y]) => {
   const img = document.querySelector('svg image'), r = img.getBoundingClientRect()
@@ -286,7 +322,7 @@ await until(() => !document.body.innerText.includes('Real distance'))
 await hold(1.0)
 
 // 4. generate the floor from the drawing
-caption(3, 'Generate the walls, rooms and doors')
+caption('Generate the walls, rooms and doors')
 await clickOn(page.getByRole('button', { name: /Generate the plan/ }), 0.9)
 await tick(sec(0.4))
 await until(() => !document.body.innerText.includes('reading the plan'))
@@ -296,14 +332,14 @@ await hold(2.4)
 log('3d')
 await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8,
   () => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
-caption(4, 'That’s your home, in 3D')
+caption('That’s your home, in 3D')
 await tick(sec(0.6))
 await drag(1320, 110, -300, 20, 1.6) // grab the sky: a drag that starts on a wall would select it
 await hold(0.6)
 
 // 6. one click for a style
 log('styles')
-caption(5, 'One click styles the whole floor')
+caption('One click styles the whole floor')
 await clickOn(page.getByRole('button', { name: 'Rooms', exact: true }), 0.6)
 await clickOn(page.locator('button[title="Loft"]').first(), 0.8)
 await hold(1.1)
@@ -313,7 +349,7 @@ await hold(1.3)
 // 7. furnish the living room: bring it to the middle (a right-drag pans), come closer, then a
 // sofa against the far wall, a coffee table and an armchair
 log('furnish')
-caption(6, 'Furnish it')
+caption('Furnish it')
 {
   const grip = await roomPoint(0, 0.5, 0.5, 0.12)
   await drag(grip.x, grip.y, 720 - grip.x, 405 - grip.y, 1.0, 'right')
@@ -357,7 +393,7 @@ await hold(0.8)
 
 // 8. a path-traced render of that view: the samples sped up, then the finished picture
 log('render')
-caption(7, 'Render it, photoreal')
+caption('Render it, photoreal')
 const target = preview ? 8 : 150
 await page.evaluate((n) => window.__cribStore.setState({ renderSamples: n }), target)
 await clickOn(page.getByRole('button', { name: /^Render/ }).first(), 0.8, () => (window.__cribPT?.samples ?? 0) >= 1)
@@ -370,9 +406,32 @@ for (let i = 0; (await samples()) < target; i++) {
 await hold(2.0)
 await clickOn(page.getByRole('button', { name: /^Render/ }).first(), 0.6) // back to the live view
 
+// 9. or just ask: the command bar furnishes the other rooms; then a step back to see them all
+log('assistant')
+caption('Or just ask')
+await moveTo(900, 300, 0.4)
+await page.keyboard.press('/')
+await until(() => !!document.querySelector('[role="dialog"] input'))
+await tick(sec(0.3))
+await typeText('furnish the other rooms')
+await tick(sec(0.3))
+{
+  const before = await page.evaluate(() => window.__cribStore.getState().design.items.length)
+  await page.keyboard.press('Enter')
+  await until((n) => window.__cribStore.getState().design.items.length > n, before)
+}
+await hold(1.0)
+await page.keyboard.press('Escape')
+{
+  const [wx, wy] = await bare(880, 405)
+  await moveTo(wx, wy, 0.4)
+  for (let i = 0; i < 30 && (await roomInfo(0)).size > 330; i++) { await page.mouse.wheel(0, 120); await tick() }
+}
+await hold(1.8)
+
 // 9. the plan draws it as furniture, not boxes
 log('plan')
-caption(8, 'The plan draws real furniture')
+caption('The plan draws real furniture')
 await clickOn(page.getByRole('button', { name: /^Plan/ }).first(), 0.8)
 { // zoom in on the sofa
   const at = await page.evaluate(() => {
@@ -391,7 +450,7 @@ await hold(1.8)
 
 // 10. walk through it
 log('tour')
-caption(9, 'Walk through it')
+caption('Walk through it')
 await page.evaluate(({ nx, nz, depth }) => {
   const st = window.__cribStore.getState()
   const sofa = st.design.items[0], level = st.plan.levels.find((l) => l.id === sofa.level)
@@ -409,20 +468,69 @@ await hold(0.6)
 
 // 11. on a phone
 log('phone')
-caption(10, 'Open it on your phone')
+caption('Open it on your phone')
 await clickOn(page.locator('button[title="Open on a phone"]'), 0.9)
 await hold(2.4)
 await page.keyboard.press('Escape')
 
 // 12. take it with you
 log('export')
-caption(11, 'Export it: 3D model, plan, furniture list')
+caption('Export it: 3D model, plan, furniture list')
 await clickOn(page.locator('button[title="Export"]'), 0.8)
 await moveTo(...(await center(page.getByText('Furniture list (.csv)'))), 0.7)
 await hold(1.8)
 
+// 13. an agent builds a flat over MCP, a fixed list of calls here; the open tab shows each edit
+// as it lands, no reload
+log('agent')
+{
+  const agent = mcpClient()
+  await agent.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'demo', version: '1' } })
+  const project = (await agent.call('create_project', { name: 'Flat by an agent' })).structuredContent.project
+  caption('')
+  await hold(0.3)
+  await page.goto(`${URL}/?house=${project}&mode=plan`)
+  await until(() => /\d+ rooms/i.test(document.body.innerText) && !!document.getElementById('rec-agent'))
+  caption('Or let an AI agent build it, over MCP')
+  agentPanel.target = 1
+  await hold(0.8)
+  const short = (text) => { const s = text.replace(/\b(?:r|o|w|lvl)_[a-z0-9]+,? ?/g, '').replace(/ \(\)/, ''); return s.length > 74 ? `${s.slice(0, 72)}…` : s }
+  const say = (tool, args, said) => page.evaluate(([a, b, c]) => window.__recAgent(a, b, c), [tool, args, said])
+  const calls = [
+    ['add_room', 'Living room, 5.5 × 4.2 m', { name: 'Living room', x: 0, y: 0, width: 5.5, depth: 4.2 }],
+    ['add_room', 'Kitchen, east of it', { name: 'Kitchen', x: 5.5, y: 0, width: 3.2, depth: 4.2 }],
+    ['add_room', 'Bedroom', { name: 'Bedroom', x: 0, y: 4.2, width: 4, depth: 3.6 }],
+    ['add_room', 'Bathroom', { name: 'Bathroom', x: 4, y: 4.2, width: 2.4, depth: 2.2 }],
+    ['add_room', 'Hall', { name: 'Hall', x: 6.4, y: 4.2, width: 2.3, depth: 3.6 }],
+    ['add_opening', 'door, living room → kitchen', { room: 'Living room', side: 'east' }],
+    ['add_opening', 'door, living room → bedroom', { room: 'Living room', side: 'south', position: 0.3 }],
+    ['add_opening', 'door, bathroom → hall', { room: 'Bathroom', side: 'east' }],
+    ['add_opening', 'front door', { room: 'Hall', side: 'south', width: 0.93 }],
+    ['add_opening', 'windows', { room: 'Living room', side: 'north', type: 'window', position: 0.3 }],
+    ['add_opening', '', { room: 'Living room', side: 'north', type: 'french', position: 0.75 }],
+    ['add_opening', '', { room: 'Kitchen', side: 'north', type: 'window' }],
+    ['add_opening', '', { room: 'Bedroom', side: 'west', type: 'window' }],
+    ['furnish', 'every room', {}],
+    ['apply_style', 'warm', { style: 'warm' }],
+  ]
+  for (const [tool, label, args] of calls) {
+    const r = await agent.call(tool, { project, ...args })
+    if (label) await say(tool, label, short(r.content[0].text))
+    await hold(label ? 0.55 : 0.15)
+  }
+  const check = (await agent.call('get_project', { project })).structuredContent
+  await say('get_project', 'check the work', `${check.rooms.length} rooms, ${check.furniture.length} pieces, ${check.problems.length ? `${check.problems.length} problems` : 'no problems'}`)
+  await hold(1.6)
+  agentPanel.target = 0
+  await clickOn(page.getByRole('button', { name: /^Design/ }).first(), 0.8,
+    () => !!document.querySelector('canvas') && document.querySelectorAll('[data-room-label]').length > 3)
+  await tick(sec(0.6))
+  await drag(1320, 110, -260, 10, 1.6)
+  await hold(1.4)
+}
+
 // end card
-caption(0, '')
+caption('')
 card.target = 1
 await hold(3.4)
 
