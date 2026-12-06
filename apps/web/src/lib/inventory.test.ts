@@ -50,3 +50,10 @@ describe('furniture list', () => {
     expect(CATALOG_LIST.filter((e) => e.id !== 'car' && !(e.id in PRICES)).map((e) => e.id)).toEqual([])
   })
 })
+
+describe('catalogue prices', () => {
+  it('has an estimate for every piece, so a budget is never silently short', () => {
+    // the car stands in the garage for scale: it is not on the shopping list
+    expect(CATALOG_LIST.filter((e) => !(PRICES[e.id] > 0)).map((e) => e.id)).toEqual(['car'])
+  })
+})

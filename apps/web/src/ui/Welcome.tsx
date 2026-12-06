@@ -17,7 +17,12 @@ export function Welcome() {
     setBusy('demo')
     try {
       if (demo) await loadHouse(demo.id)
-      else { await createSample(); useStore.getState().setMode('design') }
+      else {
+        const asked = useStore.getState().mode
+        await createSample()
+        // a mode picked while the sample was being built is the user's choice: keep it
+        if (useStore.getState().mode === asked) useStore.getState().setMode('design')
+      }
     } catch (e) { useStore.setState({ error: (e as Error).message }) } finally { setBusy('') }
   }
 

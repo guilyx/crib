@@ -264,6 +264,23 @@ async def upload_drawing(house_id: str, files: list[UploadFile]):
     return {"saved": saved}
 
 
+@app.post("/api/houses/{house_id}/models")
+async def upload_model(house_id: str, file: UploadFile):
+    """A piece of furniture of one's own as a binary glTF (.glb): from a shop, Sketchfab, Polycam,
+    Blender. Stored under a fresh name; its size and label live in the design."""
+    head = await file.read(4)
+    if Path(file.filename or "").suffix.lower() != ".glb" or head != b"glTF":
+        raise HTTPException(400, "a .glb file (binary glTF) is expected")
+    d = _house(house_id) / "models"
+    d.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex[:12]}.glb"
+    with (d / name).open("wb") as out:
+        out.write(head)
+        while chunk := await file.read(1 << 20):
+            out.write(chunk)
+    return {"file": f"models/{name}"}
+
+
 class VectorizeRequest(BaseModel):
     drawing: str                      # id of an imported reference drawing
     metresPerPx: float                # from the drawing's calibration in the editor

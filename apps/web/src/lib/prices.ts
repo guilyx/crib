@@ -8,7 +8,8 @@ export const PRICES: Record<string, number> = {
   plant: 50, floor_lamp: 90, mirror: 100, dining_table: 500, dining_table_round: 350, dining_chair: 80, sideboard: 400, vitrine: 450,
   kitchen_base: 150, kitchen_base_120: 250, kitchen_wall: 100, kitchen_wall_120: 170, sink_unit: 350, stove: 600, fridge: 700,
   island: 1200, washer: 450, bathtub: 500, shower: 700, toilet: 250, vanity: 400, towel_rad: 250, radiator: 200, desk: 200,
-  office_chair: 180, garden_table: 200, planter: 60, boiler: 2500, shelving: 70,
+  office_chair: 180, garden_table: 200, planter: 60, boiler: 2500, shelving: 70, cot: 150, bunk_bed: 400, sofa_corner: 1300, pouf: 60,
+  console: 150, shoe_cabinet: 120, bench: 90, coat_rack: 60, bar_stool: 70, dishwasher: 450, oven_tower: 650, dryer: 400,
 }
 
 export const priceOf = (it: Pick<DesignItem, 'catalog' | 'price'>) => it.price ?? PRICES[it.catalog] ?? 0

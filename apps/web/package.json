@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && oxlint --react-plugin -A all -D react-hooks/rules-of-hooks src",
     "preview": "vite preview",
     "test": "vitest run",
     "bench": "node scripts/bench.mjs",

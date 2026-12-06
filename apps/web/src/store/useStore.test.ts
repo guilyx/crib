@@ -8,6 +8,7 @@ const read = { walls: [] as unknown[], rooms: [] as unknown[], openings: [] as u
 vi.mock('../lib/api', () => ({
   api: {
     vectorize: vi.fn(async () => read),
+    uploadModel: vi.fn(async () => ({ file: 'models/abc.glb' })),
     saveDesign: vi.fn((_id: string, d: Design) => new Promise((ok) => {
       saves.push({ kind: 'design', body: d })
       release.push(() => ok({ ok: true, savedAt: 1 }))
@@ -361,3 +362,42 @@ describe('smart plans', () => {
   })
 })
 
+describe('furniture of one\'s own', () => {
+  beforeEach(() => useStore.setState({ plan: plan(), design: design(), houseId: 'h', history: [], future: [], levelId: 'rdc', placing: null }))
+
+  it('imports a .glb as a catalogue piece of its own size, ready to place, and undoes cleanly', async () => {
+    const { BoxGeometry, Mesh, MeshStandardMaterial, Scene } = await import('three')
+    const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
+    const { CATALOG } = await import('../lib/catalog')
+    const { inventory } = await import('../lib/inventory')
+    const scene = new Scene()
+    scene.add(new Mesh(new BoxGeometry(80, 75, 50), new MeshStandardMaterial())) // exported in centimetres
+    const glb = await new GLTFExporter().parseAsync(scene, { binary: true }) as ArrayBuffer
+    const id = await s().importModel(new File([glb], 'Fauteuil Strandmon.glb'))
+    expect(s().placing).toBe(id)
+    expect(CATALOG[id]).toMatchObject({ name: 'Fauteuil Strandmon', size: [0.8, 0.75, 0.5], glb: 'models/abc.glb', category: 'Mes modèles' })
+    s().addItem(id, [2, 0, 2], 0, false)
+    // the rest of the app sees an ordinary piece: the furniture list, the clash check
+    expect(inventory(s().plan!, s().design).map((r) => r.item)).toContain('Fauteuil Strandmon')
+    expect(issuesOf(s()).size).toBe(0)
+    s().undo() // the piece
+    s().undo() // the model
+    expect(s().design.models ?? {}).toEqual({})
+    expect(CATALOG[id]).toBeUndefined()
+    s().redo()
+    expect(CATALOG[id]).toBeDefined()
+  })
+
+  it('removing a model removes the pieces made from it, in one step', async () => {
+    const { CATALOG } = await import('../lib/catalog')
+    useStore.setState({ design: { ...design(), models: { m1: { name: 'Lampe', file: 'models/m1.glb', size: [0.3, 1.5, 0.3] } } } })
+    s().addItem('model:m1', [1, 0, 1], 0, false)
+    s().addItem('bed_double', [3, 0, 2], 0, false)
+    s().removeModel('m1')
+    expect(s().design.items.map((i) => i.catalog)).toEqual(['sofa', 'table', 'bed_double'])
+    expect(CATALOG['model:m1']).toBeUndefined()
+    s().undo()
+    expect(s().design.items.map((i) => i.catalog)).toEqual(['sofa', 'table', 'model:m1', 'bed_double'])
+    expect(CATALOG['model:m1']).toBeDefined()
+  })
+})

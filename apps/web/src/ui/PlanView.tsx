@@ -78,6 +78,15 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
   const touched = useRef(false)
   useEffect(() => { if (!touched.current) setView(fit) }, [fit])
 
+  // one listener for the life of the view, calling the latest handler: an effect below the early
+  // return would run on some renders and not others, and React refuses a changing hook order
+  const keys = useRef<(e: KeyboardEvent) => void>(undefined)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current?.(e)
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+
   if (!plan || !level || !eff) return null
 
   const toPlan = (e: { clientX: number; clientY: number }): Vec2 => {
@@ -258,15 +267,12 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
     setView({ x: p[0] - (p[0] - view.x) * k, y: p[1] - (p[1] - view.y) * k, w: view.w * k, h: view.h * k })
   }
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!poly.length) return
-      if (e.key === 'Enter') commitRoom(poly)
-      if (e.key === 'Escape') setPoly([])
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+  // the room being drawn point by point: Enter closes it, Escape drops it
+  keys.current = (e) => {
+    if (!poly.length) return
+    if (e.key === 'Enter') commitRoom(poly)
+    if (e.key === 'Escape') setPoly([])
+  }
 
   const draft = useStore.getState().wallDraft
   const stairDraft = drag?.kind === 'stair' ? drawStair(drag.start, drag.now, level) : null
