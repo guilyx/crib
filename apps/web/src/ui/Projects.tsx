@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { Copy, FilePlus2, FolderOpen, Pencil, Trash2, X } from 'lucide-react'
-import { useStorePick } from '../store/useStore'
+import { Copy, FilePlus2, FileUp, FolderOpen, HardDrive, Pencil, Trash2, X } from 'lucide-react'
+import { useStore, useStorePick } from '../store/useStore'
+import { backendKind } from '../lib/api'
 import { t, useLang } from '../lib/i18n'
 
 /** Project switcher: create, duplicate, rename and delete the houses on this machine. */
 export function Projects({ onClose }: { onClose: () => void }) {
   useLang()
-  const { houses, houseId, loadHouse, createProject, renameProject, deleteProject } = useStorePick('houses', 'houseId', 'loadHouse', 'createProject', 'renameProject', 'deleteProject')
+  const { houses, houseId, loadHouse, createProject, renameProject, deleteProject, importProject } = useStorePick('houses', 'houseId', 'loadHouse', 'createProject', 'renameProject', 'deleteProject', 'importProject')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<string | null>(null)
@@ -60,6 +61,18 @@ export function Projects({ onClose }: { onClose: () => void }) {
           <button className="btn btn-primary flex items-center gap-1" disabled={busy} onClick={() => void create()}>
             <FilePlus2 size={14} />{t('Créer')}
           </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="btn text-xs flex items-center gap-1 cursor-pointer">
+            <FileUp size={13} />{t('Importer un projet (.json)')}
+            <input type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
+              const f = e.target.files?.[0]
+              if (!f) return
+              setBusy(true)
+              try { await importProject(f); onClose() } catch (err) { useStore.setState({ error: (err as Error).message }) } finally { setBusy(false) }
+            }} />
+          </label>
+          {backendKind() === 'browser' && <span className="text-[11px] text-[var(--muted)] flex items-center gap-1" title={t('Les projets restent dans ce navigateur. Exportez-les en .json pour les sauvegarder ou les ouvrir ailleurs.')}><HardDrive size={12} />{t('dans ce navigateur')}</span>}
         </div>
         <div className="text-[11px] text-[var(--muted)]">{t('Un nouveau projet démarre sur un niveau vide : dessinez les pièces dans l’onglet Plan (outil Pièce), puis meublez.')}</div>
       </div>

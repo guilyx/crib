@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Scene } from './three/Scene'
 import { TopBar } from './ui/TopBar'
 import { SidePanel } from './ui/SidePanel'
 import { PlanView } from './ui/PlanView'
@@ -15,6 +14,9 @@ import { Shortcuts } from './ui/Shortcuts'
 import { ModeBar } from './ui/ModeBar'
 import { Toolbar } from './ui/Toolbar'
 
+// The 3D view is most of the code (three.js, the renderer, its effects): it downloads alongside
+// the interface instead of before it, so the panels, the plan and the welcome screen draw at once.
+const Scene = lazy(() => import('./three/Scene').then((m) => ({ default: m.Scene })))
 // ?demo (the cinematic tour used to record the promo) ships as its own chunk
 const DemoOverlay = lazy(() => import('./ui/DemoOverlay').then((m) => ({ default: m.DemoOverlay })))
 
@@ -78,7 +80,7 @@ export default function App() {
   return (
     <div className="relative w-full h-full">
       <div className={`absolute inset-0 ${demo ? '' : 'pt-[46px]'}`}>
-        {mode === 'plan' ? <div className="w-full h-full bg-[var(--bg)]"><PlanView /></div> : <Scene />}
+        {mode === 'plan' ? <div className="w-full h-full bg-[var(--bg)]"><PlanView /></div> : <Suspense fallback={null}><Scene /></Suspense>}
       </div>
       {!demo && <TopBar />}
       {!demo && <SidePanel />}

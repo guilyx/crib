@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { input } from '../three/Controls'
+import { input } from '../three/input'
 
 /** Touch joystick (left thumb) for the first-person tour on phones. */
 export function Joystick() {

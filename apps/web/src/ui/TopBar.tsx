@@ -1,4 +1,4 @@
-import { Layers, Menu, Save, Aperture, FolderOpen, Plus, Download } from 'lucide-react'
+import { Layers, Menu, Save, Aperture, FolderOpen, Plus, Download, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useStore, useStorePick } from '../store/useStore'
 // GLTFExporter and friends load when an export is actually asked for
@@ -10,6 +10,7 @@ import { ViewMenu } from './ViewMenu'
 import { SettingsMenu } from './SettingsMenu'
 import { Popover } from './Popover'
 import { PhoneMenu } from './PhoneLink'
+import { backendKind } from '../lib/api'
 
 /** Everything that leaves the app: model, plan sheet, current view, project file. */
 function ExportMenu() {
@@ -43,7 +44,7 @@ function ExportMenu() {
 
 export function TopBar() {
   useLang()
-  const { mode, setMode, plan, levelId, setLevel, save, dirty, saving, togglePanel, houses, houseId, renderMode } = useStorePick('mode', 'setMode', 'plan', 'levelId', 'setLevel', 'save', 'dirty', 'saving', 'togglePanel', 'houses', 'houseId', 'renderMode')
+  const { mode, setMode, plan, levelId, setLevel, save, dirty, saving, togglePanel, houses, houseId, renderMode, peers } = useStorePick('mode', 'setMode', 'plan', 'levelId', 'setLevel', 'save', 'dirty', 'saving', 'togglePanel', 'houses', 'houseId', 'renderMode', 'peers')
   return (
     <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-2 px-2 py-1.5 bg-[rgba(15,17,21,0.85)] backdrop-blur border-b border-[var(--line)] overflow-x-auto [&>*]:shrink-0">
       <button className="btn !px-2" onClick={togglePanel} title={t('Panneau')}><Menu size={16} /></button>
@@ -77,7 +78,9 @@ export function TopBar() {
           title={t('Rendu photoréaliste de la vue courante (path tracing)')}>
           <Aperture size={15} /><span className="hidden lg:inline">{t('Rendu')}</span>
         </button>
-        <span className="text-xs text-[var(--muted)] hidden md:flex items-center gap-1.5" aria-live="polite">
+        {peers > 0 && <span className="text-xs text-[var(--accent-2)] flex items-center gap-1" title={t('{n} autre(s) personne(s) sur ce projet : vos modifications apparaissent chez elles en direct', { n: peers })}><Users size={14} />{peers}</span>}
+        <span className="text-xs text-[var(--muted)] hidden md:flex items-center gap-1.5" aria-live="polite"
+          title={backendKind() === 'browser' ? t('Les projets restent dans ce navigateur. Exportez-les en .json pour les sauvegarder ou les ouvrir ailleurs.') : undefined}>
           <span className={`w-1.5 h-1.5 rounded-full ${saving ? 'bg-[var(--blueprint)] animate-pulse' : dirty ? 'bg-[var(--lamp)]' : 'bg-[var(--ok)]'}`} />
           {saving ? t('enregistrement…') : dirty ? t('modifié') : t('enregistré')}
         </span>

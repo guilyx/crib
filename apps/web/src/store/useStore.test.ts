@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Design, HousePlan } from '../lib/types'
+import type { LiveMessage } from '../lib/live'
 
 const saves: { kind: 'design' | 'plan'; body: unknown }[] = []
 let release: (() => void)[] = []
@@ -16,7 +17,7 @@ vi.mock('../lib/api', () => ({
   },
 }))
 
-const { useStore, startSpot } = await import('./useStore')
+const { useStore, startSpot, attachLive } = await import('./useStore')
 const { effectiveLevel } = await import('../lib/structure')
 
 const plan = (): HousePlan => ({
@@ -196,5 +197,47 @@ describe('tour start', () => {
     useStore.setState({ mode: 'design', spawn: { level: 'rdc', position: [9, 1.62, 7], yaw: 0 } })
     useStore.getState().setMode('tour')
     expect(useStore.getState().spawn?.position[0]).toBe(9)
+  })
+})
+
+describe('live editing', () => {
+  it('sends each edit as patches that rebuild it on another screen', () => {
+    const sent: LiveMessage[] = []
+    attachLive({ send: (m) => sent.push(m), close: () => {} })
+    useStore.setState({ plan: plan(), design: design(), history: [], future: [] })
+    const before = { plan: useStore.getState().plan!, design: useStore.getState().design }
+    useStore.getState().updateItem('a', { position: [2, 0, 3] })
+    useStore.getState().removeWall('w2') // touches plan and design in one step
+    const after = { plan: useStore.getState().plan, design: useStore.getState().design }
+    expect(sent.map((m) => m.type === 'patch' && m.target)).toEqual(['design', 'plan', 'design'])
+    // the other screen: same starting point, our messages applied in order
+    useStore.setState({ ...before, dirty: false, planDirty: false, history: [] })
+    for (const m of sent) useStore.getState().applyRemote(m)
+    expect(useStore.getState().design).toEqual(after.design)
+    expect(useStore.getState().plan).toEqual(after.plan)
+    // someone else's edit is theirs to undo and to save
+    expect(useStore.getState().history).toEqual([])
+    expect(useStore.getState().dirty).toBe(false)
+    attachLive(null)
+  })
+
+  it('sends whole documents after an undo, and answers a newcomer with the latest state', () => {
+    const sent: LiveMessage[] = []
+    attachLive({ send: (m) => sent.push(m), close: () => {} })
+    useStore.setState({ plan: plan(), design: design(), history: [], future: [] })
+    useStore.getState().updateItem('b', { color: '#123456' })
+    useStore.getState().undo()
+    expect(sent.at(-1)).toMatchObject({ type: 'state', design: { items: design().items } })
+    useStore.getState().applyRemote({ type: 'hello' })
+    expect(sent.at(-1)).toMatchObject({ type: 'state', plan: { id: 'h' } })
+    useStore.getState().applyRemote({ type: 'peers', count: 3 })
+    expect(useStore.getState().peers).toBe(2)
+    attachLive(null)
+  })
+
+  it('never lets a late full state overwrite unsaved local work', () => {
+    useStore.setState({ plan: plan(), design: design(), dirty: true })
+    useStore.getState().applyRemote({ type: 'state', design: { ...design(), items: [] } })
+    expect(useStore.getState().design.items).toHaveLength(2)
   })
 })

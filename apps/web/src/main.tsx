@@ -6,7 +6,9 @@ import './index.css'
 import App from './App'
 import { useStore } from './store/useStore'
 import { effectiveLevel } from './lib/structure'
-import { Vector3 } from 'three'
+
+// start fetching the 3D view now, in parallel with the interface, rather than when it is first shown
+void import('./three/Scene')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,4 +22,8 @@ createRoot(document.getElementById('root')!).render(
   const s = useStore.getState()
   return s.plan ? effectiveLevel(s.plan, s.design, levelId) : null
 }
-;(window as unknown as { __cribVec3?: unknown }).__cribVec3 = (x: number, y: number, z: number) => new Vector3(x, y, z)
+
+// offline and installable: the built app registers its service worker (the dev server does not)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}))
+}

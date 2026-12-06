@@ -2,14 +2,13 @@ import { useMemo, useState, lazy, Suspense } from 'react'
 import { Box, BrickWall, Copy, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
 import { useStore, centroid, type PanelTab, useStorePick } from '../store/useStore'
 import { CATALOG, CATALOG_LIST, CATEGORIES } from '../lib/catalog'
-import { FLOOR_LABELS } from '../lib/materials'
 import { api, dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
 import type { FloorMaterialId, OpeningType, Room } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { t, tk, useLang } from '../lib/i18n'
 import { TopViewIcon } from './TopView'
-import { FLOOR_SWATCH, ROOM_STYLES, styleFor, type RoomStyle } from '../lib/styles'
+import { FLOOR_LABELS, FLOOR_SWATCH, ROOM_STYLES, styleFor, type RoomStyle } from '../lib/styles'
 
 // the capture / reconstruction screen is its own chunk: most sessions never open it
 const Capture = lazy(() => import('./Capture').then((m) => ({ default: m.Capture })))
@@ -113,7 +112,7 @@ function Backdrop() {
           const img = new Image()
           img.onload = () => res([img.naturalWidth || 1000, img.naturalHeight || 700])
           img.onerror = () => res([1000, 700])
-          img.src = `/data/houses/${houseId}/${first.file}`
+          img.src = dataUrl(houseId, first.file)
         })
         useStore.getState().setDrawing(first.id, { x: 0, y: 0, scale: 12 / size[0], rotation: 0, opacity: 0.55 })
       }

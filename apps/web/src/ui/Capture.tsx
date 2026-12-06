@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Play, Upload, XCircle } from 'lucide-react'
-import { api } from '../lib/api'
+import { api, backendKind } from '../lib/api'
 import { useStore } from '../store/useStore'
 import { t, tk, useLang } from '../lib/i18n'
 import type { Job, MediaBatch } from '../lib/types'
@@ -65,6 +65,9 @@ export function Capture() {
     } catch (e) { useStore.setState({ error: (e as Error).message }) }
   }
 
+  if (backendKind() === 'browser') {
+    return <div className="text-xs text-[var(--muted)] leading-relaxed">{t('La capture photo (Gaussian splats) tourne dans le serveur Crib, sur votre machine : lancez « pnpm api » puis rouvrez cette page.')}</div>
+  }
   return (
     <div className="space-y-4">
       <div className="text-xs text-[var(--muted)] leading-relaxed">

@@ -1,0 +1,16 @@
+// Ballpark prices, in euros, for the catalogue pieces: mid-range high-street furniture in 2026, so
+// a layout comes with an order of magnitude. Each piece's own price (set in the inspector) wins.
+import type { DesignItem } from './types'
+
+export const PRICES: Record<string, number> = {
+  bed_single: 250, bed_double: 450, bed_queen: 600, bed_king: 800, nightstand: 80, wardrobe_2: 350, wardrobe_3: 550, dresser: 250,
+  sofa_2: 600, sofa_3: 900, armchair: 350, coffee_table: 150, side_table: 60, tv_unit: 700, bookshelf: 120, rug: 200, rug_round: 120,
+  plant: 50, floor_lamp: 90, mirror: 100, dining_table: 500, dining_table_round: 350, dining_chair: 80, sideboard: 400, vitrine: 450,
+  kitchen_base: 150, kitchen_base_120: 250, kitchen_wall: 100, kitchen_wall_120: 170, sink_unit: 350, stove: 600, fridge: 700,
+  island: 1200, washer: 450, bathtub: 500, shower: 700, toilet: 250, vanity: 400, towel_rad: 250, radiator: 200, desk: 200,
+  office_chair: 180, garden_table: 200, planter: 60, boiler: 2500, shelving: 70,
+}
+
+export const priceOf = (it: Pick<DesignItem, 'catalog' | 'price'>) => it.price ?? PRICES[it.catalog] ?? 0
+
+export const euros = (n: number, lang: string) => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)

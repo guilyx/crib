@@ -1,4 +1,5 @@
 import type { Design, HousePlan, Job, MediaBatch, SceneMeta } from './types'
+import { createLocalApi, idb, localFileUrl } from './local'
 
 const base = ''
 
@@ -11,7 +12,7 @@ const json = (method: string, body: unknown): RequestInit => ({
   method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 })
 
-export const api = {
+const server = {
   houses: () => j<{ id: string; name: string; levels: number }[]>('/api/houses'),
   createHouse: (body: { name: string; copyFrom?: string; levelName?: string }) => j<{ id: string; name: string }>('/api/houses', json('POST', body)),
   renameHouse: (id: string, name: string) => j<{ ok: boolean; name: string }>(`/api/houses/${id}`, json('PATCH', { name })),
@@ -51,4 +52,30 @@ export const api = {
   network: () => j<{ addresses: string[] }>('/api/network'),
 }
 
-export const dataUrl = (houseId: string, rel: string) => `/data/houses/${houseId}/${rel}`
+
+/** Where projects live: the crib server (files on disk, photo capture, splats) or this browser
+ *  (IndexedDB; the hosted app, or the dev server started without `pnpm api`). */
+export type Backend = 'server' | 'browser'
+type Api = typeof server
+const browser: Api = createLocalApi(idb)
+let backend: Backend = import.meta.env.VITE_STATIC ? 'browser' : 'server'
+let impl: Api = backend === 'server' ? server : browser
+export const backendKind = () => backend
+
+/** Is there a crib server behind this page? A static host answers /api with its HTML 404 page, a
+ *  dev server without the backend with a proxy error; either way, keep projects in the browser. */
+export async function detectBackend(): Promise<Backend> {
+  if (backend === 'server') {
+    try {
+      const r = await fetch(`${base}/api/houses`, { signal: AbortSignal.timeout(5000) })
+      if (r.ok && r.headers.get('content-type')?.includes('json')) return backend
+    } catch { /* unreachable: fall through */ }
+  }
+  impl = browser
+  return (backend = 'browser')
+}
+
+/** Every call goes to whichever backend was detected, so callers never branch on it. */
+export const api = Object.fromEntries(Object.keys(server).map((k) => [k, (...a: unknown[]) => (impl[k as keyof Api] as (...x: unknown[]) => unknown)(...a)])) as Api
+
+export const dataUrl = (houseId: string, rel: string) => (backend === 'browser' && localFileUrl(houseId, rel)) || `${base}/data/houses/${houseId}/${rel}`

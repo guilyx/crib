@@ -13,6 +13,7 @@
     "api": "cd backend && uv run crib-api",
     "api:dev": "cd backend && CRIB_RELOAD=1 uv run crib-api",
     "pipeline": "cd backend && uv run crib-pipeline",
-    "plan:lrsy": "python3 data/houses/lrsy/digitize_plan.py"
+    "plan:lrsy": "python3 data/houses/lrsy/digitize_plan.py",
+    "size": "pnpm --filter @crib/web size"
   }
 }

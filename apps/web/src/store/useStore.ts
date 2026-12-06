@@ -1,12 +1,14 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import { produce, type Draft } from 'immer'
-import { api } from '../lib/api'
+import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer'
+import { api, backendKind, detectBackend } from '../lib/api'
+import { connectLive, type Live, type LiveMessage } from '../lib/live'
 import type { Design, DesignItem, HousePlan, Level, OpeningEdit, OpeningType, Room, RoomOverride, SceneMeta, SceneTransform, Vec2, WallEdit } from '../lib/types'
 import { effectiveLevel } from '../lib/structure'
 import { snapToWall, snaps } from '../lib/snap'
 import { CATALOG } from '../lib/catalog'
 import { t } from '../lib/i18n'
+import { decodeShare, sharedIn } from '../lib/share'
 
 export type Mode = 'tour' | 'design' | 'plan' | 'capture'
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'measure' | 'wall' | 'opening' | 'room' | 'calibrate'
@@ -82,6 +84,8 @@ interface State {
   fly: boolean // free camera in tour mode (no floor snapping / wall collision)
   measure: { a: [number, number, number] | null; b: [number, number, number] | null }
   pointerLocked: boolean
+  /** other people with this project open right now (live editing, crib server only) */
+  peers: number
 
   // actions
   init: () => Promise<void>
@@ -124,6 +128,12 @@ interface State {
   applyCalibration: (realMetres: number) => void
   generateFromDrawing: () => Promise<string>
   createProject: (name: string, copyFrom?: string) => Promise<string>
+  /** A furnished sample house, for a first look without drawing anything. */
+  createSample: () => Promise<string>
+  /** A project exported as .json (plan + design), from this or another machine. */
+  importProject: (file: Blob) => Promise<string>
+  /** A new project holding a copy of `data` (an imported file, a share link). */
+  addProject: (data: { plan?: HousePlan; design?: Design }) => Promise<string>
   renameProject: (name: string) => Promise<void>
   deleteProject: (id: string) => Promise<void>
   resetStructure: () => void
@@ -138,9 +148,16 @@ interface State {
   savePlan: (opts?: SaveOpts) => Promise<void>
   teleport: (levelId: string, position: [number, number, number], yaw?: number) => void
   setMeasure: (p: [number, number, number]) => void
+  /** an edit from someone else on the same project: applied, not added to the undo history */
+  applyRemote: (m: LiveMessage) => void
 }
 
 interface SaveOpts { keepalive?: boolean }
+
+enablePatches()
+let live: Live | null = null
+/** Where local edits are sent; null when nobody else can be listening (browser storage). */
+export function attachLive(l: Live | null) { live?.close(); live = l }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let planTimer: ReturnType<typeof setTimeout> | null = null
@@ -181,9 +198,12 @@ export const useStore = create<State>((set, get) => {
   // changed, so moving a chair leaves plan, rooms and walls referentially equal and every
   // memo / selector downstream of them stays put. (A deep clone per edit made every edit look
   // like a change to everything.)
+  const emit = (target: 'plan' | 'design', patches: Patch[]) => { if (patches.length) live?.send({ type: 'patch', target, patches }) }
   const commit = (mutate: Recipe<Design>, key?: string) => {
     const history = record(key)
-    set({ design: produce(get().design, mutate), ...history, dirty: true })
+    const [design, patches] = produceWithPatches(get().design, mutate)
+    set({ design, ...history, dirty: true })
+    emit('design', patches)
     scheduleSave()
   }
   /** One history entry covering a plan change and the design change that must go with it, so a
@@ -192,7 +212,10 @@ export const useStore = create<State>((set, get) => {
     const { plan, design } = get()
     if (!plan) return
     const history = record()
-    set({ plan: produce(plan, mutatePlan), design: produce(design, mutateDesign), ...history, dirty: true, planDirty: true })
+    const [nextPlan, planPatches] = produceWithPatches(plan, mutatePlan)
+    const [nextDesign, designPatches] = produceWithPatches(design, mutateDesign)
+    set({ plan: nextPlan, design: nextDesign, ...history, dirty: true, planDirty: true })
+    emit('plan', planPatches); emit('design', designPatches)
     scheduleSave(); schedulePlanSave()
   }
   /** Same, for edits to the building itself (rooms, walls, levels) which live in plan.json. */
@@ -200,7 +223,9 @@ export const useStore = create<State>((set, get) => {
     const { plan } = get()
     if (!plan) return
     const history = record(key)
-    set({ plan: produce(plan, mutate), ...history, planDirty: true })
+    const [next, patches] = produceWithPatches(plan, mutate)
+    set({ plan: next, ...history, planDirty: true })
+    emit('plan', patches)
     schedulePlanSave()
   }
   const scheduleSave = () => {
@@ -238,10 +263,18 @@ export const useStore = create<State>((set, get) => {
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
     backdropId: null, calibrate: { a: null, b: null }, generating: false,
     renderMode: false, renderSamples: 500, renderProgress: 0, renderBusy: false, renderGain: 1, denoise: true, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
-    measure: { a: null, b: null }, pointerLocked: false,
+    measure: { a: null, b: null }, pointerLocked: false, peers: 0,
 
     init: async () => {
       try {
+        await detectBackend()
+        // a share link carries a whole project: open it as a copy, then drop it from the address bar
+        const shared = sharedIn(location.hash)
+        if (shared) {
+          history.replaceState(null, '', location.pathname + location.search)
+          await decodeShare(shared).then((d) => get().addProject(d)).catch((e: Error) => set({ error: t('Lien de partage illisible : {msg}', { msg: e.message }) }))
+          if (get().houseId) return
+        }
         const houses = await api.houses()
         set({ houses })
         // a remembered project may have been deleted since: fall back to the first one
@@ -256,7 +289,7 @@ export const useStore = create<State>((set, get) => {
         const sp = new URLSearchParams(location.search).get('spawn')?.split(',').map(Number)
         if (sp && sp.length >= 3 && sp.every((n) => !Number.isNaN(n))) set({ spawn: { level: get().levelId, position: [sp[0], sp[1], sp[2]], yaw: sp[3] ?? 0 } })
       } catch (e) {
-        set({ error: t('Serveur injoignable : lancez-le avec « pnpm api » ({msg})', { msg: (e as Error).message }) })
+        set({ error: t('Impossible d’ouvrir les projets : {msg}', { msg: (e as Error).message }) })
       }
     },
 
@@ -282,6 +315,8 @@ export const useStore = create<State>((set, get) => {
         tool: plan.levels.every((l) => !l.rooms.length) ? 'room' : get().tool,
       })
       void get().refreshScenes() // splats are optional: do not hold the house back for them
+      attachLive(backendKind() === 'server' ? connectLive(id, (m) => get().applyRemote(m)) : null)
+      set({ peers: 0 })
     },
 
     refreshScenes: async () => {
@@ -588,6 +623,26 @@ export const useStore = create<State>((set, get) => {
       await get().loadHouse(r.id)
       return r.id
     },
+    createSample: async () => {
+      const name = t('Maison exemple')
+      const [{ samplePlan, sampleDesign }, r] = await Promise.all([import('../lib/sample'), api.createHouse({ name, levelName: t('Rez-de-chaussée') })])
+      await api.savePlan(r.id, samplePlan(r.id, name))
+      await api.saveDesign(r.id, { ...sampleDesign(), savedAt: Date.now() / 1000 })
+      set({ houses: await api.houses() })
+      await get().loadHouse(r.id)
+      return r.id
+    },
+    importProject: async (file) => get().addProject(JSON.parse(await file.text()) as { plan?: HousePlan; design?: Design }),
+    addProject: async (data) => {
+      if (!data.plan?.levels?.length) throw new Error(t('ce fichier n’est pas un projet Crib'))
+      const r = await api.createHouse({ name: data.plan.name || t('Projet importé') })
+      // the drawings' image files are not in the .json: keep the building, drop dangling references
+      await api.savePlan(r.id, { ...data.plan, id: r.id, name: r.name, drawings: [] })
+      if (data.design) await api.saveDesign(r.id, { ...migrate(data.design), savedAt: Date.now() / 1000 })
+      set({ houses: await api.houses() })
+      await get().loadHouse(r.id)
+      return r.id
+    },
     renameProject: async (name) => {
       const id = get().houseId
       if (!id) return
@@ -612,6 +667,7 @@ export const useStore = create<State>((set, get) => {
       set({ ...prev, history: history.slice(0, -1), future: [snapshot(), ...future], dirty: get().dirty || designChanged, planDirty: get().planDirty || planChanged })
       if (designChanged) scheduleSave()
       if (planChanged) schedulePlanSave()
+      if (designChanged || planChanged) live?.send({ type: 'state', ...(planChanged && prev.plan && { plan: prev.plan }), ...(designChanged && { design: prev.design }) })
     },
     redo: () => {
       const { history, future, plan, design } = get()
@@ -622,6 +678,7 @@ export const useStore = create<State>((set, get) => {
       set({ ...next, future: future.slice(1), history: [...history, snapshot()], dirty: get().dirty || designChanged, planDirty: get().planDirty || planChanged })
       if (designChanged) scheduleSave()
       if (planChanged) schedulePlanSave()
+      if (designChanged || planChanged) live?.send({ type: 'state', ...(planChanged && next.plan && { plan: next.plan }), ...(designChanged && { design: next.design }) })
     },
     endGesture: () => { lastKey = null },
     batch: (fn) => {
@@ -657,6 +714,18 @@ export const useStore = create<State>((set, get) => {
     teleport: (levelId, position, yaw = 0) => {
       const [x, z] = freeSpot(get().design, levelId, [position[0], position[2]])
       set({ levelId, spawn: { level: levelId, position: [x, position[1], z], yaw }, mode: 'tour' })
+    },
+    applyRemote: (m) => {
+      const { plan, design, dirty, planDirty } = get()
+      if (m.type === 'peers') { set({ peers: Math.max(0, m.count - 1) }); return }
+      if (m.type === 'hello') { if (plan) live?.send({ type: 'state', plan, design }); return }
+      // someone else's edit: what they did is theirs to save, so this does not mark anything dirty
+      try {
+        if (m.type === 'patch' && m.target === 'design') set({ design: applyPatches(design, m.patches) })
+        if (m.type === 'patch' && m.target === 'plan' && plan) set({ plan: applyPatches(plan, m.patches) })
+        // a whole document replaces ours only if ours has nothing unsaved to lose
+        if (m.type === 'state') set({ ...(m.plan && !planDirty && { plan: m.plan }), ...(m.design && !dirty && { design: migrate(m.design) }) })
+      } catch { /* a patch for something we no longer have: the next save or state message settles it */ }
     },
     setMeasure: (p) => {
       const m = get().measure

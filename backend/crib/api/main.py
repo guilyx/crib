@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..paths import DATA_ROOT, HOUSES, JOBS, REPO_ROOT, WEB_DIST, house_dir, scene_dir
+from .live import router as live_router
 from .security import LocalGuard
 
 # not in every system's mime table; browsers want these exact types for the install manifest and fonts
@@ -44,6 +45,7 @@ app.add_middleware(GZipMiddleware, minimum_size=2048)
 if cors := [o.strip() for o in os.environ.get("CRIB_CORS_ORIGINS", "").split(",") if o.strip()]:
     app.add_middleware(CORSMiddleware, allow_origins=cors, allow_methods=["*"], allow_headers=["*"])
 app.add_middleware(LocalGuard)
+app.include_router(live_router)
 
 MEDIA_EXT = {".jpg", ".jpeg", ".png", ".heic", ".webp", ".mp4", ".mov", ".m4v", ".webm", ".avi"}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp"}

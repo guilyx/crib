@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { inventory, inventoryCSV } from './inventory'
+import { budget, inventory, inventoryCSV } from './inventory'
+import { PRICES } from './prices'
 import { CATALOG_LIST } from './catalog'
 import type { Design, DesignItem, HousePlan } from './types'
 
@@ -31,8 +32,21 @@ describe('furniture list', () => {
     expect(rows.find((r) => r.width === entry.size[0] * 2)).toBeTruthy()
   })
   it('writes CSV that spreadsheets open: BOM, header, quoted cells', () => {
-    const csv = inventoryCSV([{ level: 'RDC', room: 'Salon, "grand"', item: 'Chaise', qty: 2, width: 0.45, depth: 0.5, height: 0.9, color: '#aaa' }])
+    const csv = inventoryCSV([{ level: 'RDC', room: 'Salon, "grand"', item: 'Chaise', qty: 2, width: 0.45, depth: 0.5, height: 0.9, color: '#aaa', price: 80, link: '' }])
     expect(csv.startsWith('﻿')).toBe(true)
-    expect(csv.split('\r\n')[1]).toBe('RDC,"Salon, ""grand""",Chaise,2,0.45,0.5,0.9,#aaa')
+    expect(csv.split('\r\n')[1]).toBe('RDC,"Salon, ""grand""",Chaise,2,0.45,0.5,0.9,#aaa,80,160,')
+    expect(csv.split('\r\n')[2]).toBe(',,Total,2,,,,,,160,')
+  })
+
+  it('prices pieces from the catalogue unless the user knows better, and adds them up per room', () => {
+    const rows = inventory(plan, design([item('1', 1), item('2', 2), item('3', 6, { price: 999, link: 'https://shop.example/bed' })]))
+    expect(rows.find((r) => r.room === 'Salon')).toMatchObject({ qty: 2, price: PRICES[entry.id] })
+    expect(rows.find((r) => r.room === 'Chambre bleue')).toMatchObject({ price: 999, link: 'https://shop.example/bed' })
+    const b = budget(rows)
+    expect(b.total).toBe(PRICES[entry.id] * 2 + 999)
+    expect(b.rooms[0]).toEqual(['Chambre bleue', 999])
+  })
+  it('has a price for every piece of the catalogue', () => {
+    expect(CATALOG_LIST.filter((e) => e.id !== 'car' && !(e.id in PRICES)).map((e) => e.id)).toEqual([])
   })
 })
