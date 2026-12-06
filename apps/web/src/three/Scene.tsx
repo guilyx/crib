@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import * as THREE from 'three'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
@@ -33,11 +33,15 @@ function Measure() {
 }
 
 /** Keeps a handle on the live scene for exporters, screenshots and headless tests. */
-export const sceneRef: { scene: THREE.Scene | null; camera: THREE.Camera | null } = { scene: null, camera: null }
+export const sceneRef: { scene: THREE.Scene | null; camera: THREE.Camera | null; capture: ((type: string, quality?: number) => string) | null } = { scene: null, camera: null, capture: null }
 function DebugExpose() {
   const three = useThree()
   sceneRef.scene = three.scene
   sceneRef.camera = three.camera
+  // the canvas is cleared once shown: draw a frame and read it in the same breath, effects included
+  sceneRef.capture = (type, quality) => { three.advance(performance.now()); return three.gl.domElement.toDataURL(type, quality) }
+  // a plan-mode export must not pick up the 3D view left over from before
+  useEffect(() => () => { sceneRef.scene = sceneRef.camera = null; sceneRef.capture = null }, [])
   ;(window as unknown as { __cribR3F?: unknown }).__cribR3F = three
   return null
 }
