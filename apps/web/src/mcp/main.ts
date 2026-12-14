@@ -13,13 +13,14 @@ const opt = (name: string) => {
   return i < 0 ? undefined : argv[i + 1]?.startsWith('--') ? '' : (argv[i + 1] ?? '')
 }
 if (argv.includes('--help') || argv.includes('-h')) {
-  console.error('crib MCP server\n  --http [port]   serve http://127.0.0.1:<port>/mcp (default 8788) instead of stdio\n  --host <addr>   listen beyond this machine (needs CRIB_MCP_TOKEN)\n  --crib <url>    the crib server (CRIB_URL, default http://localhost:8787)\nEnv: CRIB_MCP_TOKEN (bearer token), CRIB_MCP_ORIGINS (extra web origins allowed, comma-separated)')
+  console.error('crib MCP server\n  --http [port]   serve http://127.0.0.1:<port>/mcp (default 8788) instead of stdio\n  --host <addr>   listen beyond this machine (needs CRIB_MCP_TOKEN)\n  --crib <url>    the crib server (CRIB_URL, default http://localhost:8787)\nEnv: CRIB_MCP_TOKEN (bearer token), CRIB_MCP_ORIGINS (extra web origins allowed, comma-separated),\n     CRIB_APP_URL (where people open crib, if not the crib server, e.g. http://localhost:5173 in development)')
   process.exit(0)
 }
 
 setLang('en') // names, categories and messages for the agent
 const base = (opt('crib') || process.env.CRIB_URL || 'http://localhost:8787').replace(/\/+$/, '')
-const handle = mcp(projects(server(base)), { name: 'crib', version: '1.0.0' })
+const app = (process.env.CRIB_APP_URL || base).replace(/\/+$/, '')
+const handle = mcp(projects(server(base, app)), { name: 'crib', version: '1.1.0' })
 
 if (opt('http') !== undefined) {
   const port = Number(opt('http')) || 8788, host = opt('host') || '127.0.0.1'

@@ -37,7 +37,7 @@ function DebugExpose() {
   sceneRef.camera = three.camera
   sceneRef.gl = three.gl
   // the canvas is cleared once shown: draw a frame and read it in the same breath, effects included
-  sceneRef.capture = (type, quality) => { three.advance(performance.now()); return three.gl.domElement.toDataURL(type, quality) }
+  sceneRef.capture = (type, quality) => { three.advance(performance.now()); sceneRef.present?.(); return three.gl.domElement.toDataURL(type, quality) }
   // a plan-mode export must not pick up the 3D view left over from before
   useEffect(() => () => { sceneRef.scene = sceneRef.camera = null; sceneRef.gl = null; sceneRef.capture = null }, [])
   ;(window as unknown as { __cribR3F?: unknown }).__cribR3F = three

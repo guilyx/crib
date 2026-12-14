@@ -1,42 +1,19 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Patch } from 'immer'
 import { setLang } from '../lib/i18n'
-import { fresh, memory, projects, type Backing } from './projects'
-import { mcp, VERSIONS } from './protocol'
+import { fresh, memory, type Backing } from './projects'
+import { VERSIONS } from './protocol'
+import { flat, setup } from './testkit'
 import { TOOLS } from './tools'
 
 beforeAll(() => setLang('en'))
-
-type Result = { content: { type: string; text?: string; resource?: { uri: string; mimeType: string; text: string } }[]; structuredContent?: any; isError?: boolean }
-
-function setup(backing: Backing = memory()) {
-  const handle = mcp(projects(backing))
-  let n = 0
-  const rpc = (method: string, params?: object) => handle({ jsonrpc: '2.0', id: ++n, method, params }) as Promise<any>
-  const call = async (name: string, args: object = {}): Promise<Result> => (await rpc('tools/call', { name, arguments: args })).result
-  /** a tool that must work: its structured answer */
-  const ok = async (name: string, args: object = {}) => {
-    const r = await call(name, args)
-    if (r.isError) throw new Error(`${name}: ${r.content[0].text}`)
-    return r.structuredContent ?? {}
-  }
-  return { handle, rpc, call, ok, backing }
-}
-
-/** A small flat: a living room with a kitchen to its east, a door between them and a window. */
-async function flat(s: ReturnType<typeof setup>) {
-  const { project } = await s.ok('create_project', { name: 'Test flat' })
-  const living = await s.ok('add_room', { project, name: 'Living room', x: 0, y: 0, width: 5, depth: 4 })
-  const kitchen = await s.ok('add_room', { project, name: 'Kitchen', x: 5, y: 0, width: 3, depth: 4 })
-  return { project: project as string, living: living.room as string, kitchen: kitchen.room as string }
-}
 
 describe('protocol', () => {
   it('agrees a version and says what it offers', async () => {
     const { rpc } = setup()
     const a = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })
     expect(a.result.protocolVersion).toBe('2025-06-18')
-    expect(a.result.capabilities).toEqual({ tools: { listChanged: false } })
+    expect(a.result.capabilities).toEqual({ tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false } })
     expect(a.result.serverInfo.name).toBe('crib')
     expect(a.result.instructions).toMatch(/metres/)
     expect((await rpc('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion).toBe(VERSIONS[0])
@@ -60,7 +37,7 @@ describe('protocol', () => {
     const { handle, rpc } = setup()
     expect(await handle({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeNull()
     expect(await handle({ jsonrpc: '2.0', id: 1, result: {} })).toBeNull()
-    expect((await rpc('resources/list')).error.code).toBe(-32601)
+    expect((await rpc('completion/complete')).error.code).toBe(-32601)
     expect((await rpc('tools/call', { name: 'nope' })).error.code).toBe(-32602)
     expect(((await handle({ id: 1, method: 'ping' })) as any).error.code).toBe(-32600)
     expect(((await handle('hello')) as any).error.code).toBe(-32600)
@@ -157,12 +134,12 @@ describe('tools', () => {
   it('moves, turns and resizes a piece', async () => {
     const s = setup(), f = await flat(s)
     const { placed: [t] } = await s.ok('place_furniture', { project: f.project, piece: 'dining_table', room: 'Living room' })
-    const m = await s.ok('move_furniture', { project: f.project, id: t.id, x: 2.5, y: 2, rotation: 90, width: 2 })
+    const m = await s.ok('update_furniture', { project: f.project, id: t.id, x: 2.5, y: 2, rotation: 90, width: 2 })
     expect(m.piece).toMatchObject({ x: 2.5, y: 2, rotation: 90, room: 'Living room' })
     expect(m.piece.size[0]).toBe(2)
-    const into = await s.ok('move_furniture', { project: f.project, id: t.id, x: 5, y: 2 })
+    const into = await s.ok('update_furniture', { project: f.project, id: t.id, x: 5, y: 2 })
     expect(into.problems.join()).toMatch(/through a wall|blocks a door/)
-    expect((await s.call('move_furniture', { project: f.project, id: 'zz' })).content[0].text).toMatch(/no piece zz/)
+    expect((await s.call('update_furniture', { project: f.project, id: 'zz' })).content[0].text).toMatch(/no piece zz/)
   })
 
   it('furnishes rooms from their type and styles them', async () => {
@@ -227,7 +204,7 @@ describe('tools', () => {
       expect(file.mimeType).toBe(mime)
       expect(file.text).toMatch(body)
     }
-    const json = JSON.parse((await s.call('export', { project: f.project, format: 'json' })).content[1].resource!.text)
+    const json = JSON.parse((await s.call('export', { project: f.project, format: 'json' })).content[1].resource!.text!)
     expect(json.plan.levels[0].rooms).toHaveLength(2)
   })
 })
@@ -253,7 +230,7 @@ describe('undo and live editing', () => {
   it('sends each edit to whoever has the project open, and follows theirs', async () => {
     const store = memory(), sent: any[] = []
     let push: (m: any) => void = () => {}
-    const backing: Backing = { ...store, live: async (_, on) => { push = on; return { send: (m) => sent.push(m), open: () => true } } }
+    const backing: Backing = { ...store, live: async (_, on) => { push = on; return { send: (m) => sent.push(m), open: () => true, close: () => {}, tabs: () => 0, ask: async () => { throw new Error('no tab') } } } }
     const s = setup(backing), { project } = await s.ok('create_project', { name: 'Live' })
     await s.ok('add_room', { project, name: 'Kitchen', x: 0, y: 0, width: 3, depth: 3 })
     expect(sent.map((m) => [m.type, m.target])).toEqual([['patch', 'plan']])

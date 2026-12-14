@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { WebGLPathTracer, DenoiseMaterial } from 'three-gpu-pathtracer'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
-import { useStore } from '../store/useStore'
+import { sceneRef, useStore } from '../store/useStore'
 
 /**
  * Clamps outlier pixels ("fireflies") to twice the brightest of their neighbours.
@@ -151,6 +151,7 @@ export function PathTrace() {
     }
     tracer.current = pt
     ;(window as unknown as { __cribPT?: unknown }).__cribPT = pt  // headless diagnostics
+    sceneRef.present = () => { if (ready.current && pt.samples > 0) pt.renderToCanvasCallback(pt.target, gl, quad) }
     ready.current = false
     // Build the BVH synchronously: the async path needs a worker, and a house of this size takes
     // about a second. The HUD shows "preparing" while it blocks.
@@ -167,6 +168,7 @@ export function PathTrace() {
       cancelled = true
       cancelAnimationFrame(raf)
       ready.current = false
+      sceneRef.present = null
       tracer.current?.dispose()
       tracer.current = null
       for (const o of hidden.current) o.visible = true

@@ -22,6 +22,17 @@ describe('imported models', () => {
     expect(await measure(await boxGLB(0.5, 0.9, 0.45))).toEqual([0.5, 0.9, 0.45])
   })
 
+  it('carries node transforms: a turned, scaled, moved model', async () => {
+    const scene = new Scene()
+    const box = new Mesh(new BoxGeometry(2, 1, 0.5), new MeshStandardMaterial())
+    box.rotation.y = Math.PI / 2 // its 2 m side now runs along z
+    box.scale.set(0.5, 1, 1)
+    box.position.set(3, 0, 0)
+    scene.add(box)
+    const glb = await new GLTFExporter().parseAsync(scene, { binary: true }) as ArrayBuffer
+    expect(await measure(glb)).toEqual([0.5, 1, 1])
+  })
+
   it('refuses a file that is not a model', async () => {
     await expect(measure(new TextEncoder().encode('<html>').buffer as ArrayBuffer)).rejects.toThrow()
   })

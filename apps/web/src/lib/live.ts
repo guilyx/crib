@@ -10,6 +10,12 @@ export type LiveMessage =
   | { type: 'state'; plan?: HousePlan; design?: Design }
   | { type: 'hello' }
   | { type: 'peers'; count: number }
+  /** an agent (the MCP server) asking an open tab for what only a browser makes: pictures, 3D files */
+  | { type: 'ask'; id: string; what: Ask; level?: string; samples?: number }
+  /** the answer, base64, in parts when it is too big for one message */
+  | { type: 'answer'; id: string; by: string; mimeType?: string; data?: string; part?: number; parts?: number; error?: string }
+
+export type Ask = 'plan' | 'view' | 'render' | 'glb' | 'usdz'
 
 export interface Live { send: (m: LiveMessage) => void; close: () => void }
 

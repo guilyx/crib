@@ -178,8 +178,9 @@ export const DRAG_TYPE = 'application/x-crib-catalog'
 
 /** Imported models join the catalogue as `model:<id>`, so every check, list, layout and export
  *  treats them like any other piece; the parts are a box of the model's size until it loads. */
-export function syncModels(models: Record<string, { name: string; file: string; size: [number, number, number] }> = {}) {
-  for (const k of Object.keys(CATALOG)) if (k.startsWith('model:') && !models[k.slice(6)]) delete CATALOG[k]
+export function syncModels(models: Record<string, { name: string; file: string; size: [number, number, number] }> = {}, keep = false) {
+  // keep: add only (the MCP server serves several projects at once; model ids never collide)
+  if (!keep) for (const k of Object.keys(CATALOG)) if (k.startsWith('model:') && !models[k.slice(6)]) delete CATALOG[k]
   for (const [id, m] of Object.entries(models)) {
     CATALOG[`model:${id}`] = { id: `model:${id}`, name: m.name, category: 'Mes modèles', size: m.size, color: '#a7adb7', glb: m.file, parts: [box([0, m.size[1] / 2, 0], m.size, { tint: true })] }
   }

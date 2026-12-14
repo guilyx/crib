@@ -191,6 +191,8 @@ enablePatches()
 let live: Live | null = null
 /** Where local edits are sent; null when nobody else can be listening (browser storage). */
 export function attachLive(l: Live | null) { live?.close(); live = l }
+/** agents' requests another tab has answered already (see lib/snapshot) */
+const answered = new Set<string>()
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let planTimer: ReturnType<typeof setTimeout> | null = null
@@ -848,6 +850,11 @@ export const useStore = create<State>((set, get) => {
       const { plan, design, dirty, planDirty } = get()
       if (m.type === 'peers') { set({ peers: Math.max(0, m.count - 1) }); return }
       if (m.type === 'hello') { if (plan) live?.send({ type: 'state', plan, design }); return }
+      if (m.type === 'answer') { if (answered.size > 200) answered.clear(); answered.add(m.id); return }
+      if (m.type === 'ask') {
+        void import('../lib/snapshot').then((s) => s.answer(m, () => answered.has(m.id), (r) => live?.send(r)))
+        return
+      }
       // someone else's edit: what they did is theirs to save, so this does not mark anything dirty
       try {
         if (m.type === 'patch' && m.target === 'design') set({ design: applyPatches(design, m.patches) })
@@ -924,7 +931,9 @@ export { pointInPoly }
 export const sceneRef: {
   scene: THREE.Scene | null; camera: THREE.Camera | null; gl: THREE.WebGLRenderer | null
   capture: ((type: string, quality?: number) => string) | null
-} = { scene: null, camera: null, gl: null, capture: null }
+  /** draws a finished render again: a converged path tracer draws nothing, so the canvas would read blank */
+  present: (() => void) | null
+} = { scene: null, camera: null, gl: null, capture: null, present: null }
 
 /** The furniture selected right now, whichever way it was picked. */
 export function selectedItems(s: Pick<State, 'selectedId' | 'multi' | 'design'>): string[] {
