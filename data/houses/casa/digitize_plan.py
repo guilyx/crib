@@ -11,7 +11,7 @@ Run:  python3 digitize_plan.py            -> plan.json
 """
 import json, math, os, sys
 
-H = 270        # guess: ceiling height
+H = 300        # ceiling height, from the study's spaceplan room (3 m)
 EXT = 30       # guess: outer wall thickness
 T = 13         # partitions: bagno 1 is 255 inside, 282 outside
 DEPTH = 975    # guess: south inner face (kitchen / bathrooms depth read off the grid, not measured)
@@ -111,9 +111,9 @@ openings = [
 # ---- furniture: (catalog, x, y, facing) — facing is the side the piece looks at -------------
 N, S, E, W = math.pi, 0.0, math.pi / 2, -math.pi / 2   # an item's back is its -z side; plan y = world z
 items = []
-def put(catalog, x, y, facing=S, sx=1.0, color=None):
-    it = dict(id=f"i{len(items) + 1:02d}", catalog=catalog, level="p0", position=[x, 0, y],
-              rotationY=round(facing, 4), scale=[sx, 1, 1])
+def put(catalog, x, y, facing=S, sx=1.0, color=None, sy=1.0, sz=1.0, up=0):
+    it = dict(id=f"i{len(items) + 1:02d}", catalog=catalog, level="p0", position=[x, up, y],
+              rotationY=round(facing, 4), scale=[sx, sy, sz])
     if color: it["color"] = color
     items.append(it)
 
@@ -133,10 +133,22 @@ put("wardrobe_3", X_E - 273 / 2, 30, S, 273 / 180); put("dresser", X_E - 25, 180
 # bagno 1: two basins north, tub west, wc south, shower east, as drawn
 put("bathtub", X_CAM + 38, 481, E); put("vanity", 560, CAM_L + T + 25, S, 1.2, "#7a5a3c")
 put("toilet", 500, SAL_L - T - 33, N); put("shower", B1_X2 - T - 45, SAL_L - T - 45, N)
-# studio: closet 2 (55 + 273 long, 60 deep) across the north side
-put("wardrobe_3", (X_PIL + X_E) / 2, Y_CL2 + 35, S, 328 / 180)
-put("desk", X_E - 35, 560, W); put("office_chair", X_E - 95, 560, E); put("bookshelf", X_STU + 15, 450, E)
-put("armchair", 880, Y_STU - 48, N)
+# study, from the room planned in github.com/guilyx/spaceplan (gamingRoom, 3.7 x 4.55 x 3 m; its z = 0 is the
+# closet's back). Pieces keep their distance to the nearest wall. Not in crib's catalogue, so left out:
+# the three monitors, pegboard, compute rack and the small things on the desk.
+SW_, SL_ = 370, 455
+sx_ = lambda x: X_E - (SW_ - x) if x > SW_ / 2 else X_STU + x
+sy_ = lambda z: Y_STU - (SL_ - z) if z > SL_ / 2 else Y_CL2 + 5 + z
+STW = X_E - X_STU
+put("wardrobe_3", X_STU + STW / 2, sy_(30), S, STW / 180, "#ddd6cb", sy=H / 220)               # closet, wall to wall
+put("desk", sx_(337.5), sy_(245), W, 220 / 140, "#23262b", sz=65 / 70)                         # L-shaped desk, 220 x 65
+put("desk", sx_(257), sy_(165), S, 95 / 140, "#23262b", sz=60 / 70)                            # its return (160 x 60)
+put("office_chair", sx_(272), sy_(250), E); put("rug", sx_(275), sy_(260), S, 0.8, "#55585f", sz=2.3 / 3)
+put("tv_unit", sx_(23), sy_(210), E, 150 / 160); put("armchair", sx_(140), sy_(210), W, 1, "#5a6070")
+put("dresser", sx_(350), sy_(405), W, 1, "#ddd6cb", sy=160 / 85, sz=0.8)                       # tall shoe cabinet
+put("dresser", sx_(150), sy_(435), N, 1, "#ddd6cb", sy=70 / 85, sz=0.8)                        # low shoe cabinet
+put("bookshelf", sx_(150), sy_(442.5), N, 1.2, "#b08a5e", sy=105 / 200, up=115)               # gaming shelf above it
+put("plant", sx_(350), sy_(430), S, 0.5, sy=0.32, sz=0.5, up=160)
 # bagno 2
 put("bathtub", X_STU + 5 + 38, 869, E); put("toilet", 1000, DEPTH - 33, N); put("vanity", X_E - 25, 840, W, 1, "#7a5a3c")
 # bagno di servizio

@@ -34,7 +34,7 @@
    "id": "p0",
    "name": "Apartment",
    "elevation": 0,
-   "height": 2.7,
+   "height": 3.0,
    "slab": 0.2,
    "rooms": [
     {
@@ -576,7 +576,7 @@
      "type": "french",
      "offset": 2.075,
      "width": 1.87,
-     "height": 2.5,
+     "height": 2.8,
      "sill": 0.0
     },
     {
@@ -585,7 +585,7 @@
      "type": "french",
      "offset": 5.515,
      "width": 2.75,
-     "height": 2.5,
+     "height": 2.8,
      "sill": 0.0
     },
     {
@@ -670,7 +670,7 @@
   "type": "gable",
   "ridgeAxis": "x",
   "pitch": 0,
-  "eave": 2.9,
+  "eave": 3.2,
   "overhang": 0,
   "chimneys": []
  },
