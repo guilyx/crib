@@ -44,19 +44,49 @@ function DebugExpose() {
   return null
 }
 
+/**
+ * The view is drawn on demand: an untouched scene costs no CPU or GPU at all, instead of a full
+ * frame (shadows, ambient occlusion, bloom) sixty times a second. This wakes it for everything
+ * React does not already announce: a store change, and input that moves the camera or a draft.
+ */
+function Wake() {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    const wake = () => invalidate()
+    const move = (e: PointerEvent) => {
+      const st = useStore.getState()
+      if (e.buttons || document.pointerLockElement || st.tool !== 'select' || st.placing) invalidate()
+    }
+    const stop = useStore.subscribe(wake)
+    const events = ['pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend', 'resize'] as const
+    for (const e of events) window.addEventListener(e, wake, { passive: true })
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => {
+      stop()
+      for (const e of events) window.removeEventListener(e, wake)
+      window.removeEventListener('pointermove', move)
+    }
+  }, [invalidate])
+  return null
+}
+
 export function Scene() {
   const mode = useStore((s) => s.mode)
   const demo = useStore((s) => s.demo)
   const showModel = useStore((s) => s.showModel)
   const render = useStore((s) => s.renderMode)
   const splats = useStore((s) => s.showSplats && s.scenes.some((sc) => sc.url))
+  const quality = useStore((s) => s.quality)
   const isTouch = 'ontouchstart' in window
+  // the scripted tour, the path tracer and splats animate by themselves; everything else waits for a change
+  const live = demo || render || splats
   return (
-    <Canvas shadows={!isTouch} dpr={isTouch ? [1, 1.5] : [1, 2]} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
+    <Canvas frameloop={live ? 'always' : 'demand'} shadows={!isTouch} dpr={isTouch || quality !== 'high' ? [1, 1.5] : [1, 2]} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       onPointerMissed={() => { const st = useStore.getState(); if (mode !== 'tour' && !st.selectedId?.startsWith('scene:')) st.select(null) }}>
       <color attach="background" args={['#0f1115']} />
       <DebugExpose />
+      <Wake />
       <Rendering />
       <Suspense fallback={null}>
         {showModel && <House />}

@@ -8,7 +8,7 @@ import { ceilingGeometry, floorGeometry, groundGeometry, roofGeometry } from './
 import { batchBoxes, boxGeometry, idAtFace, mergeAll, type BoxSpec } from '../lib/merge'
 import { ceilingMaterial, floorMaterial, floorTexture, materials, skirtingMaterial, wallMaterial } from '../lib/materials'
 import { effectiveLevel, projectOnWall } from '../lib/structure'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { invalidate, useFrame, type ThreeEvent } from '@react-three/fiber'
 
 const EXT_COLOR = '#e6e2da'
 
@@ -338,7 +338,7 @@ const RoomLabel = memo(function RoomLabel({ room, elevation }: { room: Room; ele
 function LabelDeclutter() {
   const frame = useRef(0)
   useFrame(() => {
-    if (++frame.current % 6) return
+    if (++frame.current % 6) { invalidate(); return } // drawn on demand: make sure the pass after a change happens
     const els = [...document.querySelectorAll<HTMLElement>('[data-room-label]')]
     const boxes = els.map((el) => ({ el, r: el.getBoundingClientRect(), p: +(el.dataset.priority ?? 0) })).sort((a, b) => b.p - a.p)
     const kept: DOMRect[] = []

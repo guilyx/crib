@@ -30,7 +30,7 @@ function blocked(level: Level, x: number, z: number, y: number): boolean {
 }
 
 export function FirstPersonControls() {
-  const { camera, gl } = useThree()
+  const { camera, gl, invalidate } = useThree()
   const plan = useStore((s) => s.plan)
   const spawn = useStore((s) => s.spawn)
   const yaw = useRef(0), pitch = useRef(0)
@@ -138,6 +138,8 @@ export function FirstPersonControls() {
     camera.rotation.set(0, 0, 0, 'YXZ')
     camera.rotation.y = yaw.current
     camera.rotation.x = pitch.current
+    // drawn on demand: keep the frames coming for as long as the walker is moving
+    if (k.size || input.move.x || input.move.y || Math.abs(vy.current) > 1e-4) invalidate()
     ;(window as unknown as { __cribDebug?: string }).__cribDebug = `cam ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} yaw ${yaw.current.toFixed(2)} lvl ${levelRef.current} fly ${fly}`
   })
   return null
