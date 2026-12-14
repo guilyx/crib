@@ -110,6 +110,11 @@ export const CATALOG_LIST: CatalogEntry[] = [
   { id: 'plant', name: 'Plante verte', category: 'Déco', size: [0.5, 1.4, 0.5], color: '#3f8a3f', parts: [cyl([0, 0.2, 0], [0.18, 0.4, 0.18], { color: '#b5623a' }), cyl([0, 0.9, 0], [0.32, 1.0, 0.32], { tint: true, mat: 'plant', rough: 1 })] },
   { id: 'floor_lamp', name: 'Lampadaire', category: 'Déco', size: [0.4, 1.7, 0.4], color: '#f1e3c0', parts: [cyl([0, 0.02, 0], [0.15, 0.03, 0.15], { color: '#222' }), cyl([0, 0.8, 0], [0.015, 1.5, 0.015], { color: '#222' }), cyl([0, 1.55, 0], [0.2, 0.3, 0.2], { tint: true, mat: 'metal' })] },
   { id: 'mirror', name: 'Miroir sur pied', category: 'Déco', size: [0.5, 1.6, 0.05], color: '#c9d9e6', parts: [box([0, 0.8, 0], [0.5, 1.6, 0.03], { color: '#3a2a1a' }), box([0, 0.8, 0.017], [0.44, 1.5, 0.005], { tint: true, mat: 'metal', rough: 0.05 })] },
+  // an open room divider: square wooden slats between a floor rail and a top rail
+  { id: 'slat_partition', name: 'Claustra bois', category: 'Déco', size: [1.0, 2.4, 0.08], color: '#b98a5a', parts: [
+    box([0, 0.03, 0], [1.0, 0.06, 0.08], { tint: true, mat: 'wood' }), box([0, 2.37, 0], [1.0, 0.06, 0.08], { tint: true, mat: 'wood' }),
+    ...Array.from({ length: 8 }, (_, i) => box([-0.5 + 0.0625 + i * 0.125, 1.2, 0], [0.04, 2.28, 0.06], { tint: true, mat: 'wood' })),
+  ] },
   // Salle à manger
   table('dining_table', 'Table 6 pers.', 'Salle à manger', 1.8, 0.9, 0.75, '#8a5a3a'),
   table('dining_table_round', 'Table ronde', 'Salle à manger', 1.2, 1.2, 0.75, '#8a5a3a', true),

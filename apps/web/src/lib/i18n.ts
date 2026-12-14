@@ -81,7 +81,7 @@ const EN: Record<string, string> = {
   'Capture & reconstruction': 'Capture & reconstruction',
   // catalog categories and pieces
   'Salon': 'Lounge', 'Salle à manger': 'Dining', 'Bureau': 'Office', 'Déco': 'Decor', 'Technique': 'Utility',
-  'Baignoire': 'Bathtub', 'Bibliothèque': 'Bookcase', 'Chaise de bureau': 'Desk chair', 'Chaudière': 'Boiler',
+  'Baignoire': 'Bathtub', 'Bibliothèque': 'Bookcase', 'Claustra bois': 'Wooden slat partition', 'Chaise de bureau': 'Desk chair', 'Chaudière': 'Boiler',
   'Cuisinière': 'Cooker', 'Douche 90': 'Shower 90', 'Étagère métal': 'Steel shelving', 'Évier': 'Sink unit',
   'Îlot central': 'Kitchen island', 'Jardinière': 'Planter', 'Lampadaire': 'Floor lamp', 'Lave-linge': 'Washing machine',
   'Meuble haut 120': 'Wall unit 120', 'Meuble haut 60': 'Wall unit 60', 'Meuble TV + écran 55"': 'TV unit + 55" screen',
