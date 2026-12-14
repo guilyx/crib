@@ -107,7 +107,25 @@ export const CATALOG_LIST: CatalogEntry[] = [
   },
   { id: 'rug', name: 'Tapis 2×3', category: 'Déco', size: [2.0, 0.02, 3.0], color: '#9c6b5a', parts: [box([0, 0.01, 0], [2, 0.02, 3], { tint: true, rough: 1, mat: 'fabric' })] },
   { id: 'rug_round', name: 'Tapis rond', category: 'Déco', size: [1.6, 0.02, 1.6], color: '#b8a48c', parts: [cyl([0, 0.01, 0], [0.8, 0.02, 0.8], { tint: true, rough: 1 })] },
-  { id: 'plant', name: 'Plante verte', category: 'Déco', size: [0.5, 1.4, 0.5], color: '#3f8a3f', parts: [cyl([0, 0.2, 0], [0.18, 0.4, 0.18], { color: '#b5623a' }), cyl([0, 0.9, 0], [0.32, 1.0, 0.32], { tint: true, mat: 'plant', rough: 1 })] },
+  // a potted plant: a tapered terracotta pot with soil, a stem, and leaves spiralling up it by the
+  // golden angle, each a thin oval on its own stalk, so light and shadow pass between them
+  { id: 'plant', name: 'Plante verte', category: 'Déco', size: [0.5, 1.4, 0.5], color: '#3f8a3f', parts: [
+    cyl([0, 0.08, 0], [0.12, 0.16, 0.12], { color: '#a8552f', mat: 'ceramic', rough: 0.8 }),
+    cyl([0, 0.24, 0], [0.145, 0.16, 0.145], { color: '#b5623a', mat: 'ceramic', rough: 0.8 }),
+    cyl([0, 0.335, 0], [0.165, 0.03, 0.165], { color: '#bd6a40', mat: 'ceramic', rough: 0.8 }),
+    cyl([0, 0.345, 0], [0.14, 0.012, 0.14], { color: '#3b2a1c', rough: 1 }),
+    cyl([0, 0.8, 0], [0.014, 0.92, 0.014], { color: '#5a4a2c', mat: 'wood' }),
+    ...Array.from({ length: 26 }, (_, i): Part[] => {
+      const a = i * 2.39996, y = 0.46 + i * 0.034, reach = 0.13 - i * 0.003, r = 0.13 - i * 0.003
+      const along = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) // the oval's long side points away from the stem
+      const [x, z] = [Math.cos(a) * reach, Math.sin(a) * reach]
+      return [
+        box([x / 2, y - 0.012, z / 2], along ? [reach, 0.008, 0.008] : [0.008, 0.008, reach], { color: '#4f6b2f', mat: 'plant' }),
+        cyl([x, y, z], along ? [r, 0.012, r * 0.62] : [r * 0.62, 0.012, r], i % 3 ? { tint: true, mat: 'plant', rough: 1 } : { color: '#2f6f37', mat: 'plant', rough: 1 }),
+      ]
+    }).flat(),
+    cyl([0, 1.33, 0], [0.05, 0.012, 0.035], { tint: true, mat: 'plant', rough: 1 }),
+  ] },
   { id: 'floor_lamp', name: 'Lampadaire', category: 'Déco', size: [0.4, 1.7, 0.4], color: '#f1e3c0', parts: [cyl([0, 0.02, 0], [0.15, 0.03, 0.15], { color: '#222' }), cyl([0, 0.8, 0], [0.015, 1.5, 0.015], { color: '#222' }), cyl([0, 1.55, 0], [0.2, 0.3, 0.2], { tint: true, mat: 'metal' })] },
   { id: 'mirror', name: 'Miroir sur pied', category: 'Déco', size: [0.5, 1.6, 0.05], color: '#c9d9e6', parts: [box([0, 0.8, 0], [0.5, 1.6, 0.03], { color: '#3a2a1a' }), box([0, 0.8, 0.017], [0.44, 1.5, 0.005], { tint: true, mat: 'metal', rough: 0.05 })] },
   // an open room divider: square wooden slats between a floor rail and a top rail
