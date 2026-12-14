@@ -1,6 +1,7 @@
-// The Model Context Protocol, server side: JSON-RPC 2.0 messages in, answers out. Tools only; no
-// sampling, no subscriptions. Transport-free: stdio and HTTP (transports.ts) both feed it.
+// The Model Context Protocol, server side: JSON-RPC 2.0 messages in, answers out. Tools, resources
+// and prompts; no sampling, no subscriptions. Transport-free: stdio and HTTP (transports.ts) feed it.
 import type { Projects } from './projects'
+import { getPrompt, listResources, PROMPTS, readResource, TEMPLATES } from './resources'
 import { INSTRUCTIONS, TOOLS, type Tool } from './tools'
 
 /** Newest first; a client asking for one of these gets it, any other gets the newest. */
@@ -47,7 +48,11 @@ export function mcp(projects: Projects, info = { name: 'crib', version: '1.0.0' 
     try {
       const out = await tool.run(args as Record<string, unknown>, projects)
       return {
-        content: [{ type: 'text', text: out.text }, ...(out.file ? [{ type: 'resource', resource: out.file }] : [])],
+        content: [
+          { type: 'text', text: out.text },
+          ...(out.image ? [{ type: 'image', ...out.image }] : []),
+          ...(out.file ? [{ type: 'resource', resource: out.file }] : []),
+        ],
         ...(out.data && { structuredContent: out.data }),
       }
     } catch (e) {
@@ -66,7 +71,7 @@ export function mcp(projects: Projects, info = { name: 'crib', version: '1.0.0' 
         const asked = m.params?.protocolVersion
         return ok(id, {
           protocolVersion: VERSIONS.includes(asked as string) ? asked : VERSIONS[0],
-          capabilities: { tools: { listChanged: false } },
+          capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false } },
           serverInfo: { ...info, title: 'crib: home design' },
           instructions: INSTRUCTIONS,
         })
@@ -76,6 +81,19 @@ export function mcp(projects: Projects, info = { name: 'crib', version: '1.0.0' 
       case 'tools/call': {
         const r = await call(m.params)
         return r ? ok(id, r) : fail(id, -32602, `Unknown tool: ${String(m.params?.name)}`)
+      }
+      case 'resources/list': return ok(id, { resources: await listResources(projects) })
+      case 'resources/templates/list': return ok(id, { resourceTemplates: TEMPLATES })
+      case 'resources/read': {
+        const uri = String(m.params?.uri ?? ''), r = await readResource(projects, uri)
+        return r ? ok(id, { contents: [r] }) : fail(id, -32002, `Resource not found: ${uri}`)
+      }
+      case 'prompts/list': return ok(id, { prompts: PROMPTS.map(({ name, title, description, arguments: args }) => ({ name, title, description, arguments: args })) })
+      case 'prompts/get': {
+        try {
+          const r = getPrompt(m.params?.name, m.params?.arguments as Record<string, unknown>)
+          return r ? ok(id, r) : fail(id, -32602, `Unknown prompt: ${String(m.params?.name)}`)
+        } catch (e) { return fail(id, -32602, (e as Error).message) }
       }
       default: return fail(id, -32601, `Method not found: ${m.method}`)
     }

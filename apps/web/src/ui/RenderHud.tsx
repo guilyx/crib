@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Aperture, Download, X } from 'lucide-react'
-import { useStore, useStorePick } from '../store/useStore'
+import { sceneRef, useStore, useStorePick } from '../store/useStore'
 import { t, useLang } from '../lib/i18n'
 
 /** Progress + controls shown while the path tracer converges. */
@@ -12,18 +12,16 @@ export function RenderHud() {
   if (!renderMode) return null
   const pct = Math.round(renderProgress * 100)
 
-  const savePng = () => {
-    const canvas = document.querySelector('canvas')
-    if (!canvas) return
-    canvas.toBlob((b) => {
-      if (!b) return
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(b)
-      a.download = `crib-render-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`
-      a.click()
-      URL.revokeObjectURL(a.href)
-      setSaved(true)
-    }, 'image/png')
+  const savePng = async () => {
+    // drawn and read in one go: between frames, and once the render has converged, the canvas reads blank
+    const url = sceneRef.capture?.('image/png')
+    if (!url) return
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(await (await fetch(url)).blob())
+    a.download = `crib-render-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    setSaved(true)
   }
 
   return (

@@ -27,17 +27,20 @@ async function modelOnly<T>(fn: (scene: THREE.Scene) => Promise<T>): Promise<T> 
   try { return await fn(scene) } finally { restore() }
 }
 
+/** The building and its furniture as a .glb or a .usdz file's bytes. */
+export const modelBytes = (format: 'glb' | 'usdz'): Promise<BlobPart> => modelOnly<BlobPart>((s) => format === 'glb'
+  ? new GLTFExporter().parseAsync(s, { binary: true, onlyVisible: true }) as Promise<ArrayBuffer>
+  : new USDZExporter().parseAsync(s, { quickLookCompatible: true }) as Promise<Uint8Array<ArrayBuffer>>)
+
 /** The building and its furniture as a .glb — opens in Blender, SketchUp, Twinmotion, macOS Preview. */
 export async function exportGLB(projectName: string) {
-  const glb = await modelOnly((s) => new GLTFExporter().parseAsync(s, { binary: true, onlyVisible: true }) as Promise<ArrayBuffer>)
-  download(new Blob([glb], { type: 'model/gltf-binary' }), `${projectName}-${stamp()}.glb`)
+  download(new Blob([await modelBytes('glb')], { type: 'model/gltf-binary' }), `${projectName}-${stamp()}.glb`)
 }
 
 /** The house in augmented reality, life size on the floor: straight into AR Quick Look where there is
  *  one, a .usdz file anywhere else. */
 export async function exportUSDZ(projectName: string) {
-  const usdz = await modelOnly((s) => new USDZExporter().parseAsync(s, { quickLookCompatible: true }))
-  const blob = new Blob([usdz], { type: 'model/vnd.usdz+zip' })
+  const blob = new Blob([await modelBytes('usdz')], { type: 'model/vnd.usdz+zip' })
   // Safari on iPhone, iPad and Vision Pro opens a .usdz link marked rel="ar" in AR Quick Look
   if (!document.createElement('a').relList.supports('ar')) return download(blob, `${projectName}-${stamp()}.usdz`)
   const a = document.createElement('a')

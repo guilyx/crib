@@ -51,8 +51,9 @@ then an AI agent builds a flat over MCP while the tab updates live.
 * **Ask for it** — press `/` and type "2 m sofa facing the window", "4 chairs in the kitchen",
   "furnish the bedroom" or "export to PDF". Common requests work with no AI at all; freer sentences
   go to a local model when you run one (see *Local AI*).
-* **Let an agent build it** — crib is an MCP server: Claude, Cursor or your own chat can lay out
-  rooms, doors and windows, furnish and export while you watch it happen (see *Connect an agent*).
+* **Let an agent build it** — crib is an MCP server: Claude, Cursor or your own chat can build,
+  edit and furnish a home, trace a plan photo, look at the result and export it, while you watch it
+  happen (see *Connect an agent*).
 * **Restyle a view** — an image model redraws the 3D view in a style while the walls, windows and
   furniture stay where they are, held by depth and edge maps rendered from the model itself.
 * **English or French** — the interface ships in both; it follows your browser, and the switch
@@ -198,10 +199,26 @@ Everything runs on your computer and nothing is required: without these, crib wo
 ## Connect an agent (MCP)
 
 crib is an [MCP](https://modelcontextprotocol.io) server, so any agent can design with it: Claude
-Desktop, Claude Code, Cursor, or your own chat. The agent gets 15 tools (create a project, add rooms,
-doors and windows, place or move furniture, furnish, apply a style, add a level, undo, export to
-SVG/DXF/IFC/CSV/JSON) and builds with the same code as the app. Anyone with the project open in crib
-sees each edit as it happens.
+Desktop, Claude Code, Cursor, or your own chat. It builds with the same code as the app, and anyone
+with the project open in crib sees each edit as it happens.
+
+| | Tools |
+|---|---|
+| Projects | `list_projects` `create_project` (blank or a copy) `rename_project` `delete_project` `import_project` `get_project` |
+| Structure | `add_room` `update_room` (rename, recolour, resize, move, reshape) `add_wall` `update_wall` `add_opening` `update_opening` `add_level` `update_level` `add_stair` `remove` |
+| Plans | `trace_plan`: a photo or scan of a floor plan becomes walls, doors, windows and named rooms |
+| Furniture | `find_furniture` `place_furniture` `update_furniture` (move, turn, resize, recolour, push against a wall, change level) `duplicate_furniture` `furnish` `apply_style` `import_model` (your own `.glb`) |
+| History | `undo` `redo` |
+| Output | `snapshot` (the plan, the 3D view or a photoreal render, as an image the agent can look at) and `export` (SVG, DXF, IFC, CSV, JSON, a printable sheet, PNG, GLB, USDZ) |
+
+Files (`trace_plan`, `import_model`, `import_project`) are a path on this machine or base64 data.
+Pictures and GLB/USDZ/PNG exports are drawn by a crib tab that has the project open; pass
+`open: true` and crib opens one in your browser. Without a tab, `snapshot` still returns the plan as
+SVG. Set `CRIB_APP_URL` if people open crib somewhere other than the crib server (`http://localhost:5173`
+with `pnpm dev`).
+
+It also lists **resources** (`crib://catalog`, `crib://projects/{id}`, `crib://projects/{id}/{level}.svg`)
+and three **prompts**: `design_home`, `trace_floor_plan` and `furnish_room`.
 
 ```sh
 pnpm build:mcp   # once: apps/web/dist-mcp/crib-mcp.mjs, one file, nothing else to install
@@ -248,7 +265,7 @@ console.log(out.content[0].text)                      // "Added Kitchen (r_…, 
 
 Errors come back as tool results the model can read and fix ("no room “Garage”. There are:
 Living room, Kitchen"). `get_project` lists what is wrong (furniture overlapping, blocking a door,
-through a wall), so the agent can check its own work.
+through a wall) and `snapshot` shows it, so the agent can check its own work.
 
 ## Reconstruction pipeline
 

@@ -47,6 +47,14 @@ export function wallsFor(polygon: Vec2[], walls: readonly Wall[], id: () => stri
   return { add, inner }
 }
 
+/** The wall runs along one of the outline's edges, within its length. */
+export function onOutline(w: Wall, polygon: Vec2[]): boolean {
+  return polygon.some((a, i) => {
+    const f = frame(a, polygon[(i + 1) % polygon.length])
+    return lies(w, f) && [w.from, w.to].every((p) => f.along(p) >= -0.05 && f.along(p) <= f.L + 0.05)
+  })
+}
+
 /** The room's outline edge facing `side` (the longest one, for an L-shaped room). */
 export function sideEdge(room: Room, side: Side): [Vec2, Vec2] | null {
   const p = room.polygon, s = Math.sign(signedArea(p)) || 1, [dx, dy] = DIR[side]
