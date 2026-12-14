@@ -1,0 +1,610 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "i01",
+   "catalog": "sofa_3",
+   "level": "p0",
+   "position": [
+    0.48,
+    0.0,
+    3.0
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i02",
+   "catalog": "rug",
+   "level": "p0",
+   "position": [
+    2.15,
+    0.0,
+    3.0
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i03",
+   "catalog": "coffee_table",
+   "level": "p0",
+   "position": [
+    1.9,
+    0.0,
+    3.0
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i04",
+   "catalog": "tv_unit",
+   "level": "p0",
+   "position": [
+    3.53,
+    0.0,
+    3.0
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i05",
+   "catalog": "floor_lamp",
+   "level": "p0",
+   "position": [
+    0.58,
+    0.0,
+    1.55
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i06",
+   "catalog": "plant",
+   "level": "p0",
+   "position": [
+    3.46,
+    0.0,
+    0.3
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i07",
+   "catalog": "dining_table",
+   "level": "p0",
+   "position": [
+    1.9,
+    0.0,
+    5.4
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i08",
+   "catalog": "sideboard",
+   "level": "p0",
+   "position": [
+    0.23,
+    0.0,
+    5.4
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i09",
+   "catalog": "dining_chair",
+   "level": "p0",
+   "position": [
+    1.4,
+    0.0,
+    4.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i10",
+   "catalog": "dining_chair",
+   "level": "p0",
+   "position": [
+    1.4,
+    0.0,
+    6.0
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i11",
+   "catalog": "dining_chair",
+   "level": "p0",
+   "position": [
+    2.4,
+    0.0,
+    4.8
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i12",
+   "catalog": "dining_chair",
+   "level": "p0",
+   "position": [
+    2.4,
+    0.0,
+    6.0
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i13",
+   "catalog": "fridge",
+   "level": "p0",
+   "position": [
+    1.3,
+    0.0,
+    7.44
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i14",
+   "catalog": "kitchen_base_120",
+   "level": "p0",
+   "position": [
+    3.1,
+    0.0,
+    7.41
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#5f7063"
+  },
+  {
+   "id": "i15",
+   "catalog": "kitchen_base_120",
+   "level": "p0",
+   "position": [
+    1.2,
+    0.0,
+    9.45
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#5f7063"
+  },
+  {
+   "id": "i16",
+   "catalog": "sink_unit",
+   "level": "p0",
+   "position": [
+    2.2,
+    0.0,
+    9.45
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#5f7063"
+  },
+  {
+   "id": "i17",
+   "catalog": "stove",
+   "level": "p0",
+   "position": [
+    3.1,
+    0.0,
+    9.45
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i18",
+   "catalog": "kitchen_wall_120",
+   "level": "p0",
+   "position": [
+    1.2,
+    0.0,
+    9.57
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#5f7063"
+  },
+  {
+   "id": "i19",
+   "catalog": "bed_king",
+   "level": "p0",
+   "position": [
+    5.4,
+    0.0,
+    2.74
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i20",
+   "catalog": "nightstand",
+   "level": "p0",
+   "position": [
+    4.18,
+    0.0,
+    3.54
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i21",
+   "catalog": "nightstand",
+   "level": "p0",
+   "position": [
+    6.62,
+    0.0,
+    3.54
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i22",
+   "catalog": "wardrobe_3",
+   "level": "p0",
+   "position": [
+    9.755,
+    0.0,
+    0.3
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.5166666666666666,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i23",
+   "catalog": "dresser",
+   "level": "p0",
+   "position": [
+    10.87,
+    0.0,
+    1.8
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i24",
+   "catalog": "bathtub",
+   "level": "p0",
+   "position": [
+    4.27,
+    0.0,
+    4.81
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i25",
+   "catalog": "vanity",
+   "level": "p0",
+   "position": [
+    5.6,
+    0.0,
+    4.12
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.2,
+    1,
+    1
+   ],
+   "color": "#7a5a3c"
+  },
+  {
+   "id": "i26",
+   "catalog": "toilet",
+   "level": "p0",
+   "position": [
+    5.0,
+    0.0,
+    5.42
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i27",
+   "catalog": "shower",
+   "level": "p0",
+   "position": [
+    6.0,
+    0.0,
+    5.3
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i28",
+   "catalog": "wardrobe_3",
+   "level": "p0",
+   "position": [
+    9.48,
+    0.0,
+    3.21
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1.8222222222222222,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i29",
+   "catalog": "desk",
+   "level": "p0",
+   "position": [
+    10.77,
+    0.0,
+    5.6
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i30",
+   "catalog": "office_chair",
+   "level": "p0",
+   "position": [
+    10.17,
+    0.0,
+    5.6
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i31",
+   "catalog": "bookshelf",
+   "level": "p0",
+   "position": [
+    7.65,
+    0.0,
+    4.5
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i32",
+   "catalog": "armchair",
+   "level": "p0",
+   "position": [
+    8.8,
+    0.0,
+    7.05
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i33",
+   "catalog": "bathtub",
+   "level": "p0",
+   "position": [
+    7.93,
+    0.0,
+    8.69
+   ],
+   "rotationY": 1.5708,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i34",
+   "catalog": "toilet",
+   "level": "p0",
+   "position": [
+    10.0,
+    0.0,
+    9.42
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i35",
+   "catalog": "vanity",
+   "level": "p0",
+   "position": [
+    10.87,
+    0.0,
+    8.4
+   ],
+   "rotationY": -1.5708,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#7a5a3c"
+  },
+  {
+   "id": "i36",
+   "catalog": "toilet",
+   "level": "p0",
+   "position": [
+    7.0,
+    0.0,
+    9.42
+   ],
+   "rotationY": 3.1416,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "i37",
+   "catalog": "vanity",
+   "level": "p0",
+   "position": [
+    6.8,
+    0.0,
+    7.78
+   ],
+   "rotationY": 0.0,
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "color": "#7a5a3c"
+  }
+ ],
+ "rooms": {},
+ "scenes": {},
+ "walls": {},
+ "addedWalls": [],
+ "openings": {},
+ "addedOpenings": []
+}

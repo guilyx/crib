@@ -36,7 +36,7 @@ const C: V3 = [6.5, 3.2, 4.75] // house centre
 const P = (...n: number[]) => n.map((x) => `photos/IMG_${x}.JPG`)
 const SPLAT_ETG = { mode: 'tour' as Mode, level: 'etg', showModel: false, showSplats: true }
 const SPLAT_RDC = { mode: 'tour' as Mode, level: 'rdc', showModel: false, showSplats: true }
-export const SEGMENTS: Segment[] = [
+export let SEGMENTS: Segment[] = [
   { start: 0, end: 5, pos: [[19, 6, 20], [11, 5, 22], [1, 5.5, 19]], look: [C, C, C],
     caption: 'CRIB', sub: 'Your house, as a photoreal digital twin', state: { mode: 'tour' } },
   { start: 5, end: 9, pos: [[10.9, 4.15, 6.4]], look: [[12.6, 3.9, 5.4]], photos: P(1507, 1508, 1509, 1510, 1520, 1521, 1522, 1523, 1524, 1465),
@@ -65,7 +65,20 @@ export const SEGMENTS: Segment[] = [
   { start: 47.5, end: 52.5, pos: [[16, 7, -14], [6.5, 8, -16], [-6, 7, -12]], look: [C, C, C],
     caption: 'CRIB', sub: 'github.com/guilyx/crib · local · open source', state: { mode: 'tour' } },
 ]
-export const DEMO_LENGTH = SEGMENTS[SEGMENTS.length - 1].end
+export let DEMO_LENGTH = SEGMENTS[SEGMENTS.length - 1].end
+
+/** A project can ship its own shot list: `demo.json` (a Segment[]) next to its plan. */
+async function loadShots(houseId: string) {
+  const res = await fetch(`/data/houses/${houseId}/demo.json`).catch(() => null)
+  if (!res?.ok || !res.headers.get('content-type')?.includes('json')) return
+  const shots = (await res.json()) as Segment[]
+  if (!Array.isArray(shots) || !shots.length) return
+  SEGMENTS = shots
+  DEMO_LENGTH = shots[shots.length - 1].end
+  curves.clear()
+  lastKey = ''
+  applyDemoState(demoClock.t)
+}
 
 export const demoClock = { t: 0, manual: false, playing: true }
 
@@ -204,8 +217,13 @@ export function applyDemoState(t: number) {
 
 export function installDemoApi() {
   const w = window as unknown as { __cribDemo?: (t: number) => Promise<void>; __cribDemoLength?: number; __cribDemoReady?: () => Promise<void> }
+  // the shot list depends on the project, which is only known once the store has opened one
+  const shots = new Promise<void>((done) => {
+    const go = () => { const id = useStore.getState().houseId; if (id) void loadShots(id).then(() => { w.__cribDemoLength = DEMO_LENGTH; done() }); return !!id }
+    if (!go()) { const stop = useStore.subscribe(() => { if (go()) stop() }) }
+  })
   w.__cribDemoLength = DEMO_LENGTH
-  w.__cribDemoReady = () => preloadPoses().then(() => undefined)
+  w.__cribDemoReady = () => shots.then(preloadPoses).then(() => undefined)
   w.__cribDemo = (t: number) => {
     demoClock.manual = true
     demoClock.t = t
