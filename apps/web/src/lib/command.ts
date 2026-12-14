@@ -42,6 +42,8 @@ const KINDS: [RegExp, string[]][] = [
   [/ (bureau|desk) /, ['desk']],
   [/ (etagere|shelf|shelve|bibliotheque|bookcase) /, ['bookshelf', 'shelving']],
   [/ (claustra|partition|divider|room divider|separation|cloison bois) /, ['slat_partition']],
+  [/ (taboret|desserte) /, ['taboret']],
+  [/ (chevalet|easel|cavalletto) /, ['easel']],
   [/ (plante|plant) /, ['plant']],
   [/ (tabouret|stool) /, ['bar_stool']],
 ]
