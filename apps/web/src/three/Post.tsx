@@ -1,7 +1,9 @@
 // Screen-space effects (ambient occlusion, bloom, tone mapping, antialiasing). Their library is a
 // sizeable download of its own, so the first frames draw without them and they fade in.
-import { EffectComposer, SSAO, Bloom, SMAA, ToneMapping } from '@react-three/postprocessing'
-import { BlendFunction, ToneMappingMode } from 'postprocessing'
+import { EffectComposer, N8AO, Bloom, SMAA, ToneMapping } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
+import { useEffect, useRef } from 'react'
+import { useThree } from '@react-three/fiber'
 import { useStore } from '../store/useStore'
 
 /**
@@ -15,25 +17,27 @@ import { useStore } from '../store/useStore'
  */
 export function Post() {
   const quality = useStore((s) => s.quality)
+  // the composer sizes its buffers when the canvas is resized, not when its pixel ratio changes
+  const composer = useRef<{ setSize: (w: number, h: number) => void }>(null)
+  const dpr = useThree((s) => s.viewport.dpr)
+  const size = useThree((s) => s.size)
+  useEffect(() => { composer.current?.setSize(size.width, size.height) }, [dpr, size])
   // The splat renderer draws with its own passes; running SSAO over it produces speckle, so
   // ambient occlusion is skipped whenever a splat is on screen.
   const splatsOn = useStore((s) => s.showSplats && s.scenes.some((sc) => sc.url))
   // the composer builds its passes once, so a change of configuration has to remount it
   if (quality === 'fast' || splatsOn) {
     return (
-      <EffectComposer key="plain" enableNormalPass={false}>
+      <EffectComposer ref={composer as never} key="plain" enableNormalPass={false}>
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <SMAA />
       </EffectComposer>
     )
   }
   return (
-    <EffectComposer key={`ao-${quality}`} enableNormalPass multisampling={quality === 'high' ? 4 : 0}>
-      <SSAO blendFunction={BlendFunction.MULTIPLY} samples={quality === 'high' ? 32 : 16} rings={7}
-        distanceThreshold={0.97} distanceFalloff={0.03} rangeThreshold={0.5} rangeFalloff={0.1}
-        luminanceInfluence={0.7} radius={0.22} intensity={1.6} bias={0.035}
-        worldDistanceThreshold={20} worldDistanceFalloff={5}
-        worldProximityThreshold={0.5} worldProximityFalloff={0.1} />
+    <EffectComposer ref={composer as never} key={`ao-${quality}`} enableNormalPass={false} multisampling={quality === 'high' ? 4 : 0}>
+      {/* works from depth alone, so the scene is not drawn a second time for its normals */}
+      <N8AO aoRadius={0.6} distanceFalloff={0.6} intensity={2.2} quality={quality === 'high' ? 'high' : 'medium'} halfRes={quality !== 'high'} />
       <Bloom intensity={0.25} luminanceThreshold={0.9} luminanceSmoothing={0.3} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <SMAA />

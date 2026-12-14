@@ -202,8 +202,10 @@ function shared<A extends unknown[], M extends THREE.Material>(make: (...a: A) =
 export const materials = {
   // real glazing: transmissive rather than merely see-through, so light actually enters the room
   // (the path tracer treats opacity as an occluder, which left interiors black)
+  // window panes are left out of the path trace (light enters through the opening itself), so
+  // they need no transmission: that costs a second draw of every opaque mesh, each frame
   glass: shared(() => new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', roughness: 0.03, metalness: 0, transmission: 0.98, thickness: 0.006,
+    color: '#ffffff', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false,
     ior: 1.5, specularIntensity: 1, envMapIntensity: 1, side: THREE.DoubleSide,
   })),
   frame: shared((color: string = '#4a4f57') => new THREE.MeshStandardMaterial({ color, roughness: 0.6 })),

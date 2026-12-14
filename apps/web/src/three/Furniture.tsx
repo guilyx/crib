@@ -11,6 +11,17 @@ import { dataUrl } from '../lib/api'
 const ImportedModel = lazy(() => import('./Model'))
 
 const matCache = new Map<string, THREE.Material>()
+/** Glass is truly transmissive only in the path trace. In the live view transmission makes three
+ *  draw every opaque mesh a second time, each frame, for a refraction nobody notices at this size. */
+const glass = new Set<THREE.MeshPhysicalMaterial>()
+let traced = false
+function setGlass(m: THREE.MeshPhysicalMaterial, on: boolean) {
+  m.transmission = on ? 0.94 : 0
+  m.transparent = !on
+  m.opacity = on ? 1 : 0.22
+  m.depthWrite = on
+  m.needsUpdate = true
+}
 /** see-through parts (rgba colours): one shared material instead of a new one per part per render */
 const ghost = new THREE.MeshStandardMaterial({ color: '#000', transparent: true, opacity: 0.15 })
 
@@ -45,7 +56,9 @@ function mat(color: string, rough = 0.7, kind: Material = 'matte'): THREE.Materi
       m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.08, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.3 })
       break
     case 'glass':
-      m = new THREE.MeshPhysicalMaterial({ color: '#eaf2ff', roughness: 0.04, metalness: 0, transmission: 0.94, thickness: 0.01, ior: 1.5 })
+      m = new THREE.MeshPhysicalMaterial({ color: '#eaf2ff', roughness: 0.04, metalness: 0, thickness: 0.01, ior: 1.5 })
+      glass.add(m as THREE.MeshPhysicalMaterial)
+      setGlass(m as THREE.MeshPhysicalMaterial, traced)
       break
     case 'screen':
       m = new THREE.MeshPhysicalMaterial({ color: '#0a0c11', roughness: 0.14, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 })
@@ -149,6 +162,8 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
 })
 
 export function Furniture() {
+  const rendering = useStore((s) => s.renderMode)
+  useEffect(() => { traced = rendering; for (const m of glass) setGlass(m, rendering) }, [rendering])
   const items = useStore((s) => s.design.items)
   const plan = useStore((s) => s.plan)
   const levelId = useStore((s) => s.levelId)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Sky } from '@react-three/drei'
@@ -80,11 +80,15 @@ function WindowLight({ level }: { level: Level }) {
   const lights = useMemo(() => {
     if (!eff) return []
     const out: { pos: [number, number, number]; rotY: number; w: number; h: number }[] = []
+    const pts = level.rooms.flatMap((r) => r.polygon)
+    const cx = pts.reduce((s, p) => s + p[0], 0) / (pts.length || 1), cz = pts.reduce((s, p) => s + p[1], 0) / (pts.length || 1)
     for (const w of eff.walls) {
       for (const pl of placeOpenings(w, eff.openings, level.elevation)) {
         const o = pl.opening
         if (o.type !== 'window' && o.type !== 'french' && o.type !== 'glassblock') continue
-        out.push({ pos: pl.center, rotY: pl.rotY, w: o.width * 0.95, h: o.height * 0.95 })
+        // an area light shines one way: into the home, found as the side its rooms are on
+        const inward = (cx - pl.center[0]) * Math.sin(pl.rotY) + (cz - pl.center[2]) * Math.cos(pl.rotY) > 0
+        out.push({ pos: pl.center, rotY: pl.rotY + (inward ? Math.PI : 0), w: o.width * 0.95, h: o.height * 0.95 })
       }
     }
     return out.slice(0, quality === 'high' ? 14 : 8)
@@ -94,7 +98,6 @@ function WindowLight({ level }: { level: Level }) {
     <>
       {lights.map((l, i) => (
         <group key={i} position={l.pos} rotation={[0, l.rotY, 0]}>
-          <rectAreaLight args={['#eaf2ff', 2.2 * day, l.w, l.h]} rotation={[0, Math.PI, 0]} />
           <rectAreaLight args={['#eaf2ff', 2.2 * day, l.w, l.h]} />
         </group>
       ))}
@@ -119,9 +122,18 @@ function RendererSetup() {
   useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping // owns exposure; effects then work on tone-mapped colour
     gl.shadowMap.type = quality === 'high' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap
+    gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
+    return () => { gl.shadowMap.autoUpdate = true }
   }, [gl, quality])
   useEffect(() => { gl.toneMappingExposure = exposure }, [gl, exposure])
+  // The sun's shadow map does not depend on the camera, so a frame drawn only because the camera
+  // moved (orbiting, walking) reuses it: that is every mesh drawn once less per frame.
+  const last = useRef(new THREE.Matrix4())
+  useFrame(({ camera }) => {
+    if (camera.matrixWorld.equals(last.current)) gl.shadowMap.needsUpdate = true
+    else last.current.copy(camera.matrixWorld)
+  })
   return null
 }
 

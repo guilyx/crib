@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import * as THREE from 'three'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
 import { sceneRef, useStore } from '../store/useStore'
 import { House } from './House'
@@ -70,6 +71,50 @@ function Wake() {
   return null
 }
 
+/**
+ * Resolution follows the GPU. On an integrated GPU a frame costs in proportion to its pixels
+ * (measured: 14 ms per megapixel, 52 ms for a 2560 px wide window), so while the view is moving it
+ * is drawn with fewer of them, as few as it takes to stay smooth, and as soon as it rests one
+ * frame is drawn at full sharpness. A fast GPU never leaves full resolution.
+ */
+function Resolution({ full }: { full: number }) {
+  const setDpr = useThree((s) => s.setDpr)
+  const invalidate = useThree((s) => s.invalidate)
+  const st = useRef({ scale: 1, last: 0, ema: 16, streak: 0, low: false, changed: 0, noRaise: 0, timer: 0, cam: new THREE.Matrix4(), down: false })
+  useEffect(() => { setDpr(full); st.current.low = false }, [full, setDpr])
+  useEffect(() => {
+    const s = st.current
+    const down = () => { s.down = true }, up = () => { s.down = false }
+    window.addEventListener('pointerdown', down); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+    return () => { clearTimeout(s.timer); window.removeEventListener('pointerdown', down); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
+  }, [])
+  useFrame(({ camera }) => {
+    const s = st.current, now = performance.now(), dt = now - s.last
+    // motion is the camera moving or something being dragged; a frame drawn for any other reason
+    // (a label settling, a panel toggled) keeps full sharpness
+    // (with a tolerance: the tail of the orbit's damping still creeps by a millionth of a metre)
+    const a = camera.matrixWorld.elements, b = s.cam.elements
+    let d = 0
+    for (let i = 0; i < 16; i++) d += Math.abs(a[i] - b[i])
+    const moving = s.down || d > 1e-3
+    s.cam.copy(camera.matrixWorld)
+    if (!moving) return
+    s.last = now
+    clearTimeout(s.timer)
+    s.timer = window.setTimeout(() => { s.streak = 0; if (s.low) { s.low = false; setDpr(full); invalidate() } }, 220)
+    if (dt > 150) { s.streak = 0; return } // a lone frame, not motion
+    if (++s.streak < 3) return             // the frames after a resize are not representative
+    s.ema += (dt - s.ema) * 0.3
+    if (now - s.changed > 350) {
+      // a frame's cost follows its pixel count, which follows the square of the scale
+      if (s.ema > 22 && s.scale > 0.45) { s.scale = Math.max(0.45, s.scale * Math.sqrt(15 / s.ema)); s.noRaise = now + 30000; s.changed = now; s.low = false }
+      else if (s.ema < 17.5 && s.scale < 1 && now > s.noRaise && now - s.changed > 3000) { s.scale = Math.min(1, s.scale * 1.12); s.changed = now; s.low = false }
+    }
+    if (!s.low && s.scale < 1) { s.low = true; s.streak = 0; s.ema = 18; setDpr(full * s.scale) }
+  })
+  return null
+}
+
 export function Scene() {
   const mode = useStore((s) => s.mode)
   const demo = useStore((s) => s.demo)
@@ -80,13 +125,15 @@ export function Scene() {
   const isTouch = 'ontouchstart' in window
   // the scripted tour, the path tracer and splats animate by themselves; everything else waits for a change
   const live = demo || render || splats
+  const full = Math.min(Math.max(window.devicePixelRatio, 1), isTouch || quality !== 'high' ? 1.5 : 2)
   return (
-    <Canvas frameloop={live ? 'always' : 'demand'} shadows={!isTouch} dpr={isTouch || quality !== 'high' ? [1, 1.5] : [1, 2]} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
+    <Canvas frameloop={live ? 'always' : 'demand'} shadows={!isTouch} dpr={full} camera={{ fov: 70, near: 0.05, far: 300, position: [20, 16, 24] }}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       onPointerMissed={() => { const st = useStore.getState(); if (mode !== 'tour' && !st.selectedId?.startsWith('scene:')) st.select(null) }}>
       <color attach="background" args={['#0f1115']} />
       <DebugExpose />
       <Wake />
+      {!live && <Resolution full={full} />}
       <Rendering />
       <Suspense fallback={null}>
         {showModel && <House />}

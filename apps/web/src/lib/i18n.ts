@@ -38,7 +38,8 @@ const EN: Record<string, string> = {
   'Fluide': 'Fast', 'Équilibré': 'Balanced', 'Qualité': 'Quality', 'Exposition': 'Exposure',
   'Exposition automatique': 'Auto exposure',
   'rendu en cours': 'rendering', 'rendu terminé': 'render complete', 'préparation de la scène…': 'preparing the scene…',
-  'aperçu · 150 (~45 s)': 'preview · 150 (~45 s)', 'standard · 500 (~2 min)': 'standard · 500 (~2 min)', 'fin · 1500 (~7 min)': 'fine · 1500 (~7 min)',
+  'aperçu rapide': 'quick preview', 'qualité standard': 'standard quality', 'qualité fine (3× plus long)': 'fine quality (3× longer)',
+  'Image photoréaliste de cette vue, calculée une seule fois. Laissez-la finir, puis enregistrez-la.': 'A photoreal image of this view, computed once. Let it finish, then save it.',
   'Enregistrer en PNG': 'Save as PNG', 'Quitter le rendu': 'Exit render',
   // inspector — walls & openings
   'Mur porteur': 'Load-bearing wall', 'Cloison': 'Partition', 'Ouverture': 'Opening',
