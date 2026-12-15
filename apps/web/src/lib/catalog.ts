@@ -166,6 +166,42 @@ export const CATALOG_LIST: CatalogEntry[] = [
   { id: 'track_spots', name: 'Rail de spots', category: 'Luminaires', size: [1.2, 2.5, 0.1], color: '#1f1f1f', hang: true, parts: [
     box([0, 2.48, 0], [1.2, 0.03, 0.04], { tint: true, mat: 'metal' }), ...[-0.42, 0, 0.42].map((x) => cyl([x, 2.41, 0], [0.04, 0.1, 0.04], { tint: true, mat: 'metal' }))],
     light: { glow: box([0, 2.355, 0], [0.92, 0.012, 0.06]), power: 1.4 } },
+  // built-in and wall-mounted pieces
+  // a floor-to-ceiling fitted closet: five equal leaves, hung as two pairs and a single (left to right, facing it)
+  { id: 'closet_fitted', name: 'Placard intégré 5 portes', category: 'Rangement', size: [3.0, 2.5, 0.6], color: '#ddd6cb', parts: [
+    box([0, 1.25, -0.01], [3.0, 2.5, 0.58], { tint: true, mat: 'wood' }),
+    ...Array.from({ length: 5 }, (_, i) => box([-1.2 + i * 0.6, 1.26, 0.287], [0.588, 2.42, 0.018], { tint: true, mat: 'wood' })),
+    // handles where the leaves meet: pair, pair, and the single one hinged on the right
+    ...[-0.94, -0.86, 0.26, 0.34, 0.96].map((x) => box([x, 1.1, 0.305], [0.014, 0.32, 0.02], { color: '#8d8f94', mat: 'metal' })),
+  ] },
+  // shoe cabinets with tilt-out compartments: each front tips forward on its lower edge
+  ...([['shoe_tilt_3', 'Meuble à chaussures 3 abattants', 1.6, 3, 1], ['shoe_tilt_4', 'Meuble à chaussures 4 abattants', 1.4, 2, 2]] as const).map(([id, name, h, rows, cols]): CatalogEntry => ({
+    id, name, category: 'Rangement', size: [1.0, h, 0.4], color: '#ddd6cb', parts: [
+      box([0, h / 2, -0.01], [1.0, h, 0.38], { tint: true, mat: 'wood' }),
+      ...Array.from({ length: rows * cols }, (_, n) => {
+        const r = Math.floor(n / cols), c = n % cols, fw = 1.0 / cols, fh = (h - 0.06) / rows
+        const x = -0.5 + fw * (c + 0.5), y = 0.04 + fh * (r + 0.5)
+        return [box([x, y, 0.187], [fw - 0.016, fh - 0.016, 0.018], { tint: true, mat: 'wood' }), box([x, y + fh / 2 - 0.07, 0.202], [Math.min(0.3, fw - 0.2), 0.018, 0.016], { color: '#8d8f94', mat: 'metal' })]
+      }).flat(),
+    ],
+  })),
+  { id: 'tv_wall', name: 'TV murale 55"', category: 'Salon', size: [1.23, 1.55, 0.06], color: '#111214', parts: [box([0, 1.19, 0], [1.23, 0.7, 0.04], { tint: true, mat: 'metal' }), box([0, 1.19, 0.021], [1.21, 0.68, 0.004], { mat: 'screen' })] },
+  { id: 'tv_bench', name: 'Banc TV', category: 'Salon', size: [1.5, 0.54, 0.36], color: '#1c1d20', parts: [
+    box([0, 0.33, 0], [1.5, 0.42, 0.36], { tint: true, mat: 'metal' }), ...legs(1.5, 0.36, 0.12, 0.012, '#111', 'metal'),
+    ...[-0.5, 0, 0.5].map((x) => box([x, 0.33, 0.181], [0.48, 0.38, 0.004], { color: 'rgba(0,0,0,0.15)' }))] },
+  { id: 'game_console', name: 'Console de jeux', category: 'Salon', size: [0.26, 0.4, 0.12], color: '#f1f1f1', parts: [
+    box([-0.05, 0.2, 0], [0.1, 0.4, 0.26 * 0.42], { tint: true, mat: 'gloss' }), box([-0.05, 0.2, 0], [0.04, 0.36, 0.115], { color: '#15161a', mat: 'gloss' }),
+    box([0.08, 0.025, 0.01], [0.1, 0.05, 0.07], { color: '#15161a' }), cyl([0.045, 0.03, 0.04], [0.02, 0.06, 0.03], { color: '#15161a' }), cyl([0.115, 0.03, 0.04], [0.02, 0.06, 0.03], { color: '#15161a' })] },
+  { id: 'figurine', name: 'Figurine', category: 'Déco', size: [0.1, 0.24, 0.1], color: '#c4513a', parts: [
+    cyl([0, 0.01, 0], [0.05, 0.02, 0.05], { color: '#1a1a1a' }), cyl([-0.018, 0.07, 0], [0.014, 0.1, 0.014], { color: '#2b2f3a' }), cyl([0.018, 0.07, 0], [0.014, 0.1, 0.014], { color: '#2b2f3a' }),
+    box([0, 0.155, 0], [0.07, 0.08, 0.04], { tint: true }), cyl([0, 0.215, 0], [0.024, 0.045, 0.024], { color: '#e3b79a' })] },
+  // a wall hook with a headset on it
+  { id: 'headset_hook', name: 'Casque sur support mural', category: 'Bureau', size: [0.22, 1.65, 0.12], color: '#1b1c20', parts: [
+    box([0, 1.56, -0.052], [0.06, 0.1, 0.012], { color: '#8d8f94', mat: 'metal' }), box([0, 1.585, 0], [0.03, 0.02, 0.1], { color: '#8d8f94', mat: 'metal' }),
+    box([0, 1.6, 0.01], [0.2, 0.022, 0.04], { tint: true }), box([-0.095, 1.53, 0.01], [0.014, 0.14, 0.03], { tint: true }), box([0.095, 1.53, 0.01], [0.014, 0.14, 0.03], { tint: true }),
+    box([-0.1, 1.44, 0.01], [0.04, 0.1, 0.085], { tint: true, mat: 'gloss' }), box([0.1, 1.44, 0.01], [0.04, 0.1, 0.085], { tint: true, mat: 'gloss' })] },
+  { id: 'keyboard_set', name: 'Clavier et souris', category: 'Bureau', size: [0.7, 0.03, 0.3], color: '#1b1c20', parts: [
+    box([0, 0.002, 0], [0.7, 0.004, 0.3], { color: '#26282d', mat: 'fabric' }), box([-0.08, 0.016, 0], [0.44, 0.024, 0.14], { tint: true }), cyl([0.26, 0.016, 0.01], [0.03, 0.024, 0.05], { tint: true })] },
   // things that make a room lived in
   { id: 'monitor', name: 'Écran 27"', category: 'Bureau', size: [0.62, 0.46, 0.2], color: '#1c1c1c', parts: [box([0, 0.01, 0], [0.24, 0.02, 0.18], { tint: true, mat: 'metal' }), box([0, 0.08, -0.03], [0.04, 0.14, 0.03], { tint: true, mat: 'metal' }), box([0, 0.28, 0], [0.62, 0.36, 0.025], { mat: 'screen' })] },
   { id: 'laptop', name: 'Ordinateur portable', category: 'Bureau', size: [0.33, 0.22, 0.23], color: '#b9bcc2', parts: [box([0, 0.008, 0], [0.33, 0.016, 0.23], { tint: true, mat: 'metal' }), box([0, 0.12, -0.11], [0.33, 0.21, 0.008], { mat: 'screen' })] },
@@ -181,12 +217,12 @@ export const CATALOG_LIST: CatalogEntry[] = [
     box([0, 1.075, 0.02], [1.3, 0.15, 0.44], { tint: true }), box([0, 0.35, -0.15], [0.78, 0.7, 0.1], { color: '#1a1a1a' }), box([0, 0.06, 0.02], [0.6, 0.12, 0.2], { color: '#3a2a1a', mat: 'wood' })] },
   { id: 'piano', name: 'Piano droit', category: 'Salon', size: [1.5, 1.2, 0.6], color: '#141414', parts: [box([0, 0.6, -0.1], [1.5, 1.2, 0.4], { tint: true, mat: 'gloss' }), box([0, 0.68, 0.19], [1.4, 0.06, 0.22], { tint: true, mat: 'gloss' }), box([0, 0.715, 0.2], [1.24, 0.012, 0.15], { color: '#f6f3ea', mat: 'gloss' })] },
   { id: 'guitar', name: 'Guitare sur pied', category: 'Salon', size: [0.4, 1.05, 0.35], color: '#b9773f', parts: [
-    cyl([0, 0.3, 0], [0.19, 0.5, 0.05], { tint: true, mat: 'gloss' }), box([0, 0.78, 0], [0.05, 0.5, 0.025], { color: '#3a2a1a', mat: 'wood' }), box([0, 0.03, -0.08], [0.36, 0.02, 0.3], { color: '#222', mat: 'metal' })] },
+    box([0, 0.2, 0], [0.38, 0.3, 0.1], { tint: true, mat: 'gloss' }), box([0, 0.44, 0], [0.28, 0.2, 0.1], { tint: true, mat: 'gloss' }), box([0, 0.78, 0], [0.05, 0.5, 0.025], { color: '#3a2a1a', mat: 'wood' }), box([0, 0.03, -0.08], [0.36, 0.02, 0.3], { color: '#222', mat: 'metal' })] },
   { id: 'aquarium', name: 'Aquarium', category: 'Déco', size: [1.0, 1.25, 0.4], color: '#2b2b2b', parts: [box([0, 0.35, 0], [1.0, 0.7, 0.4], { tint: true, mat: 'wood' }), box([0, 0.95, 0], [1.0, 0.5, 0.4], { color: '#7fc4d8', mat: 'glass' }), box([0, 1.225, 0], [1.0, 0.05, 0.4], { tint: true })] },
   { id: 'wall_art', name: 'Tableau', category: 'Déco', size: [0.8, 1.9, 0.04], color: '#c98f6b', parts: [box([0, 1.55, -0.008], [0.8, 0.6, 0.02], { color: '#1e1e1e', mat: 'wood' }), box([0, 1.55, 0.004], [0.72, 0.52, 0.006], { tint: true })] },
-  { id: 'wall_clock', name: 'Horloge murale', category: 'Déco', size: [0.35, 1.95, 0.05], color: '#f4f1ea', parts: [cyl([0, 1.75, 0], [0.175, 0.03, 0.02], { color: '#222' }), box([0, 1.75, 0.012], [0.25, 0.25, 0.004], { tint: true })] },
+  { id: 'wall_clock', name: 'Horloge murale', category: 'Déco', size: [0.35, 1.95, 0.05], color: '#f4f1ea', parts: [box([0, 1.75, 0], [0.35, 0.35, 0.03], { color: '#222' }), box([0, 1.75, 0.016], [0.31, 0.31, 0.004], { tint: true }), box([0, 1.8, 0.02], [0.012, 0.11, 0.004], { color: '#222' }), box([0.04, 1.75, 0.02], [0.09, 0.012, 0.004], { color: '#222' })] },
   { id: 'curtain', name: 'Rideau', category: 'Déco', size: [1.4, 2.4, 0.12], color: '#d8d2c4', parts: [cyl([0, 2.36, 0], [0.7, 0.03, 0.015], { color: '#333', mat: 'metal' }),
-    ...Array.from({ length: 7 }, (_, i) => cyl([-0.6 + i * 0.2, 1.18, 0], [0.1, 2.34, 0.05], { tint: true, mat: 'fabric' }))] },
+    ...Array.from({ length: 7 }, (_, i) => cyl([-0.6 + i * 0.2, 1.18, 0], [0.07, 2.34, 0.07], { tint: true, mat: 'fabric' }))] },
   { id: 'wall_shelf', name: 'Étagère murale', category: 'Rangement', size: [0.9, 1.55, 0.22], color: '#b98a5a', parts: [box([0, 1.5, 0], [0.9, 0.03, 0.22], { tint: true, mat: 'wood' })] },
   { id: 'vase', name: 'Vase', category: 'Déco', size: [0.18, 0.55, 0.18], color: '#d7c9b0', parts: [cyl([0, 0.15, 0], [0.09, 0.3, 0.09], { tint: true, mat: 'ceramic' }), cyl([0, 0.42, 0], [0.012, 0.26, 0.012], { color: '#4a6b3a', mat: 'plant' }), cyl([0, 0.52, 0], [0.07, 0.06, 0.07], { color: '#5d8748', mat: 'plant' })] },
   { id: 'books', name: 'Pile de livres', category: 'Déco', size: [0.24, 0.16, 0.18], color: '#7a4b3a', parts: [box([0, 0.02, 0], [0.24, 0.04, 0.17], { tint: true }), box([0.01, 0.06, 0], [0.22, 0.04, 0.16], { color: '#3d5a73' }), box([-0.01, 0.1, 0.005], [0.2, 0.04, 0.15], { color: '#d8cfbd' }), box([0, 0.14, 0], [0.19, 0.04, 0.14], { color: '#5b6b4a' })] },
@@ -194,10 +230,8 @@ export const CATALOG_LIST: CatalogEntry[] = [
     box([-0.05, 0.75, 0], [0.4, 0.04, 0.4], { tint: true, mat: 'fabric' }), box([-0.15, 1.38, 0], [0.35, 0.04, 0.35], { tint: true, mat: 'fabric' }), box([0.15, 0.2, 0], [0.3, 0.3, 0.35], { tint: true, mat: 'fabric' })] },
   { id: 'treadmill', name: 'Tapis de course', category: 'Technique', size: [0.8, 1.35, 1.7], color: '#26282d', parts: [box([0, 0.1, 0.1], [0.8, 0.2, 1.5], { tint: true }), box([0, 0.205, 0.15], [0.55, 0.01, 1.3], { color: '#0e0e0e' }),
     cyl([-0.36, 0.7, -0.65], [0.025, 1.2, 0.025], { color: '#888', mat: 'metal' }), cyl([0.36, 0.7, -0.65], [0.025, 1.2, 0.025], { color: '#888', mat: 'metal' }), box([0, 1.28, -0.65], [0.78, 0.14, 0.1], { tint: true })] },
-  { id: 'exercise_bike', name: 'Vélo d’appartement', category: 'Technique', size: [0.55, 1.3, 1.1], color: '#26282d', parts: [box([0, 0.03, 0], [0.5, 0.06, 1.1], { tint: true, mat: 'metal' }), cyl([0, 0.4, -0.3], [0.04, 0.5, 0.28], { tint: true }),
+  { id: 'exercise_bike', name: 'Vélo d’appartement', category: 'Technique', size: [0.55, 1.3, 1.1], color: '#26282d', parts: [box([0, 0.03, 0], [0.5, 0.06, 1.1], { tint: true, mat: 'metal' }), box([0, 0.36, -0.3], [0.08, 0.56, 0.56], { tint: true }),
     box([0, 0.6, 0.1], [0.06, 0.9, 0.08], { tint: true, mat: 'metal' }), box([0, 1.02, 0.28], [0.22, 0.06, 0.28], { color: '#111', mat: 'fabric' }), box([0, 1.22, -0.35], [0.5, 0.04, 0.06], { color: '#111' }), box([0, 0.9, -0.35], [0.05, 0.7, 0.05], { tint: true, mat: 'metal' })] },
-  { id: 'bicycle', name: 'Vélo', category: 'Extérieur', size: [0.55, 1.05, 1.75], color: '#b5402f', parts: [cyl([0, 0.34, -0.55], [0.02, 0.68, 0.34], { color: '#151515' }), cyl([0, 0.34, 0.55], [0.02, 0.68, 0.34], { color: '#151515' }),
-    box([0, 0.62, 0], [0.04, 0.05, 1.0], { tint: true, mat: 'metal' }), box([0, 0.8, 0.2], [0.04, 0.4, 0.04], { tint: true, mat: 'metal' }), box([0, 0.98, 0.22], [0.14, 0.05, 0.26], { color: '#111', mat: 'fabric' }), box([0, 1.0, -0.45], [0.55, 0.03, 0.03], { color: '#222', mat: 'metal' }), box([0, 0.8, -0.5], [0.04, 0.45, 0.04], { tint: true, mat: 'metal' })] },
   { id: 'laundry_basket', name: 'Panier à linge', category: 'Salle de bain', size: [0.42, 0.6, 0.42], color: '#c9b48f', parts: [cyl([0, 0.3, 0], [0.21, 0.6, 0.21], { tint: true, mat: 'fabric' }), cyl([0, 0.6, 0], [0.19, 0.01, 0.19], { color: '#f1ede4', mat: 'fabric' })] },
   { id: 'trash_bin', name: 'Poubelle', category: 'Cuisine', size: [0.3, 0.65, 0.3], color: '#b9bcc2', parts: [cyl([0, 0.31, 0], [0.15, 0.62, 0.15], { tint: true, mat: 'metal' }), cyl([0, 0.635, 0], [0.155, 0.03, 0.155], { color: '#2a2a2a' })] },
   { id: 'microwave', name: 'Micro-ondes', category: 'Cuisine', size: [0.5, 0.3, 0.38], color: '#2a2a2a', parts: [box([0, 0.15, 0], [0.5, 0.3, 0.38], { tint: true, mat: 'metal' }), box([-0.06, 0.15, 0.191], [0.32, 0.22, 0.004], { mat: 'screen' })] },

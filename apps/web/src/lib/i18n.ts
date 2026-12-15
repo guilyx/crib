@@ -81,6 +81,8 @@ const EN: Record<string, string> = {
   'Alignement sur la maquette': 'Align on the model', 'Réinit.': 'Reset', 'Gizmo': 'Gizmo',
   'Capture & reconstruction': 'Capture & reconstruction',
   // catalog categories and pieces
+  'Placard intégré 5 portes': 'Fitted closet, 5 doors', 'Meuble à chaussures 3 abattants': 'Shoe cabinet, 3 tilt-out drawers', 'Meuble à chaussures 4 abattants': 'Shoe cabinet, 4 tilt-out drawers',
+  'TV murale 55"': 'Wall-mounted 55" TV', 'Banc TV': 'TV bench', 'Console de jeux': 'Games console', 'Figurine': 'Figurine', 'Casque sur support mural': 'Headset on a wall hook', 'Clavier et souris': 'Keyboard and mouse',
   'Luminaires': 'Lighting', 'Lampadaire arc': 'Arc floor lamp', 'Lampe à poser': 'Table lamp', 'Lampe de bureau': 'Desk lamp', 'Lanterne en papier': 'Paper lantern',
   'Barre lumineuse d’angle': 'Corner light bar', 'Ruban LED 1 m': 'LED strip 1 m', 'Applique murale': 'Wall sconce', 'Néon mural': 'Neon sign', 'Suspension': 'Pendant light',
   'Lustre': 'Chandelier', 'Spot de plafond': 'Ceiling spotlight', 'Rail de spots': 'Spotlight track',

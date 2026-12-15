@@ -11,7 +11,7 @@ import { CHAIRS, FLAT, WALK_THROUGH, band, footprint, overlap, span, type Issue 
 export const WALKWAY_MIN = 0.6
 /** What a hinged door, a drawer or an appliance door needs in front of it. */
 const FRONT = 0.5
-const OPENS = new Set(['wardrobe_2', 'wardrobe_3', 'dresser', 'sideboard', 'vitrine', 'shoe_cabinet', 'kitchen_base', 'kitchen_base_120',
+const OPENS = new Set(['closet_fitted', 'shoe_tilt_3', 'shoe_tilt_4', 'wardrobe_2', 'wardrobe_3', 'dresser', 'sideboard', 'vitrine', 'shoe_cabinet', 'kitchen_base', 'kitchen_base_120',
   'fridge', 'dishwasher', 'oven_tower', 'stove', 'washer', 'dryer'])
 /** Seats you move out of the way without thinking: they do not narrow a walkway. */
 const MOVABLE = new Set([...CHAIRS, 'pouf', 'bar_stool'])
@@ -143,7 +143,7 @@ export function adviseLevel(plan: HousePlan, design: Design, levelId: string): I
 
   // 3. how far the sofa is from the TV
   for (const s of shapes) {
-    if (s.it.catalog !== 'tv_unit') continue
+    if (s.it.catalog !== 'tv_unit' && s.it.catalog !== 'tv_wall') continue
     const room = roomOf(s.it)
     const seats = shapes.filter((b) => SEATS.has(b.it.catalog) && roomOf(b.it) === room)
     if (!room || !seats.length) continue
