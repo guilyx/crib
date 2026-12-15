@@ -124,6 +124,7 @@ const EN: Record<string, string> = {
   'Plan DAO (.dxf)': 'CAD plan (.dxf)', 'Maquette BIM (.ifc)': 'BIM model (.ifc)', 'Réalité augmentée (.usdz)': 'Augmented reality (.usdz)',
   'iPhone et iPad : la maison en taille réelle chez vous': 'iPhone and iPad: the house, life size, in your room',
   'Les exports 3D se font depuis Visite ou Design.': '3D exports work from Tour or Design.',
+  '{n} meubles de ce fichier sont inconnus de cette version de Crib : mettez Crib à jour pour les voir': '{n} pieces in this file are unknown to this version of Crib: update Crib to see them',
   '{n} pièces · {area} m²': '{n} rooms · {area} m²', '{n} pièces de mobilier': '{n} pieces', 'Qté': 'Qty', 'L × P × H (cm)': 'W × D × H (cm)',
   'Prix': 'Price', 'Total estimé': 'Estimated total', '{n} niveaux · {area} m² habitables': '{n} levels · {area} m² of living space', '{area} m² habitables': '{area} m² of living space',
   'Plans à l’échelle 1:50 en SVG ; cotes en mètres. Prix indicatifs.': 'SVG plans at 1:50; dimensions in metres. Prices are estimates.',

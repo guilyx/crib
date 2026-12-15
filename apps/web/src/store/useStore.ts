@@ -782,6 +782,9 @@ export const useStore = create<State>((set, get) => {
       if (data.design) await api.saveDesign(r.id, { ...migrate(data.design), savedAt: Date.now() / 1000 })
       set({ houses: await api.houses() })
       await get().loadHouse(r.id)
+      // a file from a newer Crib: its unknown pieces are kept in the project but cannot be drawn here
+      const unknown = (data.design?.items ?? []).filter((i) => !i.catalog.startsWith('model:') && !CATALOG[i.catalog]).length
+      set({ error: !unknown ? null : t('{n} meubles de ce fichier sont inconnus de cette version de Crib : mettez Crib à jour pour les voir', { n: unknown }) })
       return r.id
     },
     renameProject: async (name) => {
