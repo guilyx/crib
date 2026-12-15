@@ -3,11 +3,11 @@ import { useStorePick } from '../store/useStore'
 import { t, tk, useLang } from '../lib/i18n'
 import { Popover } from './Popover'
 
-/** What the 3D view shows: ceilings, roof, terrain, see-through walls, the lights and the sun. */
+/** What the 3D view shows: how the walls stand, ceilings, roof, terrain, and the lights. */
 export function ViewMenu() {
   useLang()
-  const { showCeilings, showRoof, showExterior, xray, sun, lights, set } = useStorePick('showCeilings', 'showRoof', 'showExterior', 'xray', 'sun', 'lights', 'set')
-  const hour = Math.round(6 + sun * 14) // the sun slider runs from dawn to dusk
+  const { showCeilings, showRoof, showExterior, xray, wallView, mode, lights, set } = useStorePick('showCeilings', 'showRoof', 'showExterior', 'xray', 'wallView', 'mode', 'lights', 'set')
+  const walls = (v: typeof wallView) => { localStorage.setItem('crib:walls', v); set({ wallView: v }) }
   const check = (label: string, value: boolean, key: 'showCeilings' | 'showRoof' | 'showExterior' | 'xray') => (
     <label className="flex items-center gap-2 py-0.5"><input type="checkbox" checked={value} onChange={(e) => set({ [key]: e.target.checked })} />{t(label)}</label>
   )
@@ -15,6 +15,17 @@ export function ViewMenu() {
     <Popover title={t('Affichage')} button={<><Eye size={15} /><span className="hidden xl:inline">{t('Affichage')}</span></>}>
       {() => (
         <div className="space-y-3 text-sm">
+          {mode === 'design' && <>
+            <div className="label">{t('Murs')}</div>
+            <div className="flex gap-1">
+              {(['up', 'cut', 'down'] as const).map((v) => (
+                <button key={v} className={`btn flex-1 text-xs ${wallView === v ? 'btn-active' : ''}`} onClick={() => walls(v)}
+                  title={v === 'up' ? t('Tous les murs debout') : v === 'cut' ? t('Les murs devant vous s’abaissent, ceux du fond restent') : t('Tous les murs abaissés')}>
+                  {v === 'up' ? t('entiers') : v === 'cut' ? t('en coupe') : t('abaissés')}
+                </button>
+              ))}
+            </div>
+          </>}
           <div className="label">{t('Afficher')}</div>
           <div className="grid grid-cols-2 gap-x-3">
             {check(tk('Plafonds'), showCeilings, 'showCeilings')}
@@ -30,10 +41,6 @@ export function ViewMenu() {
               </button>
             ))}
           </div>
-          <label className="block">
-            <div className="flex items-center"><span className="label">{t('Soleil')}</span><span className="ml-auto text-xs text-[var(--muted)]">{hour} h</span></div>
-            <input type="range" min={0.05} max={0.95} step={0.01} value={sun} onChange={(e) => set({ sun: +e.target.value })} className="w-full" />
-          </label>
         </div>
       )}
     </Popover>

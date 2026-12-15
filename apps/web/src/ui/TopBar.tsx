@@ -7,6 +7,7 @@ import { t, tk, useLang } from '../lib/i18n'
 import { Logo } from './Logo'
 import { MODES } from './ModeBar'
 import { ViewMenu } from './ViewMenu'
+import { SunMenu } from './SunMenu'
 import { SettingsMenu } from './SettingsMenu'
 import { Popover } from './Popover'
 import { PhoneMenu } from './PhoneLink'
@@ -75,7 +76,7 @@ export function TopBar() {
         </div>
       )}
       <div className="ml-auto flex items-center gap-2">
-        {mode !== 'plan' && mode !== 'capture' && <ViewMenu />}
+        {mode !== 'plan' && mode !== 'capture' && <><SunMenu /><ViewMenu /></>}
         <PhoneMenu />
         <ExportMenu />
         <button className="btn !px-2" onClick={() => useStore.setState({ assistantOpen: true })} title={t('Assistant : dites ce que vous voulez (/ ou Ctrl+K)')}><Sparkles size={15} /></button>

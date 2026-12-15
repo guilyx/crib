@@ -130,6 +130,12 @@ const EN: Record<string, string> = {
   'Détecte murs, pièces et ouvertures sur le plan importé': 'Detects walls, rooms and openings on the imported plan',
   'calibrez d’abord le plan de référence': 'calibrate the reference plan first',
   'Lumières': 'Lights', 'auto': 'auto', 'allumées': 'on', 'éteintes': 'off',
+  'entiers': 'up', 'en coupe': 'cutaway', 'abaissés': 'down', 'Tous les murs debout': 'All walls up',
+  'Les murs devant vous s’abaissent, ceux du fond restent': 'Walls in front of you drop, the ones behind stay up', 'Tous les murs abaissés': 'All walls down',
+  'Dérouler la journée': 'Play the day', 'Heure': 'Time', 'Mois': 'Month', 'Ensoleillement': 'Sunshine',
+  'couvert': 'overcast', 'voilé': 'hazy', 'ciel dégagé': 'clear sky', 'Le haut du plan regarde vers': 'Top of the plan faces',
+  'Latitude': 'Latitude', 'Soleil direct par pièce': 'Direct sun per room', 'Aucune fenêtre ne reçoit le soleil.': 'No window gets direct sun.',
+  'Sans compter ce qui fait de l’ombre dehors (immeuble voisin, balcon).': 'Not counting shade from outside (the building opposite, a balcony).',
   // misc
   'Chargement…': 'Loading…', 'ok': 'ok', 'annuler': 'cancel', 'Rechercher': 'Search',
   'Aucune ouverture': 'No opening',

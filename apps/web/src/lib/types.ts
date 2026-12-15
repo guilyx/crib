@@ -135,6 +135,8 @@ export interface Design {
   addedOpenings: AddedOpening[]
   /** furniture models brought in by the user (.glb), by id; items use them as catalog `model:<id>` */
   models?: Record<string, ModelEntry>
+  /** which way the home faces and how far north it stands: where the sun is */
+  site?: { north: number; latitude: number }
   savedAt?: number
 }
 

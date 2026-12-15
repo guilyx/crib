@@ -60,7 +60,7 @@ const Stairs = memo(function Stairs({ stairs, material }: { stairs: Level['stair
  *  wall it landed on through the hit triangle — that is what keeps "knock this wall through" a
  *  one-click operation. The selected / hovered wall is drawn again on top in the highlight colour.
  */
-function Walls({ level }: { level: Level }) {
+function Walls({ level, low }: { level: Level; low: Set<string> }) {
   const xray = useStore((s) => s.xray)
   const roomOverrides = useStore((s) => s.design.rooms)
   const selectedId = useStore((s) => s.selectedId)
@@ -107,8 +107,17 @@ function Walls({ level }: { level: Level }) {
     return { skins, skirting }
   }, [eff, level, roomOverrides])
 
-  const batches = useMemo(() => batchBoxes(skins, (b) => b.color), [skins])
-  const skirtGeo = useMemo(() => mergeAll(skirting.map(boxGeometry)), [skirting])
+  // a lowered wall keeps a stub on the floor, so the room still reads and doorways show as gaps
+  const shown = useMemo(() => (low.size ? skins.flatMap((b) => {
+    if (!low.has(b.id)) return [b]
+    if (Math.abs(b.center[1] - b.size[1] / 2 - level.elevation) > 1e-3) return [] // a lintel: gone
+    return [{ ...b, center: [b.center[0], level.elevation + STUB / 2, b.center[2]] as Box['center'], size: [b.size[0], STUB, b.size[2]] as Box['size'] }]
+  }) : skins), [skins, low, level.elevation])
+  const batches = useMemo(() => batchBoxes(shown, (b) => b.color), [shown])
+  const skirtGeo = useMemo(() => mergeAll(skirting.filter((b) => !low.has(b.id)).map(boxGeometry)), [skirting, low])
+  // what is lowered for the eye still stands for the sun: the room keeps its real light
+  const shadowGeo = useMemo(() => (low.size ? mergeAll(skins.filter((b) => low.has(b.id)).map(boxGeometry)) : null), [skins, low])
+  useEffect(() => () => shadowGeo?.dispose(), [shadowGeo])
   useEffect(() => () => { for (const b of batches) b.geometry.dispose() }, [batches])
   useEffect(() => () => skirtGeo?.dispose(), [skirtGeo])
 
@@ -145,6 +154,7 @@ function Walls({ level }: { level: Level }) {
           onPointerOut={editable ? () => setHover(null) : undefined} />
       ))}
       {skirtGeo && !xray && <mesh geometry={skirtGeo} material={skirt} castShadow receiveShadow dispose={null} />}
+      {shadowGeo && <mesh geometry={shadowGeo} material={SHADOW_ONLY} castShadow raycast={() => null} userData={{ noPathTrace: true }} dispose={null} />}
       {highlight.map((b, i) => (
         <mesh key={i} position={b.center as [number, number, number]} rotation={[0, b.rotY, 0]} material={HIGHLIGHT}
           raycast={() => null} userData={{ noPathTrace: true }}>
@@ -153,6 +163,37 @@ function Walls({ level }: { level: Level }) {
       ))}
     </>
   )
+}
+
+/** Height of what is left of a lowered wall. */
+const STUB = 0.1
+/** Casts a shadow and is otherwise not there. */
+const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })
+
+/**
+ * Which walls are lowered, the way a building game shows a home: all of them, or the ones between
+ * the camera and what it looks at, so the room in front is open and the walls behind it stand.
+ */
+function useLowered(level: Level, walls: Level['walls'], on: boolean): Set<string> {
+  const view = useStore((s) => s.wallView)
+  const [key, setKey] = useState('')
+  useFrame(({ camera }) => {
+    let next = ''
+    if (on && view === 'down') next = '*'
+    else if (on && view === 'cut') {
+      const e = camera.matrixWorld.elements
+      const fx = -e[8], fy = -e[9], fz = -e[10] // where the camera looks
+      const g = Math.hypot(fx, fz)
+      // from straight above every wall is already out of the way
+      if (fy < -0.05 && g > 0.25) {
+        const t = (level.elevation - camera.position.y) / fy
+        const px = camera.position.x + fx * t, pz = camera.position.z + fz * t
+        next = walls.filter((w) => (((w.from[0] + w.to[0]) / 2 - px) * fx + ((w.from[1] + w.to[1]) / 2 - pz) * fz) / g < -0.4).map((w) => w.id).join(',')
+      }
+    }
+    if (next !== key) setKey(next)
+  })
+  return useMemo(() => new Set(key === '*' ? walls.map((w) => w.id) : key ? key.split(',') : []), [key, walls])
 }
 
 /** Drawn over the merged walls (polygon offset wins the depth test against the coplanar skin). */
@@ -230,6 +271,12 @@ const Ceiling = memo(function Ceiling({ room, y, holesAbove }: { room: Room; y: 
   return <mesh name={`ceiling:${room.id}`} geometry={geo} position={[0, y, 0]} material={ceilingMaterial()} receiveShadow dispose={null} />
 })
 
+const CeilingShadow = memo(function CeilingShadow({ room, y }: { room: Room; y: number }) {
+  const geo = useMemo(() => ceilingGeometry(room, {} as Level), [room])
+  useEffect(() => () => geo.dispose(), [geo])
+  return room.type === 'outdoor' ? null : <mesh geometry={geo} position={[0, y, 0]} material={SHADOW_ONLY} castShadow raycast={() => null} userData={{ noPathTrace: true }} dispose={null} />
+})
+
 const Railing = memo(function Railing({ room, footprint, y }: { room: Room; footprint: HousePlan['footprint']; y: number }) {
   const edges = useMemo(() => railingEdges(room, { footprint } as HousePlan), [room, footprint])
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.6, roughness: 0.4 }), [])
@@ -267,6 +314,7 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
   const wallDraft = useStore((s) => s.wallDraft)
   const addWall = useStore((s) => s.addWall)
   const eff = useStore((s) => effectiveLevel(plan, s.design, level.id))
+  const low = useLowered(level, eff.walls, mode !== 'tour' && current && !rendering)
 
   const onPickNow = (e: ThreeEvent<PointerEvent>) => {
     if (mode === 'tour') return
@@ -302,8 +350,10 @@ function LevelView({ level, above, plan, current, showCeil }: { level: Level; ab
 
   return (
     <group>
-      <Walls level={level} />
-      {eff.walls.flatMap((w) => placeOpenings(w, eff.openings, level.elevation).map((pl) => (
+      <Walls level={level} low={low} />
+      {/* the top floor on screen has no ceiling to look through, but the sun still meets one */}
+      {mode !== 'tour' && current && !rendering && level.rooms.map((r) => <CeilingShadow key={r.id} room={r} y={level.elevation + level.height} />)}
+      {eff.walls.filter((w) => !low.has(w.id)).flatMap((w) => placeOpenings(w, eff.openings, level.elevation).map((pl) => (
         <OpeningMesh key={pl.opening.id} o={pl.opening} center={pl.center} rotY={pl.rotY} thickness={pl.thickness} />
       )))}
       {level.rooms.map((r) => <Floor key={r.id} room={r} elevation={level.elevation} holes={level.floorHoles} onPick={onPick} />)}

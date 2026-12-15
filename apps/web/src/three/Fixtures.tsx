@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react'
 import * as THREE from 'three'
 import { useStore, centroid } from '../store/useStore'
 import type { Level } from '../lib/types'
+import { useSun } from './Rendering'
 
 /**
  * A ceiling light per room.
@@ -35,11 +36,11 @@ export function Fixtures() {
   const mode = useStore((s) => s.mode)
   const showModel = useStore((s) => s.showModel)
   const lights = useStore((s) => s.lights)
-  const sun = useStore((s) => s.sun)
+  const { day } = useSun()
   const roomOverrides = useStore((s) => s.design.rooms)
   if (!plan || !showModel) return null
 
-  const on = lights === 'on' || (lights === 'auto' && Math.sin(sun * Math.PI) < 0.35)
+  const on = lights === 'on' || (lights === 'auto' && day < 0.35)
   const curIdx = plan.levels.findIndex((l) => l.id === levelId)
   const visible: Level[] = plan.levels.filter((_, i) => (mode === 'tour' ? true : i <= curIdx))
   return (

@@ -1,3 +1,4 @@
+import { DEFAULT_SITE, type Site } from '../lib/sun'
 import { create } from 'zustand'
 import type * as THREE from 'three'
 import { useShallow } from 'zustand/react/shallow'
@@ -88,7 +89,11 @@ interface State {
   renderBusy: boolean
   renderGain: number // metered exposure gain for the path-traced view
   denoise: boolean
-  sun: number // 0..1 time of day
+  sun: number // time of day, 0..1 over 24 h (0.5 = noon)
+  month: number // 1..12: how high the sun climbs
+  sunshine: number // 0 overcast .. 1 clear sky
+  playing: boolean // the day is running
+  wallView: 'up' | 'cut' | 'down' // design view: walls whole, lowered in front of the camera, or all lowered
   spawn: Spawn | null
   placing: string | null // catalog id being placed by clicking on a floor
   demo: boolean // cinematic auto-tour (?demo)
@@ -133,6 +138,7 @@ interface State {
   setRoom: (roomId: string, patch: RoomOverride) => void
   /** several rooms at once (a style applied to a level), as one undo step */
   setRooms: (patches: Record<string, RoomOverride>) => void
+  setSite: (patch: Partial<Site>) => void
   editWall: (wallId: string, patch: WallEdit) => void
   removeWall: (wallId: string) => void
   addWall: (from: Vec2, to: Vec2, opts?: { thickness?: number; height?: number; exterior?: boolean }) => string
@@ -294,7 +300,8 @@ export const useStore = create<State>((set, get) => {
     mode: 'design', tool: 'select', levelId: 'etg', selectedId: null, multi: [], hoverRoomId: null,
     panelTab: 'rooms', projectsOpen: false, shortcutsOpen: false, assistantOpen: false, restyleOpen: false, panelOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     showCeilings: true, showRoof: true, showExterior: true, showModel: true, showSplats: false,
-    showPhotosInRooms: true, xray: false, lights: 'auto', sun: 0.45,
+    showPhotosInRooms: true, xray: false, lights: 'auto', sun: 0.45, month: 6, sunshine: 1, playing: false,
+    wallView: (localStorage.getItem('crib:walls') as State['wallView'] | null) ?? 'cut',
     quality: (localStorage.getItem('crib:quality') as Quality | null) ?? 'balanced', exposure: 0.85, autoExposure: true, wallDraft: null,
     backdropId: null, calibrate: { a: null, b: null }, generating: false,
     renderMode: false, renderSamples: 500, renderProgress: 0, renderBusy: false, renderGain: 1, denoise: true, spawn: null, placing: null, demo: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').has('demo'), fly: false,
@@ -466,6 +473,7 @@ export const useStore = create<State>((set, get) => {
     setRoom: (roomId, patch) => commit((d) => {
       d.rooms[roomId] = { ...d.rooms[roomId], ...patch }
     }, keyOf('room', roomId, patch)),
+    setSite: (patch) => commit((d) => { d.site = { ...DEFAULT_SITE, ...d.site, ...patch } }, 'site'),
     setRooms: (patches) => commit((d) => {
       for (const [id, patch] of Object.entries(patches)) d.rooms[id] = { ...d.rooms[id], ...patch }
     }),

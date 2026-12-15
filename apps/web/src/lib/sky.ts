@@ -8,6 +8,7 @@
 // The model is Preetham, the same one three's Sky object draws, evaluated per texel here so the
 // tracer can importance-sample it.
 import * as THREE from 'three'
+import { sunVector, type Site } from './sun'
 
 const E = Math.E
 const PI = Math.PI
@@ -188,8 +189,9 @@ export function skyEnvironment(sunDir: THREE.Vector3, opts: SkyOptions = {}): TH
   return tex
 }
 
-/** Sun direction for the app's 0..1 time-of-day slider. */
-export function sunDirection(t: number): THREE.Vector3 {
-  const ang = t * Math.PI
-  return new THREE.Vector3(Math.cos(ang) * 0.8, Math.max(0.02, Math.sin(ang)), 0.55).normalize()
+/** Sun direction for the sky map: the real one, held just above the horizon at night (the map is
+ *  normalised, so a black sky cannot be; its intensity carries night instead). */
+export function sunDirection(t: number, month: number, site?: Site): THREE.Vector3 {
+  const [x, y, z] = sunVector(t, month, site)
+  return new THREE.Vector3(x, Math.max(0.02, y), z).normalize()
 }

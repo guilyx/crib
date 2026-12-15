@@ -1,3 +1,4 @@
+import { daylight } from '../lib/sun'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -92,8 +93,9 @@ export function PathTrace() {
     // A real sky with a sun disc at its true angular size: the tracer importance-samples it, so
     // the sun casts crisp shadows with soft edges and the sky fills the rest — the same light a
     // photograph of the room would have.
-    const sunT = useStore.getState().sun
-    const sky = skyEnvironment(sunDirection(sunT), { intensity: 0.9, sunDisc: false, size: 768 })
+    const st = useStore.getState()
+    // at night the sky map is the dim one of the horizon, turned right down: the lamps light the room
+    const sky = skyEnvironment(sunDirection(st.sun, st.month, st.design.site), { intensity: 0.9 * (0.02 + 0.98 * daylight(st.sun, st.month, st.design.site)), sunDisc: false, size: 768 })
     saved.current = { env: scene.environment, bg: scene.background as THREE.Color | null, intensity: scene.environmentIntensity }
     scene.environment = sky
     scene.background = sky
