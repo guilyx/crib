@@ -10,7 +10,7 @@ import { effectiveLevel } from './structure'
 export type Issue = { item: string; kind: 'overlap' | 'wall' | 'door' | 'walkway' | 'front' | 'tv'; other?: string; soft?: true; value?: number }
 
 /** Pieces that go under or over others by design. */
-export const FLAT = new Set(['rug', 'rug_round', 'pegboard'])
+export const FLAT = new Set(['rug', 'rug_round', 'pegboard', 'media_wall'])
 /** A chair pushed in under a table is where chairs live. */
 export const CHAIRS = new Set(['dining_chair', 'office_chair'])
 const TABLES = new Set(['dining_table', 'dining_table_round', 'desk', 'garden_table', 'island'])

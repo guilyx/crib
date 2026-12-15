@@ -23,6 +23,8 @@ export interface CatalogEntry {
   parts: Part[]
   /** a lamp: the part that glows (its shade, tube or bulb), and how strong it is next to a floor lamp (1) */
   light?: { glow: Part; power: number }
+  /** one of several forms of the same piece (a sofa with its chaise left or right, opened into a bed or not): the inspector switches between them */
+  family?: { group: string; side: 'left' | 'right'; bed: boolean }
   /** hangs from the ceiling: drawn for a 2.5 m room and stretched to the room it is put in */
   hang?: boolean
   /** an imported model (project-relative .glb), drawn instead of the parts once it has loaded */
@@ -60,6 +62,27 @@ function sofa(id: string, name: string, w: number, seats: number): CatalogEntry 
     parts.push(box([-w / 2 + 0.2 + sw * (i + 0.5), 0.46, 0.12], [sw - 0.04, 0.12, 0.6], { tint: true, rough: 1, mat: 'fabric' }))
   }
   return { id, name, category: 'Salon', size: [w, 0.8, 0.95], color: '#3e4a5c', parts }
+}
+
+/** An L-shaped sofa bed, 2.6 m along the wall and 1.65 m deep at the chaise. `side` is where the
+ *  chaise is as you face the sofa. Opened, the pull-out fills the inside of the L: one flat bed. */
+function lsofa(side: 'left' | 'right', bed: boolean): CatalogEntry {
+  const s = side === 'left' ? -1 : 1, cushion = { tint: true, rough: 1, mat: 'fabric' as const }
+  const parts: Part[] = [
+    box([0, 0.21, -0.24], [2.6, 0.42, 0.73], { tint: true, mat: 'fabric' }),               // seat, along the wall
+    box([s * 0.85, 0.21, 0.475], [0.9, 0.42, 0.7], { tint: true, mat: 'fabric' }),         // chaise
+    box([0, 0.6, -0.715], [2.6, 0.5, 0.22], { tint: true, mat: 'fabric' }),                // back
+    box([-s * 1.21, 0.5, -0.24], [0.18, 0.2, 0.73], { tint: true, mat: 'fabric' }),        // arm, away from the chaise
+  ]
+  if (bed) parts.push(
+    box([-s * 0.45, 0.21, 0.475], [1.7, 0.42, 0.7], { tint: true, mat: 'fabric' }),        // the pull-out
+    box([-s * 0.04, 0.46, 0.12], [2.3, 0.08, 1.4], { color: '#f1ede4', rough: 1, mat: 'fabric' }), // mattress topper
+    box([-s * 0.04, 0.52, 0.42], [2.3, 0.05, 0.8], { color: '#c9d3e3', rough: 1, mat: 'fabric' }), // duvet
+    box([-0.55 - s * 0.04, 0.55, -0.4], [0.6, 0.1, 0.36], { color: '#f4f4f4', mat: 'fabric' }), box([0.55 - s * 0.04, 0.55, -0.4], [0.6, 0.1, 0.36], { color: '#f4f4f4', mat: 'fabric' }))
+  else parts.push(
+    ...[-0.81, 0, 0.81].map((x) => box([x - s * 0.04, 0.47, -0.2], [0.77, 0.1, 0.62], cushion)), box([s * 0.85, 0.47, 0.5], [0.8, 0.1, 0.62], cushion),
+    ...[-0.81, 0, 0.81].map((x) => box([x - s * 0.04, 0.68, -0.54], [0.74, 0.34, 0.14], cushion)))
+  return { id: `sofa_l_${side}${bed ? '_bed' : ''}`, name: bed ? 'Canapé d’angle convertible, ouvert' : 'Canapé d’angle convertible', category: 'Salon', size: [2.6, 0.85, 1.65], color: '#3e4a5c', parts, family: { group: 'sofa_l', side, bed } }
 }
 
 function cabinet(id: string, name: string, category: Category, w: number, h: number, d: number, color: string, doors = 2): CatalogEntry {
@@ -216,6 +239,17 @@ export const CATALOG_LIST: CatalogEntry[] = [
     ...Array.from({ length: 12 }, (_, i) => box([-0.19 + i * 0.02, 0.105, 0], [0.015, 0.17, 0.135], { color: i < 7 ? '#2a5bb0' : '#d23b33' })),
     box([0.14, 0.015, 0], [0.13, 0.03, 0.1], { tint: true }),
     ...[0.11, 0.17].flatMap((x, i) => [box([x, 0.09, 0], [0.04, 0.12, 0.1], { color: i ? '#15161a' : '#f1f1f1' }), box([x, 0.16, -0.035], [0.04, 0.05, 0.03], { color: i ? '#15161a' : '#f1f1f1' }), box([x, 0.16, 0.035], [0.04, 0.05, 0.03], { color: i ? '#15161a' : '#f1f1f1' })])] },
+  lsofa('right', false), lsofa('left', false), lsofa('right', true), lsofa('left', true),
+  // built round a wall-mounted TV: a column of shelves each side, cupboards across the top, a dark panel behind the screen and a light under the bridge
+  { id: 'media_wall', name: 'Meuble mural autour de la TV', category: 'Salon', size: [2.8, 2.4, 0.35], color: '#b08a5e', parts: [
+    box([0, 2.15, 0], [2.8, 0.5, 0.35], { tint: true, mat: 'wood' }), ...[-1.05, -0.35, 0.35, 1.05].map((x) => box([x, 2.15, 0.176], [0.68, 0.46, 0.004], { color: 'rgba(0,0,0,0.15)' })),
+    box([0, 1.27, -0.165], [1.9, 1.26, 0.02], { color: '#23262b', mat: 'matte' }),
+    ...[-1, 1].flatMap((sx) => [
+      box([sx * 1.39, 0.95, 0], [0.02, 1.9, 0.35], { tint: true, mat: 'wood' }), box([sx * 0.96, 0.95, 0], [0.02, 1.9, 0.35], { tint: true, mat: 'wood' }),
+      box([sx * 1.175, 0.95, -0.165], [0.41, 1.9, 0.02], { tint: true, mat: 'wood' }),
+      box([sx * 1.175, 0.31, 0], [0.41, 0.62, 0.35], { tint: true, mat: 'wood' }), box([sx * 1.175, 0.31, 0.176], [0.38, 0.58, 0.004], { color: 'rgba(0,0,0,0.15)' }),
+      ...[1.05, 1.48].map((y) => box([sx * 1.175, y, 0], [0.41, 0.02, 0.33], { tint: true, mat: 'wood' }))]),
+  ], light: { glow: box([0, 1.893, 0.1], [1.86, 0.012, 0.02]), power: 0.9 } },
   // a desk set-up: screens on arms, a tower hung under the top, and a rack for small computers
   { id: 'monitor_ultrawide', name: 'Écran ultralarge 34" incurvé', category: 'Bureau', size: [0.82, 0.72, 0.2], color: '#15161a', parts: [
     box([0, 0.01, -0.07], [0.12, 0.02, 0.1], { tint: true, mat: 'metal' }), cyl([0, 0.25, -0.07], [0.016, 0.46, 0.016], { tint: true, mat: 'metal' }), box([0, 0.47, -0.045], [0.06, 0.06, 0.05], { tint: true, mat: 'metal' }),

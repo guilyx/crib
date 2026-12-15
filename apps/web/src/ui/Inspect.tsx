@@ -74,7 +74,7 @@ export function ItemInspector({ item }: { item: DesignItem }) {
   const below = rests.filter((h) => h < item.position[1] - 0.004).pop(), above = rests.find((h) => h > item.position[1] + 0.004)
   const rest = (h: number) => updateItem(item.id, { position: [item.position[0], h, item.position[2]] })
   // the other pieces of its kind: step through them where it stands, its back kept where it was
-  const kin = e ? CATALOG_LIST.filter((x) => x.category === e.category) : []
+  const kin = e ? CATALOG_LIST.filter((x) => x.category === e.category && (x === e || !x.family || (x.family.side === 'right' && !x.family.bed))) : []
   const swap = (by: number) => {
     const next = kin[(kin.indexOf(e) + by + kin.length) % kin.length]
     const shift = (next.size[2] - e.size[2] * item.scale[2]) / 2 // local +z is the front
@@ -88,6 +88,19 @@ export function ItemInspector({ item }: { item: DesignItem }) {
       <input className="input" aria-label={t('Nom')} value={nameOf(item)} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} />
       <Issues list={issues} />
       {e?.light && <BulbEditor label={t('Ampoule')} bulb={item.light} onChange={(light) => updateItem(item.id, { light })} />}
+      {e?.family && (() => {
+        const f = e.family
+        const to = (side: typeof f.side, bed: boolean) => { const n = CATALOG_LIST.find((x) => x.family?.group === f.group && x.family.side === side && x.family.bed === bed); if (n) updateItem(item.id, { catalog: n.id }) }
+        return (
+          <div className="rounded-lg border border-[var(--line)] p-2 text-xs space-y-2">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.bed} onChange={(ev) => to(f.side, ev.target.checked)} />{t('Ouvert en lit')}</label>
+            <div className="flex gap-1">
+              <button className={`btn flex-1 text-xs ${f.side === 'left' ? 'btn-active' : ''}`} onClick={() => to('left', f.bed)}>{t('Angle à gauche')}</button>
+              <button className={`btn flex-1 text-xs ${f.side === 'right' ? 'btn-active' : ''}`} onClick={() => to('right', f.bed)}>{t('Angle à droite')}</button>
+            </div>
+          </div>
+        )
+      })()}
       {kin.length > 1 && kin.includes(e) && (
         <div className="flex items-center gap-1 text-xs">
           <button className="btn !px-1.5" title={t('Modèle précédent')} aria-label={t('Modèle précédent')} onClick={() => swap(-1)}><ChevronLeft size={14} /></button>

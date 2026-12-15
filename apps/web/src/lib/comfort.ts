@@ -15,7 +15,7 @@ const OPENS = new Set(['closet_fitted', 'shoe_tilt_3', 'shoe_tilt_4', 'wardrobe_
   'fridge', 'dishwasher', 'oven_tower', 'stove', 'washer', 'dryer'])
 /** Seats you move out of the way without thinking: they do not narrow a walkway. */
 const MOVABLE = new Set([...CHAIRS, 'pouf', 'bar_stool'])
-const SEATS = new Set(['sofa_2', 'sofa_3', 'sofa_corner', 'armchair'])
+const SEATS = new Set(['sofa_2', 'sofa_3', 'sofa_corner', 'armchair', 'sofa_l_left', 'sofa_l_right', 'sofa_l_left_bed', 'sofa_l_right_bed'])
 const CELL = 0.1
 /** Screen diagonals, in inches. */
 const TVS: Record<string, number> = { tv_unit: 55, tv_wall: 55, tv_wall_75: 75 }

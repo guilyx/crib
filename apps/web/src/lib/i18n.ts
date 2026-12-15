@@ -88,6 +88,8 @@ const EN: Record<string, string> = {
   'Pupitre de raccourcis': 'Stream deck', 'Repose-pieds': 'Footrest',
   'TV murale 75"': 'Wall-mounted 75" TV', 'Meuble TV suspendu': 'Floating TV unit', 'Console portable sur dock': 'Handheld console on its dock', 'Range-jeux et manettes': 'Games and controllers rack',
   'Descendre sur ce qui est dessous (ou le sol)': 'Drop onto what is under it (or the floor)', 'Poser plus bas': 'Drop down', 'Monter sur le meuble qui est à cet endroit': 'Lift onto the piece standing here', 'Poser dessus': 'Put on top',
+  'Canapé d’angle convertible': 'L-shaped sofa bed', 'Canapé d’angle convertible, ouvert': 'L-shaped sofa bed, opened', 'Meuble mural autour de la TV': 'Wall unit around the TV',
+  'Ouvert en lit': 'Opened as a bed', 'Angle à gauche': 'Chaise on the left', 'Angle à droite': 'Chaise on the right',
   'Luminaires': 'Lighting', 'Lampadaire arc': 'Arc floor lamp', 'Lampe à poser': 'Table lamp', 'Lampe de bureau': 'Desk lamp', 'Lanterne en papier': 'Paper lantern',
   'Barre lumineuse d’angle': 'Corner light bar', 'Ruban LED 1 m': 'LED strip 1 m', 'Applique murale': 'Wall sconce', 'Néon mural': 'Neon sign', 'Suspension': 'Pendant light',
   'Lustre': 'Chandelier', 'Spot de plafond': 'Ceiling spotlight', 'Rail de spots': 'Spotlight track',
