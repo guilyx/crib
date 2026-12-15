@@ -252,12 +252,32 @@
         7.53
        ],
        [
-        8.0,
+        8.5,
         7.53
        ],
        [
-        8.0,
-        6.93
+        8.5,
+        6.98
+       ],
+       [
+        8.25,
+        6.98
+       ],
+       [
+        8.25,
+        7.45
+       ],
+       [
+        7.75,
+        7.45
+       ],
+       [
+        7.75,
+        6.98
+       ],
+       [
+        7.5,
+        6.98
        ],
        [
         7.5,
@@ -494,14 +514,53 @@
      {
       "id": "block2",
       "from": [
-       7.75,
-       6.93
+       7.625,
+       6.98
       ],
       "to": [
-       7.75,
+       7.625,
        7.53
       ],
-      "thickness": 0.5,
+      "thickness": 0.25,
+      "exterior": false
+     },
+     {
+      "id": "bump_east",
+      "from": [
+       8.375,
+       6.98
+      ],
+      "to": [
+       8.375,
+       7.53
+      ],
+      "thickness": 0.25,
+      "exterior": false
+     },
+     {
+      "id": "bump_back",
+      "from": [
+       7.75,
+       7.49
+      ],
+      "to": [
+       8.25,
+       7.49
+      ],
+      "thickness": 0.08,
+      "exterior": false
+     },
+     {
+      "id": "bump_niche",
+      "from": [
+       7.75,
+       7.215
+      ],
+      "to": [
+       8.25,
+       7.215
+      ],
+      "thickness": 0.47,
       "exterior": false
      },
      {
@@ -646,6 +705,15 @@
      },
      {
       "id": "o9",
+      "wall": "bump_niche",
+      "type": "hatch",
+      "offset": 0.25,
+      "width": 0.5,
+      "height": 2.0,
+      "sill": 0.0
+     },
+     {
+      "id": "o10",
       "wall": "stu_south",
       "type": "door",
       "offset": 2.48,
@@ -654,7 +722,7 @@
       "sill": 0.0
      },
      {
-      "id": "o10",
+      "id": "o11",
       "wall": "b1_east",
       "type": "door",
       "offset": 0.66,
@@ -683,18 +751,18 @@
   "items": [
    {
     "id": "i01",
-    "catalog": "sofa_3",
+    "catalog": "sofa_l_right",
     "level": "p0",
     "position": [
-     0.48,
-     0.0,
-     3.0
+     0.855,
+     0,
+     3.1
     ],
-    "rotationY": 1.5708,
+    "rotationY": 1.5707963267948966,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -703,78 +771,30 @@
     "level": "p0",
     "position": [
      2.15,
-     0.0,
-     3.0
+     0,
+     3
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "id": "i03",
-    "catalog": "coffee_table",
-    "level": "p0",
-    "position": [
-     1.9,
-     0.0,
-     3.0
-    ],
-    "rotationY": 1.5708,
-    "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
     "id": "i04",
-    "catalog": "tv_unit",
+    "catalog": "tv_floating",
     "level": "p0",
     "position": [
-     3.53,
-     0.0,
-     3.0
+     3.565,
+     0,
+     3.32
     ],
     "rotationY": -1.5708,
     "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "id": "i05",
-    "catalog": "floor_lamp",
-    "level": "p0",
-    "position": [
-     0.58,
-     0.0,
-     1.55
-    ],
-    "rotationY": 0.0,
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "id": "i06",
-    "catalog": "plant",
-    "level": "p0",
-    "position": [
-     3.46,
-     0.0,
-     0.3
-    ],
-    "rotationY": 0.0,
-    "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -783,14 +803,14 @@
     "level": "p0",
     "position": [
      1.9,
-     0.0,
+     0,
      5.4
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     0.7777777777777777,
+     1,
+     0.888888888888889
     ]
    },
    {
@@ -798,15 +818,15 @@
     "catalog": "sideboard",
     "level": "p0",
     "position": [
-     0.23,
-     0.0,
-     5.4
+     0.33,
+     0,
+     6
     ],
     "rotationY": 1.5708,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1.125,
+     1,
+     1.3333333333333333
     ]
    },
    {
@@ -814,15 +834,15 @@
     "catalog": "dining_chair",
     "level": "p0",
     "position": [
-     1.4,
-     0.0,
+     1.55,
+     0,
      4.8
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -830,15 +850,15 @@
     "catalog": "dining_chair",
     "level": "p0",
     "position": [
-     1.4,
-     0.0,
-     6.0
+     1.55,
+     0,
+     6
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -846,15 +866,15 @@
     "catalog": "dining_chair",
     "level": "p0",
     "position": [
-     2.4,
-     0.0,
+     2.25,
+     0,
      4.8
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -862,15 +882,15 @@
     "catalog": "dining_chair",
     "level": "p0",
     "position": [
-     2.4,
-     0.0,
-     6.0
+     2.25,
+     0,
+     6
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -879,14 +899,14 @@
     "level": "p0",
     "position": [
      1.3,
-     0.0,
+     0,
      7.44
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -895,14 +915,14 @@
     "level": "p0",
     "position": [
      3.1,
-     0.0,
+     0,
      7.41
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#5f7063"
    },
@@ -912,14 +932,14 @@
     "level": "p0",
     "position": [
      1.2,
-     0.0,
+     0,
      9.45
     ],
     "rotationY": 3.1416,
     "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#5f7063"
    },
@@ -929,14 +949,14 @@
     "level": "p0",
     "position": [
      2.2,
-     0.0,
+     0,
      9.45
     ],
     "rotationY": 3.1416,
     "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#5f7063"
    },
@@ -946,14 +966,14 @@
     "level": "p0",
     "position": [
      3.1,
-     0.0,
+     0,
      9.45
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -962,14 +982,14 @@
     "level": "p0",
     "position": [
      1.2,
-     0.0,
+     0,
      9.57
     ],
     "rotationY": 3.1416,
     "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#5f7063"
    },
@@ -979,14 +999,14 @@
     "level": "p0",
     "position": [
      5.4,
-     0.0,
+     0,
      2.74
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -995,14 +1015,14 @@
     "level": "p0",
     "position": [
      4.18,
-     0.0,
+     0,
      3.54
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1011,30 +1031,30 @@
     "level": "p0",
     "position": [
      6.62,
-     0.0,
+     0,
      3.54
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
     "id": "i22",
-    "catalog": "wardrobe_3",
+    "catalog": "closet_fitted",
     "level": "p0",
     "position": [
      9.755,
-     0.0,
+     0,
      0.3
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     1.5166666666666666,
-     1.0,
-     1.0
+     0.91,
+     1.2,
+     1
     ]
    },
    {
@@ -1043,14 +1063,14 @@
     "level": "p0",
     "position": [
      10.87,
-     0.0,
+     0,
      1.8
     ],
     "rotationY": -1.5708,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1059,14 +1079,14 @@
     "level": "p0",
     "position": [
      4.27,
-     0.0,
+     0,
      4.81
     ],
     "rotationY": 1.5708,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1075,14 +1095,14 @@
     "level": "p0",
     "position": [
      5.6,
-     0.0,
+     0,
      4.12
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
      1.2,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#7a5a3c"
    },
@@ -1091,15 +1111,15 @@
     "catalog": "toilet",
     "level": "p0",
     "position": [
-     5.0,
-     0.0,
+     5,
+     0,
      5.42
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1107,31 +1127,31 @@
     "catalog": "shower",
     "level": "p0",
     "position": [
-     6.0,
-     0.0,
+     6,
+     0,
      5.3
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
     "id": "i28",
-    "catalog": "wardrobe_3",
+    "catalog": "closet_fitted",
     "level": "p0",
     "position": [
      9.31,
-     0.0,
+     0,
      3.21
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
-     2.011111111111111,
-     1.3636363636363635,
-     1.0
+     1.2066666666666668,
+     1.2,
+     1
     ],
     "color": "#ddd6cb"
    },
@@ -1141,13 +1161,13 @@
     "level": "p0",
     "position": [
      10.795,
-     0.0,
+     0,
      5.43
     ],
     "rotationY": -1.5708,
     "scale": [
      1.5714285714285714,
-     1.0,
+     1,
      0.9285714285714286
     ],
     "color": "#23262b"
@@ -1158,13 +1178,13 @@
     "level": "p0",
     "position": [
      9.99,
-     0.0,
+     0,
      4.56
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
      0.6785714285714286,
-     1.0,
+     1,
      0.8571428571428571
     ],
     "color": "#23262b"
@@ -1175,15 +1195,16 @@
     "level": "p0",
     "position": [
      10.14,
-     0.0,
+     0,
      5.48
     ],
     "rotationY": 1.5708,
     "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
+     1,
+     1,
+     1
+    ],
+    "color": "#2a2d33"
    },
    {
     "id": "i32",
@@ -1191,100 +1212,67 @@
     "level": "p0",
     "position": [
      10.17,
-     0.0,
+     0,
      5.58
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
      0.8,
-     1.0,
+     1,
      0.7666666666666666
     ],
-    "color": "#55585f"
+    "color": "#2e3654"
    },
    {
     "id": "i33",
-    "catalog": "tv_unit",
+    "catalog": "tv_bench",
     "level": "p0",
     "position": [
-     7.73,
-     0.0,
+     7.685,
+     0,
      5.01
     ],
     "rotationY": 1.5708,
     "scale": [
-     0.9375,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "id": "i34",
-    "catalog": "armchair",
-    "level": "p0",
-    "position": [
-     8.9,
-     0.0,
-     5.01
-    ],
-    "rotationY": -1.5708,
-    "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
-    "color": "#5a6070"
+    "color": "#1c1d20"
    },
    {
     "id": "i35",
-    "catalog": "dresser",
+    "catalog": "shoe_tilt_3",
     "level": "p0",
     "position": [
      10.92,
-     0.0,
+     0,
      7.03
     ],
     "rotationY": -1.5708,
     "scale": [
      1,
-     1.8823529411764706,
-     0.8
+     1,
+     0.7499999999999999
     ],
     "color": "#ddd6cb"
    },
    {
     "id": "i36",
-    "catalog": "dresser",
+    "catalog": "shoe_tilt_4",
     "level": "p0",
     "position": [
-     9.0,
-     0.0,
+     9,
+     0,
      7.33
     ],
     "rotationY": 3.1416,
     "scale": [
      1,
-     0.8235294117647058,
-     0.8
+     0.7142857142857143,
+     0.7499999999999999
     ],
     "color": "#ddd6cb"
-   },
-   {
-    "id": "i37",
-    "catalog": "bookshelf",
-    "level": "p0",
-    "position": [
-     9.0,
-     1.15,
-     7.405
-    ],
-    "rotationY": 3.1416,
-    "scale": [
-     1.2,
-     0.525,
-     1.0
-    ],
-    "color": "#b08a5e"
    },
    {
     "id": "i38",
@@ -1295,7 +1283,7 @@
      1.6,
      7.28
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
      0.5,
      0.32,
@@ -1308,14 +1296,14 @@
     "level": "p0",
     "position": [
      7.93,
-     0.0,
+     0,
      8.69
     ],
     "rotationY": 1.5708,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1323,15 +1311,15 @@
     "catalog": "toilet",
     "level": "p0",
     "position": [
-     10.0,
-     0.0,
+     10,
+     0,
      9.42
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1340,14 +1328,14 @@
     "level": "p0",
     "position": [
      10.87,
-     0.0,
+     0,
      8.4
     ],
     "rotationY": -1.5708,
     "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#7a5a3c"
    },
@@ -1356,15 +1344,15 @@
     "catalog": "toilet",
     "level": "p0",
     "position": [
-     7.0,
-     0.0,
+     7,
+     0,
      9.42
     ],
     "rotationY": 3.1416,
     "scale": [
-     1.0,
-     1.0,
-     1.0
+     1,
+     1,
+     1
     ]
    },
    {
@@ -1373,23 +1361,1377 @@
     "level": "p0",
     "position": [
      6.8,
-     0.0,
+     0,
      7.78
     ],
-    "rotationY": 0.0,
+    "rotationY": 0,
     "scale": [
      1,
-     1.0,
-     1.0
+     1,
+     1
     ],
     "color": "#7a5a3c"
+   },
+   {
+    "id": "tt8lrcrj",
+    "catalog": "wardrobe_3",
+    "level": "p0",
+    "position": [
+     9.598,
+     0,
+     2.51
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     0.8333333333333333,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "uo1w9dmn",
+    "catalog": "slat_partition",
+    "level": "p0",
+    "position": [
+     3,
+     0,
+     1.871
+    ],
+    "rotationY": 0,
+    "scale": [
+     1.5,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "thfxcae1",
+    "catalog": "console",
+    "level": "p0",
+    "position": [
+     3.369,
+     0,
+     0.897
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1.6,
+     1,
+     2.285714285714286
+    ]
+   },
+   {
+    "id": "jz7vduix",
+    "catalog": "taboret",
+    "level": "p0",
+    "position": [
+     3.201,
+     0,
+     0.615
+    ],
+    "rotationY": 4.71238898038469,
+    "scale": [
+     1,
+     0.6585365853658537,
+     1
+    ]
+   },
+   {
+    "id": "77gww6uq",
+    "catalog": "easel",
+    "level": "p0",
+    "position": [
+     1.46,
+     0,
+     0.436
+    ],
+    "rotationY": 0.7853981633974483,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "bn3hzrah",
+    "catalog": "office_chair",
+    "level": "p0",
+    "position": [
+     2.585,
+     0,
+     1.087
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "0zjao8uy",
+    "catalog": "plant",
+    "level": "p0",
+    "position": [
+     0.577,
+     0,
+     1.381
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "qw6wp8cq",
+    "catalog": "bookshelf",
+    "level": "p0",
+    "position": [
+     0.502,
+     0,
+     0.524
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1.25,
+     1,
+     1.3333333333333335
+    ]
+   },
+   {
+    "id": "0fakvbw1",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     0.025,
+     -0.447,
+     3.1
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1.375,
+     1.3333333333333335,
+     1
+    ],
+    "color": "#2f4858"
+   },
+   {
+    "id": "yf56o7yt",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     0.025,
+     0.19,
+     2.22
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     0.5625,
+     1,
+     1
+    ],
+    "color": "#e3c9a0"
+   },
+   {
+    "id": "eqtj0x2q",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     0.025,
+     0.393,
+     2.22
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     0.5625,
+     0.5333333333333333,
+     1
+    ],
+    "color": "#c9744f"
+   },
+   {
+    "id": "d07p37p6",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     0.025,
+     1.053,
+     3.98
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     0.5625,
+     0.5333333333333333,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "43q3z8lt",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     0.025,
+     -0.252,
+     3.98
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     0.5625,
+     1.0333333333333334,
+     1
+    ],
+    "color": "#7d8f69"
+   },
+   {
+    "id": "bk8o5r6n",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     0.025,
+     0.208,
+     6
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1.4999999999999998,
+     0.8333333333333334,
+     1
+    ],
+    "color": "#d8b4a0"
+   },
+   {
+    "id": "f613yh0g",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     3.735,
+     0.052,
+     5.02
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     0.5249999999999999,
+     0.9666666666666667,
+     1
+    ],
+    "color": "#22252b"
+   },
+   {
+    "id": "ssz6becx",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     3.735,
+     0.052,
+     5.52
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     0.5249999999999999,
+     0.9666666666666667,
+     1
+    ],
+    "color": "#e3c9a0"
+   },
+   {
+    "id": "ffej4pph",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     5.4,
+     0.07,
+     3.715
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1.125,
+     1,
+     1
+    ],
+    "color": "#7d8f69"
+   },
+   {
+    "id": "bdwcpc9v",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     4.62,
+     0.173,
+     3.715
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     0.5,
+     0.9333333333333335,
+     1
+    ],
+    "color": "#e3c9a0"
+   },
+   {
+    "id": "4159cmcy",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     6.18,
+     0.173,
+     3.715
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     0.5,
+     0.9333333333333335,
+     1
+    ],
+    "color": "#c9744f"
+   },
+   {
+    "id": "0la0lxqj",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     4.35,
+     0.62,
+     5.905
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.44999999999999996,
+     0.6,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "yuocqkwo",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     4.85,
+     0.62,
+     5.905
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.44999999999999996,
+     0.6,
+     1
+    ],
+    "color": "#2f4858"
+   },
+   {
+    "id": "heiilrk5",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     5.35,
+     0.62,
+     5.905
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.44999999999999996,
+     0.6,
+     1
+    ],
+    "color": "#d8b4a0"
+   },
+   {
+    "id": "u146hoa9",
+    "catalog": "wall_clock",
+    "level": "p0",
+    "position": [
+     2.2,
+     0.2,
+     7.135
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "di690742",
+    "catalog": "wall_art",
+    "level": "p0",
+    "position": [
+     7.525,
+     -0.032,
+     4.02
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     0.5625,
+     1.0333333333333334,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "ks58fuzf",
+    "catalog": "neon_sign",
+    "level": "p0",
+    "position": [
+     7.525,
+     0.45,
+     5.01
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "light": {
+     "color": "#35d6ff",
+     "power": 1.4
+    }
+   },
+   {
+    "id": "ax9xwvc2",
+    "catalog": "pegboard",
+    "level": "p0",
+    "position": [
+     11.095,
+     -1.529107142857143,
+     5.43
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     2.8947368421052633,
+     1.9821428571428572,
+     1
+    ],
+    "color": "#1c1e22"
+   },
+   {
+    "id": "e4rfn0a4",
+    "catalog": "monitor_ultrawide",
+    "level": "p0",
+    "position": [
+     10.88,
+     0.75,
+     5.48
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "c6o5h8l6",
+    "catalog": "monitor_portrait",
+    "level": "p0",
+    "position": [
+     10.78,
+     0.75,
+     6.12
+    ],
+    "rotationY": -2.26,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "7no7skth",
+    "catalog": "led_strip",
+    "level": "p0",
+    "position": [
+     11.1,
+     0.772,
+     5.43
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     2.2,
+     1,
+     1
+    ],
+    "light": {
+     "color": "#ff3fa4",
+     "power": 2
+    }
+   },
+   {
+    "id": "y3gkx5ze",
+    "catalog": "led_strip",
+    "level": "p0",
+    "position": [
+     9,
+     1.725,
+     7.4
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     0.9,
+     1,
+     1
+    ],
+    "light": {
+     "color": "#ffb066",
+     "power": 1.2
+    }
+   },
+   {
+    "id": "fu9hktqr",
+    "catalog": "light_bar",
+    "level": "p0",
+    "position": [
+     10.98,
+     0,
+     4.13
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "light": {
+     "color": "#4f8dff",
+     "power": 1.6
+    }
+   },
+   {
+    "id": "yophd69g",
+    "catalog": "books",
+    "level": "p0",
+    "position": [
+     8.75,
+     1.765,
+     7.42
+    ],
+    "rotationY": 0.2,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "k66l81oy",
+    "catalog": "vase",
+    "level": "p0",
+    "position": [
+     9.3,
+     1,
+     7.33
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     0.55,
+     1
+    ]
+   },
+   {
+    "id": "yqkbl1qy",
+    "catalog": "wall_shelf",
+    "level": "p0",
+    "position": [
+     9,
+     0.25,
+     7.415
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1.0666666666666667,
+     1,
+     1
+    ],
+    "color": "#b08a5e"
+   },
+   {
+    "id": "uc7tzefh",
+    "catalog": "wall_shelf",
+    "level": "p0",
+    "position": [
+     9,
+     0.6,
+     7.415
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1.0666666666666667,
+     1,
+     1
+    ],
+    "color": "#b08a5e"
+   },
+   {
+    "id": "vzcfy0jx",
+    "catalog": "wall_shelf",
+    "level": "p0",
+    "position": [
+     9,
+     0.95,
+     7.415
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1.0666666666666667,
+     1,
+     1
+    ],
+    "color": "#b08a5e"
+   },
+   {
+    "id": "hov3ghtf",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     9.25,
+     1.765,
+     7.42
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#3d6fb0"
+   },
+   {
+    "id": "jyqicom1",
+    "catalog": "books",
+    "level": "p0",
+    "position": [
+     9.2,
+     2.115,
+     7.42
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#2f4858"
+   },
+   {
+    "id": "i89oq5xz",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     8.75,
+     2.115,
+     7.42
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "8l7tcdjp",
+    "catalog": "plant",
+    "level": "p0",
+    "position": [
+     9.22,
+     2.465,
+     7.42
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.4,
+     0.22,
+     0.4
+    ]
+   },
+   {
+    "id": "zqy21qex",
+    "catalog": "books",
+    "level": "p0",
+    "position": [
+     8.78,
+     2.465,
+     7.42
+    ],
+    "rotationY": 3.141592653589793,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "ylr7s1to",
+    "catalog": "tv_wall",
+    "level": "p0",
+    "position": [
+     7.535,
+     0,
+     5.01
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "msntutb3",
+    "catalog": "plant",
+    "level": "p0",
+    "position": [
+     7.69,
+     0.54,
+     4.43
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.5,
+     0.36,
+     0.5
+    ]
+   },
+   {
+    "id": "b6ljr7q9",
+    "catalog": "game_console",
+    "level": "p0",
+    "position": [
+     7.69,
+     0.54,
+     5.56
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "name": "PS5"
+   },
+   {
+    "id": "7dmh7v9g",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     7.66,
+     0.54,
+     5.02
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "b4s2a781",
+    "catalog": "headset_hook",
+    "level": "p0",
+    "position": [
+     11.06,
+     -0.27,
+     6.42
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#1b1c20"
+   },
+   {
+    "id": "zme2ei62",
+    "catalog": "headset_hook",
+    "level": "p0",
+    "position": [
+     11.06,
+     0.28,
+     6.42
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#e8e8ea"
+   },
+   {
+    "id": "6y798gng",
+    "catalog": "wall_shelf",
+    "level": "p0",
+    "position": [
+     11.005,
+     0.78,
+     5.43
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     2.1,
+     1,
+     1
+    ],
+    "color": "#b08a5e"
+   },
+   {
+    "id": "qso2610w",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     11,
+     2.295,
+     4.75
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#c4513a"
+   },
+   {
+    "id": "126tfsmi",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     11,
+     2.295,
+     4.92
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#3d6fb0"
+   },
+   {
+    "id": "tyvp3a7t",
+    "catalog": "books",
+    "level": "p0",
+    "position": [
+     11,
+     2.295,
+     5.5
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "vtyf0ep9",
+    "catalog": "plant",
+    "level": "p0",
+    "position": [
+     11,
+     2.295,
+     6.15
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.4,
+     0.2,
+     0.4
+    ]
+   },
+   {
+    "id": "8er49l58",
+    "catalog": "keyboard_set",
+    "level": "p0",
+    "position": [
+     10.64,
+     0.75,
+     5.46
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "piezzz8a",
+    "catalog": "shoe_tilt_4",
+    "level": "p0",
+    "position": [
+     4.839,
+     0,
+     6.08
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     0.7142857142857143,
+     0.7499999999999999
+    ]
+   },
+   {
+    "id": "bxba0k4j",
+    "catalog": "pc_hung",
+    "level": "p0",
+    "position": [
+     9.68,
+     0,
+     4.56
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "95r1g0ld",
+    "catalog": "ai_rig",
+    "level": "p0",
+    "position": [
+     9.98,
+     0.75,
+     4.52
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "1un141ri",
+    "catalog": "mic_arm",
+    "level": "p0",
+    "position": [
+     10.75,
+     0.75,
+     4.72
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "zlady1u0",
+    "catalog": "stream_deck",
+    "level": "p0",
+    "position": [
+     10.6,
+     0.75,
+     4.98
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "e10uziyv",
+    "catalog": "footrest",
+    "level": "p0",
+    "position": [
+     10.7,
+     0,
+     5.48
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "nfiwfvux",
+    "catalog": "led_strip",
+    "level": "p0",
+    "position": [
+     11.1,
+     1.905,
+     5.43
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     2.2,
+     1,
+     1
+    ],
+    "light": {
+     "color": "#35d6ff",
+     "power": 2
+    }
+   },
+   {
+    "id": "mhi4abh3",
+    "catalog": "controller_wall",
+    "level": "p0",
+    "position": [
+     11.06,
+     -0.05,
+     4.45
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#e8e8ea"
+   },
+   {
+    "id": "sgdhw30s",
+    "catalog": "controller_wall",
+    "level": "p0",
+    "position": [
+     11.06,
+     0.2,
+     4.45
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#c4513a"
+   },
+   {
+    "id": "lqwkf1t6",
+    "catalog": "keyboard_wall",
+    "level": "p0",
+    "position": [
+     11.07,
+     0.22,
+     5.1
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#2b5fa8"
+   },
+   {
+    "id": "87zqz035",
+    "catalog": "keyboard_wall",
+    "level": "p0",
+    "position": [
+     11.07,
+     0.22,
+     5.58
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#f2f2f2"
+   },
+   {
+    "id": "94tk37m0",
+    "catalog": "game_cartridges",
+    "level": "p0",
+    "position": [
+     11.07,
+     1.18,
+     4.74
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "yyesrc75",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     11.065,
+     1.18,
+     4.96
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "kgif4vbi",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     11.065,
+     1.578,
+     5.88
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#3d8a5f"
+   },
+   {
+    "id": "21kalx46",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     11.065,
+     1.578,
+     6.02
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#7a5cff"
+   },
+   {
+    "id": "prtxtb50",
+    "catalog": "retro_console",
+    "level": "p0",
+    "position": [
+     11,
+     2.295,
+     5.15
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "rhkzd38a",
+    "catalog": "game_organizer",
+    "level": "p0",
+    "position": [
+     7.69,
+     0.54,
+     4.76
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "ety9ad6q",
+    "catalog": "console_dock",
+    "level": "p0",
+    "position": [
+     7.69,
+     0.54,
+     5.27
+    ],
+    "rotationY": 1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "name": "Nintendo Switch 2"
+   },
+   {
+    "id": "7hyfsnhn",
+    "catalog": "tv_wall_75",
+    "level": "p0",
+    "position": [
+     3.725,
+     0,
+     3.32
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "qhkl8bpi",
+    "catalog": "plant",
+    "level": "p0",
+    "position": [
+     11.07,
+     1.578,
+     6.2
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.2,
+     0.14,
+     0.2
+    ]
+   },
+   {
+    "id": "776fnef5",
+    "catalog": "media_wall",
+    "level": "p0",
+    "position": [
+     3.58,
+     0,
+     3.32
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "iexkpqg0",
+    "catalog": "vase",
+    "level": "p0",
+    "position": [
+     3.585,
+     0.62,
+     2.145
+    ],
+    "rotationY": 0,
+    "scale": [
+     1,
+     0.7,
+     1
+    ]
+   },
+   {
+    "id": "api7pncs",
+    "catalog": "books",
+    "level": "p0",
+    "position": [
+     3.585,
+     0.62,
+     4.495
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "81b2e7z9",
+    "catalog": "books",
+    "level": "p0",
+    "position": [
+     3.585,
+     1.06,
+     2.145
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#2f4858"
+   },
+   {
+    "id": "wfuhrcds",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     3.585,
+     1.06,
+     4.495
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#d9a441"
+   },
+   {
+    "id": "7ipx5rh7",
+    "catalog": "figurine",
+    "level": "p0",
+    "position": [
+     3.585,
+     1.49,
+     2.145
+    ],
+    "rotationY": -1.5707963267948966,
+    "scale": [
+     1,
+     1,
+     1
+    ],
+    "color": "#c9744f"
+   },
+   {
+    "id": "q9nwljjx",
+    "catalog": "plant",
+    "level": "p0",
+    "position": [
+     3.585,
+     1.49,
+     4.495
+    ],
+    "rotationY": 0,
+    "scale": [
+     0.5,
+     0.2,
+     0.5
+    ]
    }
   ],
-  "rooms": {},
+  "rooms": {
+   "salone": {},
+   "studio": {
+    "wallColor": "#46535e",
+    "light": {
+     "color": "#fff1e0",
+     "power": 0.75
+    }
+   }
+  },
   "scenes": {},
   "walls": {},
   "addedWalls": [],
   "openings": {},
-  "addedOpenings": []
+  "addedOpenings": [],
+  "savedAt": 1797311864.120279,
+  "site": {
+   "north": 195,
+   "latitude": 45
+  }
  }
 }
