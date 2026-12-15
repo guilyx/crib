@@ -1,22 +1,22 @@
-# Open the apartment in crib on another laptop
+# Set up crib with the apartment
 
-What is in this zip:
+This archive holds everything: the crib app itself and the apartment already inside it. Nothing
+has to be downloaded from GitHub and nothing has to be imported.
 
-| File | What it is |
+| In the archive | What it is |
 |---|---|
-| `apartment.json` | The whole project (walls, rooms, doors, windows, furniture). **This is the file you import.** |
-| `tour.mp4` | The 63-second video tour. Plays anywhere, no crib needed. |
-| `digitize_plan.py` | The script that produced `apartment.json` from the sketch's measurements (in cm). Only needed to correct a measurement. |
-| `demo.json` | The camera path of the video. Only needed to re-record it. |
+| `crib/` | The app, with the apartment in `crib/data/houses/casa/`. |
+| `apartment.json` | The apartment alone, as one file. Only needed to load it into a crib you already have (see the last section). |
+| `TUTORIAL.pdf` | This guide. |
 
 ## 1. Install the tools (once)
 
-You need three things: **git**, **Node 20 or newer** with **pnpm**, and **uv** (it installs Python for you).
+You need **Node 20 or newer** with **pnpm**, and **uv** (uv installs the right Python by itself).
 
-macOS (with [Homebrew](https://brew.sh)):
+macOS, with [Homebrew](https://brew.sh):
 
 ```bash
-brew install git node pnpm uv
+brew install node pnpm uv
 ```
 
 Linux:
@@ -28,18 +28,15 @@ npm install -g pnpm
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Windows: use WSL (Ubuntu) and follow the Linux lines.
+Windows: install WSL (Ubuntu) and follow the Linux lines inside it.
 
-## 2. Get crib and build it (once)
-
-The repository is private, so the laptop's GitHub account needs access to it.
+## 2. Unzip and build (once)
 
 ```bash
-git clone git@github.com:guilyx/crib.git
-cd crib
+unzip crib-apartment.zip
+cd crib-apartment/crib
 pnpm install
 pnpm build
-cd backend && uv sync && cd ..
 ```
 
 ## 3. Start it
@@ -48,40 +45,67 @@ cd backend && uv sync && cd ..
 pnpm api
 ```
 
-Leave that terminal open and go to **http://localhost:8787** in Chrome, Edge or Firefox.
+The first start takes a minute or two: uv downloads Python and the server's libraries. Leave the
+terminal open and go to **http://localhost:8787/?house=casa** in Chrome, Edge or Firefox.
 
-## 4. Import the apartment
+To open it on a phone or another computer on the same Wi-Fi, use the laptop's address instead of
+`localhost`, or the phone button in the top bar, which shows a QR code.
 
-1. On the welcome screen click **Start from scratch**. (The import button only appears once a project exists; delete this empty one afterwards if you like.)
-2. Click the project name in the top bar (the folder icon, top left). The **Projects** window opens.
-3. Click **Import a project or a scan (.json)** and choose `apartment.json`.
+## 4. Find your way around
 
-The apartment opens in the plan view. It is saved on that laptop from then on, under `crib/data/houses/apartment/`.
+The top bar has four modes:
 
-## 5. Look around
+* **Tour** walks inside. Click the view, then W A S D and the mouse. `F` flies, `Esc` gives the mouse back.
+* **Design** is the dollhouse view where you furnish. Drag to orbit, scroll to zoom.
+* **Plan** is the 2D drawing: move walls, resize doors and windows.
+* **Capture** is for photos of a real room; you can ignore it.
 
-* **Plan** — the 2D drawing. Click a wall to move it or change its thickness, click a door or window to resize it.
-* **Design** — the dollhouse view. Drag furniture, add pieces from the **Furniture** tab, change floors and wall colours per room.
-* **Tour** — walk inside. Click the view, then W A S D and the mouse; `F` to fly; `Esc` to get the mouse back.
-* **Render** (top right) — a photoreal still of the current view.
-* The download button (top right) exports the plan, a furniture list, a 3D model, or the project as JSON again. That JSON is how you move your changes to yet another machine.
-* The phone button shows a QR code: scan it with a phone on the same Wi-Fi to walk the apartment there.
+Useful buttons, top right:
 
-Press `?` in the app for every keyboard shortcut.
+* **The clock** opens the sun panel: time of day, play the day, month, which way the home faces,
+  and the hours of direct sun each room gets. At night the ceiling lights and lamps come on.
+* **View** sets how the walls stand in Design: up, cutaway (walls in front of you drop), or down.
+* **Render** makes one photoreal picture of the current view. Let the bar finish, then save it.
+* **The download arrow** exports the plan, the furniture list, a 3D model, or the project as JSON.
 
-## Correcting a measurement
+## 5. Change things
 
-Easiest is in the app (Plan view, click the wall). To redo it from the numbers instead, edit the centimetre values at the top of `digitize_plan.py`, then:
+Everything is in the left panel, in Design mode.
 
-```bash
-python3 digitize_plan.py --design     # rewrites apartment.json (and the furniture: this discards furniture moved in the app)
-```
+* **Furniture tab**: click a piece, then click the floor to place it. The **Lighting** category has
+  lamps that really light the room.
+* **Selection tab** (click a piece first):
+  * *Move / Rotate / Scale*, and exact position and size in the boxes. **Y** is the height above the floor.
+  * *Drop down* and *Put on top* rest a piece on whatever is under it (a shelf, a cabinet, a desk).
+  * *Swap* arrows step through other pieces of the same kind.
+  * Lamps get a **Bulb** box: warm, neutral, cool or any colour, brightness, and on / off / follows the day.
+  * The living-room sofa has **Opened as a bed** and **Chaise on the left / right**.
+  * *Lock* stops a piece being clicked by accident; *Hide* keeps it in the budget without drawing it.
+* **Rooms tab**: click a room for its floor, wall colour and ceiling light.
+* A **red** outline means a piece does not fit (it overlaps something or blocks a door). An
+  **amber** one is advice: a tight walkway, a cupboard that cannot open fully.
 
-and import the new `apartment.json` again.
+Changes are saved by themselves, into `crib/data/houses/casa/`. Press `?` for every keyboard shortcut.
+
+## 6. Send your changes back
+
+Click the download arrow, export the project as JSON, and send that one file. The other person
+opens their crib, clicks the project name (top left), then **Import a project or a scan (.json)**.
 
 ## If something goes wrong
 
-* **`pnpm: command not found`** — run `npm install -g pnpm`.
-* **The page is blank or says "Not found"** — `pnpm build` was skipped; run it, then restart `pnpm api`.
-* **Port 8787 is taken** — start with `CRIB_PORT=8790 pnpm api` and open `http://localhost:8790`.
-* **`git clone` is refused** — that GitHub account has no access to the private repository, or has no SSH key; try `gh auth login` then `gh repo clone guilyx/crib`.
+* **`pnpm: command not found`**: run `npm install -g pnpm`.
+* **The page is blank or says "Not found"**: `pnpm build` was skipped. Run it, then restart `pnpm api`.
+* **Port 8787 is taken**: start with `CRIB_PORT=8790 pnpm api` and open `http://localhost:8790/?house=casa`.
+* **The 3D view is slow**: the browser is probably drawing on the laptop's integrated graphics.
+  Settings (the gear) has a *Fast* quality; on a laptop with a second GPU, start the browser on it.
+* **Furniture is missing after importing `apartment.json` into another crib**: that crib is older
+  than this one and does not know the newer pieces. Use the `crib/` folder from this archive.
+
+## Loading the apartment into a crib you already have
+
+Only if that crib is at least as new as the one in this archive.
+
+1. Click the project name in the top bar. On a brand-new install, click **Start from scratch**
+   first: the import button only shows once a project exists.
+2. Click **Import a project or a scan (.json)** and choose `apartment.json`.
