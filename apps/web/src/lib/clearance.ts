@@ -68,6 +68,19 @@ export function band(from: Vec2, to: Vec2, halfWidth: number): Vec2[] {
   return [[from[0] + nx, from[1] + nz], [to[0] + nx, to[1] + nz], [to[0] - nx, to[1] - nz], [from[0] - nx, from[1] - nz]]
 }
 
+/**
+ * The heights a piece can rest at where it stands: the floor, and the top of every piece under its
+ * centre (a cabinet, a shelf, a desk). Sorted from the floor up.
+ */
+export function restingHeights(item: DesignItem, items: DesignItem[], floor: number): number[] {
+  const at: Vec2 = [item.position[0], item.position[2]]
+  const inside = (poly: Vec2[]) => poly.every((p, i) => { const q = poly[(i + 1) % poly.length]; return (q[0] - p[0]) * (at[1] - p[1]) - (q[1] - p[1]) * (at[0] - p[0]) >= 0 })
+    || poly.every((p, i) => { const q = poly[(i + 1) % poly.length]; return (q[0] - p[0]) * (at[1] - p[1]) - (q[1] - p[1]) * (at[0] - p[0]) <= 0 })
+  const tops = items.filter((o) => o.id !== item.id && o.level === item.level && !o.hidden && CATALOG[o.catalog] && !FLAT.has(o.catalog) && inside(footprint(o, CATALOG[o.catalog])))
+    .map((o) => o.position[1] + span(CATALOG[o.catalog])[1] * o.scale[1])
+  return [...new Set([floor, ...tops].map((v) => Math.round(v * 1000) / 1000))].sort((a, b) => a - b)
+}
+
 /** Every problem with the furniture of one level. Each pair is reported once, on both items. */
 export function checkLevel(plan: HousePlan, design: Design, levelId: string): Issue[] {
   const lv = effectiveLevel(plan, design, levelId)

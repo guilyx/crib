@@ -72,4 +72,10 @@ describe('the sample house', () => {
     const { samplePlan, sampleDesign } = await import('./sample')
     expect(checkLevel(samplePlan('s', 'S'), sampleDesign(), 'rdc')).toEqual([])
   })
+  it('lists where a piece can rest: the floor and the tops under it', async () => {
+    const { restingHeights } = await import('./clearance')
+    const it = (id: string, catalog: string, x: number, y = 0) => ({ id, catalog, level: 'rdc', position: [x, y, 1] as [number, number, number], rotationY: 0, scale: [1, 1, 1] as [number, number, number] })
+    const items = [it('v', 'plant', 1, 1.4), it('d', 'dresser', 1), it('far', 'dresser', 3)]
+    expect(restingHeights(items[0], items, 0)).toEqual([0, 0.85])
+  })
 })

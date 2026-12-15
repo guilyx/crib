@@ -87,6 +87,7 @@ const EN: Record<string, string> = {
   'Clavier exposé au mur': 'Keyboard on the wall', 'Manette sur crochet': 'Controller on a hook', 'Console rétro': 'Retro console', 'Cartouches de jeux': 'Game cartridges', 'Barre de son': 'Soundbar', 'Micro sur bras': 'Mic on a boom arm',
   'Pupitre de raccourcis': 'Stream deck', 'Repose-pieds': 'Footrest',
   'TV murale 75"': 'Wall-mounted 75" TV', 'Meuble TV suspendu': 'Floating TV unit', 'Console portable sur dock': 'Handheld console on its dock', 'Range-jeux et manettes': 'Games and controllers rack',
+  'Descendre sur ce qui est dessous (ou le sol)': 'Drop onto what is under it (or the floor)', 'Poser plus bas': 'Drop down', 'Monter sur le meuble qui est à cet endroit': 'Lift onto the piece standing here', 'Poser dessus': 'Put on top',
   'Luminaires': 'Lighting', 'Lampadaire arc': 'Arc floor lamp', 'Lampe à poser': 'Table lamp', 'Lampe de bureau': 'Desk lamp', 'Lanterne en papier': 'Paper lantern',
   'Barre lumineuse d’angle': 'Corner light bar', 'Ruban LED 1 m': 'LED strip 1 m', 'Applique murale': 'Wall sconce', 'Néon mural': 'Neon sign', 'Suspension': 'Pendant light',
   'Lustre': 'Chandelier', 'Spot de plafond': 'Ceiling spotlight', 'Rail de spots': 'Spotlight track',

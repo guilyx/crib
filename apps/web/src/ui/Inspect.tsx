@@ -1,13 +1,13 @@
 // The selection panel for furniture and stairs: one piece with its exact sizes and what is wrong
 // with where it stands, several pieces with the tools to line them up, a flight with its numbers.
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Lock, LockOpen, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ArrowDownToLine, ArrowUpToLine, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Lock, LockOpen, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { issuesOf, selectedItems, useStore, useStorePick } from '../store/useStore'
 import { CATALOG, CATALOG_LIST } from '../lib/catalog'
 import { align, distribute, rotateGroup, type Edge } from '../lib/arrange'
 import { comfortable } from '../lib/stairs'
 import { PRICES } from '../lib/prices'
-import type { Issue } from '../lib/clearance'
+import { restingHeights, type Issue } from '../lib/clearance'
 import type { Bulb, DesignItem } from '../lib/types'
 import { t, tk } from '../lib/i18n'
 
@@ -69,6 +69,10 @@ export function ItemInspector({ item }: { item: DesignItem }) {
     s[k] = cm / 100 / e.size[k]
     updateItem(item.id, { scale: s })
   }
+  // where it can rest: the floor, or the top of whatever is under it
+  const rests = useStore(useShallow((s) => restingHeights(item, s.design.items, s.plan?.levels.find((l) => l.id === item.level)?.elevation ?? 0)))
+  const below = rests.filter((h) => h < item.position[1] - 0.004).pop(), above = rests.find((h) => h > item.position[1] + 0.004)
+  const rest = (h: number) => updateItem(item.id, { position: [item.position[0], h, item.position[2]] })
   // the other pieces of its kind: step through them where it stands, its back kept where it was
   const kin = e ? CATALOG_LIST.filter((x) => x.category === e.category) : []
   const swap = (by: number) => {
@@ -100,6 +104,14 @@ export function ItemInspector({ item }: { item: DesignItem }) {
           <label key={k} className="flex flex-col"><span className="label">{label} (cm)</span><input className="input" type="number" min={1} step={1} value={size(k)} onChange={(ev) => setSize(k, +ev.target.value)} /></label>
         ))}
       </div>
+      {(below !== undefined || above !== undefined) && (
+        <div className="flex gap-1">
+          <button className="btn flex-1 flex items-center justify-center gap-1 text-xs" disabled={below === undefined} title={t('Descendre sur ce qui est dessous (ou le sol)')}
+            onClick={() => below !== undefined && rest(below)}><ArrowDownToLine size={14} />{t('Poser plus bas')}</button>
+          <button className="btn flex-1 flex items-center justify-center gap-1 text-xs" disabled={above === undefined} title={t('Monter sur le meuble qui est à cet endroit')}
+            onClick={() => above !== undefined && rest(above)}><ArrowUpToLine size={14} />{t('Poser dessus')}</button>
+        </div>
+      )}
       <label className="flex items-center gap-2 text-xs"><span className="label w-16">{t('Rotation')}</span>
         <input type="range" min={-180} max={180} step={5} value={deg(item.rotationY)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} className="flex-1" />
         <input className="input !w-16" type="number" step={1} aria-label={t('Rotation')} value={deg(item.rotationY)} onChange={(ev) => updateItem(item.id, { rotationY: +ev.target.value * Math.PI / 180 })} /></label>
