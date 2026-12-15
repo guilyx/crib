@@ -91,7 +91,8 @@ export function adviseLevel(plan: HousePlan, design: Design, levelId: string): I
     if (room.type === 'outdoor' || room.type === 'garage') continue
     const doors: Vec2[] = []
     for (const o of lv.openings) {
-      const w = WALK_THROUGH.has(o.type) && lv.walls.find((x) => x.id === o.wall)
+      // a glazed door gives onto a balcony: nobody crosses the room to it a hundred times a day
+      const w = WALK_THROUGH.has(o.type) && o.type !== 'french' && lv.walls.find((x) => x.id === o.wall)
       if (!w) continue
       const len = Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) || 1
       const ux = (w.to[0] - w.from[0]) / len, uz = (w.to[1] - w.from[1]) / len
@@ -133,6 +134,7 @@ export function adviseLevel(plan: HousePlan, design: Design, levelId: string): I
       .map(([x, z]): Vec2 => [s.it.position[0] + x * cs + z * sn, s.it.position[2] - x * sn + z * cs])
     const top = s.it.position[1] + e.size[1] * s.it.scale[1]
     const hit = shapes.find((b) => b !== s && !MOVABLE.has(b.it.catalog) && overlap(zone, b.fp)
+      && CATALOG[b.it.catalog].size[2] * b.it.scale[2] > 0.06 // a picture flat on the side wall is in nobody's way
       && span(CATALOG[b.it.catalog])[0] * b.it.scale[1] + b.it.position[1] < top // not something hung above it
       && !(e.category === 'Cuisine' && CATALOG[b.it.catalog].category === 'Cuisine')) // a fitted run turns corners
     const wall = hit ? undefined : lv.walls.find((w) => overlap(zone, band(w.from, w.to, w.thickness / 2)))
