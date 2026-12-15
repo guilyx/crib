@@ -17,6 +17,8 @@ const OPENS = new Set(['closet_fitted', 'shoe_tilt_3', 'shoe_tilt_4', 'wardrobe_
 const MOVABLE = new Set([...CHAIRS, 'pouf', 'bar_stool'])
 const SEATS = new Set(['sofa_2', 'sofa_3', 'sofa_corner', 'armchair'])
 const CELL = 0.1
+/** Screen diagonals, in inches. */
+const TVS: Record<string, number> = { tv_unit: 55, tv_wall: 55, tv_wall_75: 75 }
 
 type Shape = { it: DesignItem; fp: Vec2[] }
 
@@ -93,7 +95,7 @@ export function adviseLevel(plan: HousePlan, design: Design, levelId: string): I
     for (const o of lv.openings) {
       // a glazed door gives onto a balcony: nobody crosses the room to it a hundred times a day
       const w = WALK_THROUGH.has(o.type) && o.type !== 'french' && lv.walls.find((x) => x.id === o.wall)
-      if (!w) continue
+      if (!w || w.thickness > 0.35) continue // an opening in something that deep is a recess, not a way through
       const len = Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) || 1
       const ux = (w.to[0] - w.from[0]) / len, uz = (w.to[1] - w.from[1]) / len
       for (const side of [-1, 1]) {
@@ -143,11 +145,12 @@ export function adviseLevel(plan: HousePlan, design: Design, levelId: string): I
 
   // 3. how far the sofa is from the TV
   for (const s of shapes) {
-    if (s.it.catalog !== 'tv_unit' && s.it.catalog !== 'tv_wall') continue
+    const inches = TVS[s.it.catalog]
+    if (!inches) continue
     const room = roomOf(s.it)
     const seats = shapes.filter((b) => SEATS.has(b.it.catalog) && roomOf(b.it) === room)
     if (!room || !seats.length) continue
-    const diag = 55 * 0.0254 * s.it.scale[0] // the catalogue set carries a 55" screen
+    const diag = inches * 0.0254 * s.it.scale[0]
     const [d, seat] = seats.map((b) => [Math.hypot(b.it.position[0] - s.it.position[0], b.it.position[2] - s.it.position[2]), b] as const).sort((a, b) => a[0] - b[0])[0]
     if (d < diag * 0.9 || d > diag * 3.2) out.push({ item: s.it.id, kind: 'tv', other: seat.it.id, soft: true, value: d })
   }

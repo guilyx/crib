@@ -14,6 +14,7 @@ export const PRICES: Record<string, number> = {
   wall_art: 80, wall_clock: 30, curtain: 60, wall_shelf: 30, vase: 25, books: 30, cat_tree: 70, treadmill: 700, exercise_bike: 350, bicycle: 500, laundry_basket: 25, trash_bin: 30,
   microwave: 120, coffee_machine: 150, high_chair: 90,
   closet_fitted: 2500, shoe_tilt_3: 160, shoe_tilt_4: 150, tv_wall: 600, tv_bench: 130, game_console: 500, figurine: 30, headset_hook: 90, keyboard_set: 120,
+  monitor_ultrawide: 450, monitor_portrait: 250, pc_hung: 1250, ai_rig: 400, tv_wall_75: 1100, tv_floating: 250, console_dock: 470, game_organizer: 40, keyboard_wall: 100, controller_wall: 60, retro_console: 120, game_cartridges: 60, soundbar: 120, mic_arm: 100, stream_deck: 150, footrest: 35,
   console: 150, shoe_cabinet: 120, bench: 90, coat_rack: 60, bar_stool: 70, dishwasher: 450, oven_tower: 650, dryer: 400,
 }
 

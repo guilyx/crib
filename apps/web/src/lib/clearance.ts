@@ -10,11 +10,13 @@ import { effectiveLevel } from './structure'
 export type Issue = { item: string; kind: 'overlap' | 'wall' | 'door' | 'walkway' | 'front' | 'tv'; other?: string; soft?: true; value?: number }
 
 /** Pieces that go under or over others by design. */
-export const FLAT = new Set(['rug', 'rug_round'])
+export const FLAT = new Set(['rug', 'rug_round', 'pegboard'])
 /** A chair pushed in under a table is where chairs live. */
 export const CHAIRS = new Set(['dining_chair', 'office_chair'])
 const TABLES = new Set(['dining_table', 'dining_table_round', 'desk', 'garden_table', 'island'])
-const tucked = (a: string, b: string) => (CHAIRS.has(a) && TABLES.has(b)) || (CHAIRS.has(b) && TABLES.has(a))
+/** These live under a desk too. */
+const UNDER = new Set(['pc_hung', 'footrest'])
+const tucked = (a: string, b: string) => ((CHAIRS.has(a) || UNDER.has(a)) && TABLES.has(b)) || ((CHAIRS.has(b) || UNDER.has(b)) && TABLES.has(a))
 
 /** Height range an entry occupies, from its parts: wall cabinets hang, they don't stand. */
 const spans = new Map<string, [number, number]>()

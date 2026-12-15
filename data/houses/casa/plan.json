@@ -251,12 +251,32 @@
        7.53
       ],
       [
-       8.0,
+       8.5,
        7.53
       ],
       [
-       8.0,
-       6.93
+       8.5,
+       6.98
+      ],
+      [
+       8.25,
+       6.98
+      ],
+      [
+       8.25,
+       7.45
+      ],
+      [
+       7.75,
+       7.45
+      ],
+      [
+       7.75,
+       6.98
+      ],
+      [
+       7.5,
+       6.98
       ],
       [
        7.5,
@@ -493,14 +513,53 @@
     {
      "id": "block2",
      "from": [
-      7.75,
-      6.93
+      7.625,
+      6.98
      ],
      "to": [
-      7.75,
+      7.625,
       7.53
      ],
-     "thickness": 0.5,
+     "thickness": 0.25,
+     "exterior": false
+    },
+    {
+     "id": "bump_east",
+     "from": [
+      8.375,
+      6.98
+     ],
+     "to": [
+      8.375,
+      7.53
+     ],
+     "thickness": 0.25,
+     "exterior": false
+    },
+    {
+     "id": "bump_back",
+     "from": [
+      7.75,
+      7.49
+     ],
+     "to": [
+      8.25,
+      7.49
+     ],
+     "thickness": 0.08,
+     "exterior": false
+    },
+    {
+     "id": "bump_niche",
+     "from": [
+      7.75,
+      7.215
+     ],
+     "to": [
+      8.25,
+      7.215
+     ],
+     "thickness": 0.47,
      "exterior": false
     },
     {
@@ -645,6 +704,15 @@
     },
     {
      "id": "o9",
+     "wall": "bump_niche",
+     "type": "hatch",
+     "offset": 0.25,
+     "width": 0.5,
+     "height": 2.0,
+     "sill": 0.0
+    },
+    {
+     "id": "o10",
      "wall": "stu_south",
      "type": "door",
      "offset": 2.48,
@@ -653,7 +721,7 @@
      "sill": 0.0
     },
     {
-     "id": "o10",
+     "id": "o11",
      "wall": "b1_east",
      "type": "door",
      "offset": 0.66,

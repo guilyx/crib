@@ -202,6 +202,59 @@ export const CATALOG_LIST: CatalogEntry[] = [
     box([-0.1, 1.44, 0.01], [0.04, 0.1, 0.085], { tint: true, mat: 'gloss' }), box([0.1, 1.44, 0.01], [0.04, 0.1, 0.085], { tint: true, mat: 'gloss' })] },
   { id: 'keyboard_set', name: 'Clavier et souris', category: 'Bureau', size: [0.7, 0.03, 0.3], color: '#1b1c20', parts: [
     box([0, 0.002, 0], [0.7, 0.004, 0.3], { color: '#26282d', mat: 'fabric' }), box([-0.08, 0.016, 0], [0.44, 0.024, 0.14], { tint: true }), cyl([0.26, 0.016, 0.01], [0.03, 0.024, 0.05], { tint: true })] },
+  { id: 'tv_wall_75', name: 'TV murale 75"', category: 'Salon', size: [1.68, 1.8, 0.06], color: '#111214', parts: [box([0, 1.3, 0], [1.68, 0.96, 0.04], { tint: true, mat: 'metal' }), box([0, 1.3, 0.021], [1.66, 0.94, 0.004], { mat: 'screen' })] },
+  // hung on the wall, nothing touching the floor
+  { id: 'tv_floating', name: 'Meuble TV suspendu', category: 'Salon', size: [1.8, 0.62, 0.38], color: '#b08a5e', parts: [
+    box([0, 0.46, 0], [1.8, 0.32, 0.38], { tint: true, mat: 'wood' }), ...[-0.6, 0, 0.6].map((x) => box([x, 0.46, 0.191], [0.585, 0.29, 0.004], { color: 'rgba(0,0,0,0.15)' }))] },
+  // a handheld console in its dock: screen in the middle, a coloured controller each side
+  { id: 'console_dock', name: 'Console portable sur dock', category: 'Salon', size: [0.3, 0.14, 0.06], color: '#15161a', parts: [
+    box([0, 0.055, -0.012], [0.19, 0.11, 0.03], { tint: true }), box([0, 0.075, 0.012], [0.2, 0.12, 0.012], { mat: 'screen' }),
+    box([-0.122, 0.075, 0.012], [0.04, 0.12, 0.016], { color: '#3d8fd9' }), box([0.122, 0.075, 0.012], [0.04, 0.12, 0.016], { color: '#e0503c' })] },
+  // games on edge in a rack, and two controllers on their charging stand
+  { id: 'game_organizer', name: 'Range-jeux et manettes', category: 'Salon', size: [0.42, 0.2, 0.16], color: '#15161a', parts: [
+    box([-0.08, 0.01, 0], [0.26, 0.02, 0.15], { tint: true }), box([-0.205, 0.07, 0], [0.01, 0.14, 0.15], { tint: true }), box([0.045, 0.07, 0], [0.01, 0.14, 0.15], { tint: true }),
+    ...Array.from({ length: 12 }, (_, i) => box([-0.19 + i * 0.02, 0.105, 0], [0.015, 0.17, 0.135], { color: i < 7 ? '#2a5bb0' : '#d23b33' })),
+    box([0.14, 0.015, 0], [0.13, 0.03, 0.1], { tint: true }),
+    ...[0.11, 0.17].flatMap((x, i) => [box([x, 0.09, 0], [0.04, 0.12, 0.1], { color: i ? '#15161a' : '#f1f1f1' }), box([x, 0.16, -0.035], [0.04, 0.05, 0.03], { color: i ? '#15161a' : '#f1f1f1' }), box([x, 0.16, 0.035], [0.04, 0.05, 0.03], { color: i ? '#15161a' : '#f1f1f1' })])] },
+  // a desk set-up: screens on arms, a tower hung under the top, and a rack for small computers
+  { id: 'monitor_ultrawide', name: 'Écran ultralarge 34" incurvé', category: 'Bureau', size: [0.82, 0.72, 0.2], color: '#15161a', parts: [
+    box([0, 0.01, -0.07], [0.12, 0.02, 0.1], { tint: true, mat: 'metal' }), cyl([0, 0.25, -0.07], [0.016, 0.46, 0.016], { tint: true, mat: 'metal' }), box([0, 0.47, -0.045], [0.06, 0.06, 0.05], { tint: true, mat: 'metal' }),
+    // the curve, in three facets: the ends come forward
+    box([0, 0.485, -0.01], [0.3, 0.37, 0.022], { mat: 'screen' }), box([-0.275, 0.485, 0.004], [0.26, 0.37, 0.022], { mat: 'screen' }), box([0.275, 0.485, 0.004], [0.26, 0.37, 0.022], { mat: 'screen' }),
+    box([0, 0.69, 0.0], [0.45, 0.022, 0.03], { tint: true, mat: 'metal' })] }, // light bar
+  { id: 'monitor_portrait', name: 'Écran vertical 27"', category: 'Bureau', size: [0.36, 0.83, 0.2], color: '#15161a', parts: [
+    box([0, 0.01, -0.07], [0.12, 0.02, 0.1], { tint: true, mat: 'metal' }), cyl([0, 0.25, -0.07], [0.016, 0.46, 0.016], { tint: true, mat: 'metal' }), box([0, 0.5, -0.045], [0.06, 0.06, 0.05], { tint: true, mat: 'metal' }),
+    box([0, 0.5, -0.01], [0.35, 0.62, 0.022], { mat: 'screen' })] },
+  { id: 'pc_hung', name: 'Tour PC suspendue sous le bureau', category: 'Bureau', size: [0.24, 0.74, 0.48], color: '#17181c', parts: [
+    box([0, 0.44, 0], [0.21, 0.46, 0.45], { tint: true, mat: 'metal' }), box([-0.106, 0.44, 0], [0.004, 0.4, 0.39], { color: '#9fb4c8', mat: 'glass' }),
+    // the cradle: a plate screwed or clamped under the top, two straps round the case
+    box([0, 0.735, 0], [0.24, 0.01, 0.3], { color: '#8d8f94', mat: 'metal' }), ...[-0.14, 0.14].flatMap((z) => [
+      box([-0.115, 0.47, z], [0.006, 0.53, 0.03], { color: '#8d8f94', mat: 'metal' }), box([0.115, 0.47, z], [0.006, 0.53, 0.03], { color: '#8d8f94', mat: 'metal' }), box([0, 0.205, z], [0.236, 0.006, 0.03], { color: '#8d8f94', mat: 'metal' })])] },
+  // an open-frame rack: a switch and power at the bottom, two small supercomputers, three dev kits, ten boards on edge, and a screen with its switch on top
+  { id: 'ai_rig', name: 'Rig IA (2 DGX, 3 AGX, 10 Jetson)', category: 'Bureau', size: [0.5, 0.86, 0.32], color: '#b9bcc2', parts: [
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => box([sx * 0.24, 0.31, sz * 0.15], [0.02, 0.62, 0.02], { tint: true, mat: 'metal' })),
+    ...[0.61, 0.005].flatMap((y) => [box([0, y, -0.15], [0.5, 0.02, 0.02], { tint: true, mat: 'metal' }), box([0, y, 0.15], [0.5, 0.02, 0.02], { tint: true, mat: 'metal' }), box([-0.24, y, 0], [0.02, 0.02, 0.28], { tint: true, mat: 'metal' }), box([0.24, y, 0], [0.02, 0.02, 0.28], { tint: true, mat: 'metal' })]),
+    ...[0.012, 0.15, 0.3, 0.45].map((y) => box([0, y, 0], [0.46, 0.006, 0.28], { color: '#1c1d21', mat: 'metal' })),
+    box([-0.08, 0.04, 0.02], [0.28, 0.044, 0.18], { color: '#22364f', mat: 'metal' }), ...Array.from({ length: 8 }, (_, i) => box([-0.185 + i * 0.03, 0.04, 0.111], [0.018, 0.014, 0.004], { color: '#d9a441' })),
+    box([0.17, 0.045, 0], [0.09, 0.05, 0.26], { color: '#111', mat: 'matte' }),
+    ...[-0.1, 0.1].flatMap((x) => [box([x, 0.18, 0.01], [0.15, 0.051, 0.15], { color: '#c9b27a', mat: 'gloss' }), box([x, 0.18, 0.087], [0.13, 0.035, 0.004], { color: '#3a3324' })]),
+    ...[-0.15, 0, 0.15].flatMap((x) => [box([x, 0.34, 0.01], [0.11, 0.072, 0.11], { color: '#2a2c31', mat: 'metal' }), box([x, 0.375, 0.01], [0.09, 0.004, 0.09], { color: '#76b900' })]),
+    ...Array.from({ length: 10 }, (_, i) => [box([-0.171 + i * 0.038, 0.495, 0.01], [0.004, 0.08, 0.1], { color: '#1f6b3a' }), box([-0.162 + i * 0.038, 0.5, 0.01], [0.014, 0.05, 0.06], { color: '#101113', mat: 'metal' })]).flat(),
+    box([0, 0.38, -0.142], [0.36, 0.3, 0.012], { color: '#101113' }), // fan wall at the back
+    // on top: the switch that picks a machine, and the small screen it feeds
+    box([-0.11, 0.642, 0.06], [0.22, 0.04, 0.12], { color: '#15161a', mat: 'metal' }), ...Array.from({ length: 6 }, (_, i) => box([-0.19 + i * 0.032, 0.642, 0.121], [0.014, 0.012, 0.004], { color: i === 2 ? '#76b900' : '#3a3d44' })),
+    cyl([0.14, 0.68, -0.08], [0.008, 0.12, 0.008], { tint: true, mat: 'metal' }), box([0.12, 0.77, -0.06], [0.25, 0.16, 0.014], { color: '#15161a', mat: 'metal' }), box([0.12, 0.77, -0.052], [0.235, 0.145, 0.004], { mat: 'screen' })] },
+  { id: 'keyboard_wall', name: 'Clavier exposé au mur', category: 'Bureau', size: [0.36, 1.58, 0.04], color: '#2b5fa8', parts: [box([0, 1.5, -0.005], [0.36, 0.13, 0.02], { color: '#1b1c20' }), box([0, 1.505, 0.01], [0.33, 0.1, 0.012], { tint: true })] },
+  { id: 'controller_wall', name: 'Manette sur crochet', category: 'Bureau', size: [0.16, 1.56, 0.07], color: '#e8e8ea', parts: [
+    box([0, 1.5, -0.02], [0.03, 0.03, 0.03], { color: '#8d8f94', mat: 'metal' }), box([0, 1.5, 0.01], [0.15, 0.05, 0.035], { tint: true }), box([-0.06, 1.465, 0.01], [0.035, 0.07, 0.035], { tint: true }), box([0.06, 1.465, 0.01], [0.035, 0.07, 0.035], { tint: true })] },
+  { id: 'retro_console', name: 'Console rétro', category: 'Salon', size: [0.26, 0.09, 0.2], color: '#c9c7c0', parts: [
+    box([0, 0.03, 0], [0.26, 0.06, 0.2], { tint: true }), box([0, 0.075, -0.02], [0.12, 0.03, 0.02], { color: '#6b6f78' }), box([-0.08, 0.063, 0.07], [0.03, 0.006, 0.02], { color: '#c4513a' }), box([-0.03, 0.063, 0.07], [0.03, 0.006, 0.02], { color: '#7a5cff' })] },
+  { id: 'game_cartridges', name: 'Cartouches de jeux', category: 'Déco', size: [0.24, 0.11, 0.08], color: '#6b6f78', parts: ['#c4513a', '#d9a441', '#3d6fb0', '#3d8a5f', '#7a5cff', '#c9c7c0'].map((c, i) => box([-0.1 + i * 0.04, 0.055, 0], [0.034, 0.11, 0.08], { color: c })) },
+  { id: 'soundbar', name: 'Barre de son', category: 'Salon', size: [0.55, 0.07, 0.07], color: '#17181c', parts: [box([0, 0.035, 0], [0.55, 0.07, 0.07], { tint: true, mat: 'fabric' })] },
+  { id: 'mic_arm', name: 'Micro sur bras', category: 'Bureau', size: [0.1, 0.55, 0.5], color: '#17181c', parts: [
+    box([0, 0.02, -0.2], [0.06, 0.04, 0.06], { tint: true, mat: 'metal' }), cyl([0, 0.26, -0.2], [0.01, 0.44, 0.01], { tint: true, mat: 'metal' }), box([0, 0.48, -0.02], [0.02, 0.02, 0.38], { tint: true, mat: 'metal' }), cyl([0, 0.41, 0.16], [0.028, 0.13, 0.028], { color: '#2a2c31', mat: 'metal' })] },
+  { id: 'stream_deck', name: 'Pupitre de raccourcis', category: 'Bureau', size: [0.12, 0.06, 0.09], color: '#17181c', parts: [box([0, 0.025, 0], [0.12, 0.05, 0.09], { tint: true }), ...Array.from({ length: 6 }, (_, i) => box([-0.036 + (i % 3) * 0.036, 0.052, -0.016 + Math.floor(i / 3) * 0.034], [0.028, 0.004, 0.026], { color: ['#c4513a', '#d9a441', '#3d6fb0', '#3d8a5f', '#7a5cff', '#e8e8ea'][i] }))] },
+  { id: 'footrest', name: 'Repose-pieds', category: 'Bureau', size: [0.45, 0.12, 0.33], color: '#22242a', parts: [box([0, 0.06, 0], [0.45, 0.12, 0.33], { tint: true, mat: 'fabric' })] },
   // things that make a room lived in
   { id: 'monitor', name: 'Écran 27"', category: 'Bureau', size: [0.62, 0.46, 0.2], color: '#1c1c1c', parts: [box([0, 0.01, 0], [0.24, 0.02, 0.18], { tint: true, mat: 'metal' }), box([0, 0.08, -0.03], [0.04, 0.14, 0.03], { tint: true, mat: 'metal' }), box([0, 0.28, 0], [0.62, 0.36, 0.025], { mat: 'screen' })] },
   { id: 'laptop', name: 'Ordinateur portable', category: 'Bureau', size: [0.33, 0.22, 0.23], color: '#b9bcc2', parts: [box([0, 0.008, 0], [0.33, 0.016, 0.23], { tint: true, mat: 'metal' }), box([0, 0.12, -0.11], [0.33, 0.21, 0.008], { mat: 'screen' })] },

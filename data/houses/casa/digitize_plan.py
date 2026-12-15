@@ -66,7 +66,9 @@ rooms = [
           [B1_X2, CAM_L], [X_CAM, CAM_L]], wall="#cdd6c8"),
     room("bagno1", "Bathroom 1", "bathroom", rect(X_CAM, CAM_L + T, B1_X2 - T, SAL_L - T), floor="tile", wall="#bfd0d2"),
     room("studio", "Study", "bedroom",
-         [[X_STU, Y_CL2 + 5], [X_E, Y_CL2 + 5], [X_E, Y_STU], [X_STU + 50, Y_STU], [X_STU + 50, Y_COR], [X_STU, Y_COR]], wall="#d3d8df"),
+         [[X_STU, Y_CL2 + 5], [X_E, Y_CL2 + 5], [X_E, Y_STU], [X_STU + 100, Y_STU], [X_STU + 100, Y_STU - 55],
+          # the niche in the bump-out's face (from the study's spaceplan room): 50 wide, 47 deep
+          [X_STU + 75, Y_STU - 55], [X_STU + 75, Y_STU - 8], [X_STU + 25, Y_STU - 8], [X_STU + 25, Y_STU - 55], [X_STU, Y_STU - 55], [X_STU, Y_COR]], wall="#d3d8df"),
     room("bagno2", "Bathroom 2", "bathroom", rect(X_STU + 5, Y_STU + 10, X_E, DEPTH), floor="tile_dark", wall="#d9cfc0"),
     room("servizio", "Guest bathroom", "wc", rect(X_HALL2 + T, Y_STU, X_STU - 5, DEPTH), floor="tile", wall="#bfd0d2"),
 ]
@@ -86,7 +88,11 @@ walls = [
     wall("stu_west", X_STU - T / 2, Y_CL2, X_STU - T / 2, Y_COR),           # studio door at its south end
     wall("cam_stu", X_STU - T, Y_CL2, X_E, Y_CL2, 10),                      # behind closet 2
     wall("block", X_HALL2, Y_COR + BLOCK / 2, X_STU, Y_COR + BLOCK / 2, BLOCK),
-    wall("block2", X_STU + 25, Y_COR, X_STU + 25, Y_STU, 50),
+    # the study's corner bump-out, 100 x 55, floor to ceiling: two cheeks, a back, and the solid above its 2 m niche
+    wall("block2", X_STU + 12.5, Y_STU - 55, X_STU + 12.5, Y_STU, 25),
+    wall("bump_east", X_STU + 87.5, Y_STU - 55, X_STU + 87.5, Y_STU, 25),
+    wall("bump_back", X_STU + 25, Y_STU - 4, X_STU + 75, Y_STU - 4, 8),
+    wall("bump_niche", X_STU + 25, Y_STU - 31.5, X_STU + 75, Y_STU - 31.5, 47),
     wall("kit_north", 0, Y_COR + KW / 2, SAL_W + KW, Y_COR + KW / 2, KW),
     wall("kit_east", SAL_W + KW / 2, Y_COR, SAL_W + KW / 2, DEPTH, KW),
     wall("serv_west", X_HALL2 + T / 2, Y_COR, X_HALL2 + T / 2, DEPTH),
@@ -104,6 +110,7 @@ openings = [
     opening("serv_west", "door", 95 + 40, 70),                              # 95 of wall, then the door
     opening("cor_north", "door", (B1_X2 + X_STU - T) / 2 - SAL_W, 75),      # camera da letto
     opening("stu_west", "door", SAL_L + PASS / 2 - Y_CL2, 85),              # studio
+    opening("bump_niche", "hatch", 25, 50, 200),                             # the niche: open to 2 m, solid above
     opening("stu_south", "door", X_E - 74 - 40 - X_STU, 80),                # bagno 2: 74 of wall east of it
     opening("b1_east", "door", 66, 70),                                     # guess: bagno 1's door is not on the sketch
 ]

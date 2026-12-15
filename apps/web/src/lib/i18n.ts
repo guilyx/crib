@@ -83,6 +83,10 @@ const EN: Record<string, string> = {
   // catalog categories and pieces
   'Placard intégré 5 portes': 'Fitted closet, 5 doors', 'Meuble à chaussures 3 abattants': 'Shoe cabinet, 3 tilt-out drawers', 'Meuble à chaussures 4 abattants': 'Shoe cabinet, 4 tilt-out drawers',
   'TV murale 55"': 'Wall-mounted 55" TV', 'Banc TV': 'TV bench', 'Console de jeux': 'Games console', 'Figurine': 'Figurine', 'Casque sur support mural': 'Headset on a wall hook', 'Clavier et souris': 'Keyboard and mouse',
+  'Écran ultralarge 34" incurvé': '34" curved ultrawide monitor', 'Écran vertical 27"': '27" portrait monitor', 'Tour PC suspendue sous le bureau': 'PC tower hung under the desk', 'Rig IA (2 DGX, 3 AGX, 10 Jetson)': 'AI rig (2 DGX, 3 AGX, 10 Jetson)',
+  'Clavier exposé au mur': 'Keyboard on the wall', 'Manette sur crochet': 'Controller on a hook', 'Console rétro': 'Retro console', 'Cartouches de jeux': 'Game cartridges', 'Barre de son': 'Soundbar', 'Micro sur bras': 'Mic on a boom arm',
+  'Pupitre de raccourcis': 'Stream deck', 'Repose-pieds': 'Footrest',
+  'TV murale 75"': 'Wall-mounted 75" TV', 'Meuble TV suspendu': 'Floating TV unit', 'Console portable sur dock': 'Handheld console on its dock', 'Range-jeux et manettes': 'Games and controllers rack',
   'Luminaires': 'Lighting', 'Lampadaire arc': 'Arc floor lamp', 'Lampe à poser': 'Table lamp', 'Lampe de bureau': 'Desk lamp', 'Lanterne en papier': 'Paper lantern',
   'Barre lumineuse d’angle': 'Corner light bar', 'Ruban LED 1 m': 'LED strip 1 m', 'Applique murale': 'Wall sconce', 'Néon mural': 'Neon sign', 'Suspension': 'Pendant light',
   'Lustre': 'Chandelier', 'Spot de plafond': 'Ceiling spotlight', 'Rail de spots': 'Spotlight track',
