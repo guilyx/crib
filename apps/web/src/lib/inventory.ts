@@ -55,14 +55,31 @@ export function inventory(plan: HousePlan, design: Design): InventoryRow[] {
 
 /** CSV that Excel, Numbers and LibreOffice open as-is (UTF-8 mark, CRLF, quoted where needed). */
 export function inventoryCSV(rows: InventoryRow[]): string {
-  const head = [t('Niveau'), t('Pièce'), t('Meuble'), t('Quantité'), t('Largeur (m)'), t('Profondeur (m)'), t('Hauteur (m)'), t('Couleur'), t('Prix unitaire (€)'), t('Total (€)'), t('Lien')]
+  const head = [t('Niveau'), t('Pièce'), t('Meuble'), t('Quantité'), t('Largeur (m)'), t('Profondeur (m)'), t('Hauteur (m)'), t('Couleur'), t('Prix unitaire (€)'), t('Total (€)'), t('Lien'), t('Boutique')]
   const cell = (v: string | number) => {
     const s = String(v)
     return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const lines = [head, ...rows.map((r) => [r.level, r.room, r.item, r.qty, r.width, r.depth, r.height, r.color, r.price, r.price * r.qty, r.link])]
-  lines.push(['', '', t('Total'), rows.reduce((a, r) => a + r.qty, 0), '', '', '', '', '', budget(rows).total, ''])
+  const lines = [head, ...rows.map((r) => [r.level, r.room, r.item, r.qty, r.width, r.depth, r.height, r.color, r.price, r.price * r.qty, r.link, shopOf(r.link)])]
+  lines.push(['', '', t('Total'), rows.reduce((a, r) => a + r.qty, 0), '', '', '', '', '', budget(rows).total, '', ''])
   return '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
+/** The shop a link points to: its host without the www. '' when there is no usable link. */
+export function shopOf(link: string): string {
+  try { return /^https?:\/\//i.test(link) ? new URL(link).hostname.replace(/^www\./, '') : '' } catch { return '' }
+}
+
+/** The shopping list by shop: what to buy where, and what it comes to. Pieces without a link last. */
+export function shops(rows: InventoryRow[]) {
+  const by = new Map<string, { total: number; rows: InventoryRow[] }>()
+  for (const r of rows) {
+    const k = shopOf(r.link), s = by.get(k) ?? { total: 0, rows: [] }
+    s.total += r.price * r.qty
+    s.rows.push(r)
+    by.set(k, s)
+  }
+  return [...by].map(([shop, v]) => ({ shop, ...v })).sort((a, b) => +!a.shop - +!b.shop || b.total - a.total)
 }
 
 /** What the furniture adds up to, in all and room by room. */
@@ -74,5 +91,5 @@ export function budget(rows: InventoryRow[]) {
     rooms.set(k, (rooms.get(k) ?? 0) + r.price * r.qty)
     total += r.price * r.qty
   }
-  return { total, rooms: [...rooms].sort((a, b) => b[1] - a[1]) }
+  return { total, rooms: [...rooms].sort((a, b) => b[1] - a[1]), shops: shops(rows) }
 }

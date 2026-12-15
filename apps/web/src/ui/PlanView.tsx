@@ -107,7 +107,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
     }
     return best ? best.p : [snap(p[0]), snap(p[1])]
   }
-  const levelItems = items.filter((i) => i.level === level.id)
+  const levelItems = items.filter((i) => i.level === level.id && !i.hidden)
   const px = (n: number) => n * (view.w / 800) // keep stroke widths constant on screen
 
   // ---- pointer handling -------------------------------------------------------------------
@@ -151,7 +151,7 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         }
       }
     }
-    const it = [...levelItems].reverse().find((i) => hitItem(i, p))
+    const it = [...levelItems].reverse().find((i) => !i.locked && hitItem(i, p))
     if (it) {
       if (e.shiftKey || e.ctrlKey || e.metaKey) { st.toggleSelect(it.id); return }
       // a piece of a selected group drags the whole group
@@ -359,11 +359,12 @@ export function PlanView({ mini = false }: { mini?: boolean }) {
         if (!e) return null
         const sel = selected.includes(i.id)
         const bad = !mini && issues.has(i.id)
+        const red = issues.get(i.id)?.some((x) => !x.soft) ? '#ef4444' : '#f59e0b'
         return (
           <g key={i.id} transform={`translate(${i.position[0]} ${i.position[2]}) rotate(${(-i.rotationY * 180) / Math.PI})`}>
             <g transform={`scale(${i.scale[0]} ${i.scale[2]})`}><TopViewParts entry={e} color={i.color} opacity={mini ? 0.7 : 0.9} stroke={px(0.6)} /></g>
             <rect x={-e.size[0] * i.scale[0] / 2} y={-e.size[2] * i.scale[2] / 2} width={e.size[0] * i.scale[0]} height={e.size[2] * i.scale[2]}
-              fill={sel ? 'rgba(245,185,66,0.25)' : bad ? 'rgba(239,68,68,0.18)' : 'none'} stroke={bad ? '#ef4444' : sel ? '#f5b942' : 'rgba(107,116,132,0.6)'}
+              fill={sel ? 'rgba(245,185,66,0.25)' : bad ? `${red}2e` : 'none'} stroke={bad ? red : sel ? '#f5b942' : 'rgba(107,116,132,0.6)'}
               strokeWidth={px(sel || bad ? 1.5 : 0.75)} strokeDasharray={bad && sel ? `${px(4)} ${px(2)}` : undefined} />
           </g>
         )

@@ -5,18 +5,20 @@ import type { Design, DesignItem, HousePlan, Opening, Vec2 } from './types'
 import { CATALOG, type CatalogEntry } from './catalog'
 import { effectiveLevel } from './structure'
 
-export type Issue = { item: string; kind: 'overlap' | 'wall' | 'door'; other?: string }
+/** `soft` issues are advice (a tight walkway, a door that cannot open fully, a TV too close):
+ *  the piece fits, the room just works less well. `value` is the measure, in metres. */
+export type Issue = { item: string; kind: 'overlap' | 'wall' | 'door' | 'walkway' | 'front' | 'tv'; other?: string; soft?: true; value?: number }
 
 /** Pieces that go under or over others by design. */
-const FLAT = new Set(['rug', 'rug_round'])
+export const FLAT = new Set(['rug', 'rug_round'])
 /** A chair pushed in under a table is where chairs live. */
-const CHAIRS = new Set(['dining_chair', 'office_chair'])
+export const CHAIRS = new Set(['dining_chair', 'office_chair'])
 const TABLES = new Set(['dining_table', 'dining_table_round', 'desk', 'garden_table', 'island'])
 const tucked = (a: string, b: string) => (CHAIRS.has(a) && TABLES.has(b)) || (CHAIRS.has(b) && TABLES.has(a))
 
 /** Height range an entry occupies, from its parts: wall cabinets hang, they don't stand. */
 const spans = new Map<string, [number, number]>()
-function span(e: CatalogEntry): [number, number] {
+export function span(e: CatalogEntry): [number, number] {
   let s = spans.get(e.id)
   if (!s) {
     let lo = Infinity, hi = -Infinity
@@ -58,7 +60,7 @@ export function overlap(a: Vec2[], b: Vec2[]): boolean {
 }
 
 /** A segment thickened into a rectangle: a wall's body, a door's swing zone. */
-function band(from: Vec2, to: Vec2, halfWidth: number): Vec2[] {
+export function band(from: Vec2, to: Vec2, halfWidth: number): Vec2[] {
   const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1
   const nx = (-(to[1] - from[1]) / len) * halfWidth, nz = ((to[0] - from[0]) / len) * halfWidth
   return [[from[0] + nx, from[1] + nz], [to[0] + nx, to[1] + nz], [to[0] - nx, to[1] - nz], [from[0] - nx, from[1] - nz]]
@@ -67,7 +69,7 @@ function band(from: Vec2, to: Vec2, halfWidth: number): Vec2[] {
 /** Every problem with the furniture of one level. Each pair is reported once, on both items. */
 export function checkLevel(plan: HousePlan, design: Design, levelId: string): Issue[] {
   const lv = effectiveLevel(plan, design, levelId)
-  const items = design.items.filter((i) => i.level === levelId && CATALOG[i.catalog])
+  const items = design.items.filter((i) => i.level === levelId && CATALOG[i.catalog] && !i.hidden)
   // 1 cm of slack: pieces pushed flush against each other or a wall are fine
   const shapes = items.map((it) => ({ it, e: CATALOG[it.catalog], fp: footprint(it, CATALOG[it.catalog], 0.01) }))
   const out: Issue[] = []

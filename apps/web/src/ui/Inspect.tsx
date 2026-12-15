@@ -1,28 +1,57 @@
 // The selection panel for furniture and stairs: one piece with its exact sizes and what is wrong
 // with where it stands, several pieces with the tools to line them up, a flight with its numbers.
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, Copy, ExternalLink, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Lock, LockOpen, RotateCcw, RotateCw, Trash2, TriangleAlert } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { issuesOf, selectedItems, useStore, useStorePick } from '../store/useStore'
-import { CATALOG } from '../lib/catalog'
+import { CATALOG, CATALOG_LIST } from '../lib/catalog'
 import { align, distribute, rotateGroup, type Edge } from '../lib/arrange'
 import { comfortable } from '../lib/stairs'
 import { PRICES } from '../lib/prices'
 import type { Issue } from '../lib/clearance'
-import type { DesignItem } from '../lib/types'
+import type { Bulb, DesignItem } from '../lib/types'
 import { t, tk } from '../lib/i18n'
 
 const nameOf = (it?: DesignItem) => (it ? it.name ?? (CATALOG[it.catalog] ? t(CATALOG[it.catalog].name) : it.catalog) : '')
 const NONE: Issue[] = []
 const deg = (r: number) => Math.round((r * 180) / Math.PI)
 
+const BULBS: [string, string][] = [[tk('chaud'), '#ffd9a8'], [tk('neutre'), '#fff1e0'], [tk('froid'), '#dbe9ff']]
+
+/** A bulb: white from warm to cool or any colour, how bright, and whether it follows the day. */
+export function BulbEditor({ bulb, onChange, label }: { bulb?: Bulb; onChange: (b: Bulb) => void; label: string }) {
+  const color = bulb?.color ?? BULBS[0][1]
+  const set = (patch: Bulb) => onChange({ ...bulb, ...patch })
+  return (
+    <div className="rounded-lg border border-[var(--line)] p-2 text-xs space-y-2">
+      <div className="label">{label}</div>
+      <div className="flex items-center gap-1">
+        {BULBS.map(([name, c]) => <button key={c} className={`btn flex-1 !py-0.5 text-xs ${color === c ? 'btn-active' : ''}`} onClick={() => set({ color: c })}>{t(name)}</button>)}
+        <input type="color" className="h-7 w-9 bg-transparent" aria-label={t('Couleur')} value={color} onChange={(e) => set({ color: e.target.value })} />
+      </div>
+      <label className="flex items-center gap-2"><span className="label w-16">{t('Puissance')}</span>
+        <input type="range" min={0} max={3} step={0.1} value={bulb?.power ?? 1} onChange={(e) => set({ power: +e.target.value })} className="flex-1" />
+        <span className="w-9 text-right tabular-nums text-[var(--muted)]">{Math.round((bulb?.power ?? 1) * 100)}%</span></label>
+      <select className="input" aria-label={label} value={bulb?.on === true ? 'on' : bulb?.on === false ? 'off' : 'auto'}
+        onChange={(e) => set({ on: e.target.value === 'on' ? true : e.target.value === 'off' ? false : undefined })}>
+        <option value="auto">{t('selon l’heure')}</option><option value="on">{t('toujours allumée')}</option><option value="off">{t('éteinte')}</option>
+      </select>
+    </div>
+  )
+}
+
 function Issues({ list }: { list: Issue[] }) {
   const items = useStore((s) => s.design.items)
   if (!list.length) return null
   const say = (i: Issue) => i.kind === 'overlap' ? t('Empiète sur « {name} »', { name: nameOf(items.find((x) => x.id === i.other)) })
-    : i.kind === 'wall' ? t('Traverse un mur') : t('Gêne le passage d’une porte')
+    : i.kind === 'wall' ? t('Traverse un mur') : i.kind === 'door' ? t('Gêne le passage d’une porte')
+    : i.kind === 'walkway' ? t('Ne laisse que {cm} cm pour passer (60 au minimum, 75 pour être à l’aise)', { cm: Math.round((i.value ?? 0) * 100) })
+    : i.kind === 'front' ? (i.other?.startsWith('wall:') ? t('Ne peut pas s’ouvrir en grand : un mur à moins de 50 cm devant')
+      : t('Ne peut pas s’ouvrir en grand : « {name} » est à moins de 50 cm devant', { name: nameOf(items.find((x) => x.id === i.other)) }))
+    : (i.value ?? 0) < 1.5 ? t('Écran trop près du canapé : {cm} cm', { cm: Math.round((i.value ?? 0) * 100) }) : t('Écran trop loin du canapé : {cm} cm', { cm: Math.round((i.value ?? 0) * 100) })
+  const hard = list.some((i) => !i.soft)
   return (
-    <div className="rounded-lg border border-red-900/70 bg-red-950/30 p-2 text-xs space-y-1" role="status">
-      {list.map((i, n) => <div key={n} className="flex items-center gap-1.5 text-red-300"><TriangleAlert size={13} className="shrink-0" />{say(i)}</div>)}
+    <div className={`rounded-lg border p-2 text-xs space-y-1 ${hard ? 'border-red-900/70 bg-red-950/30' : 'border-amber-900/70 bg-amber-950/30'}`} role="status">
+      {list.map((i, n) => <div key={n} className={`flex items-start gap-1.5 ${i.soft ? 'text-amber-300' : 'text-red-300'}`}><TriangleAlert size={13} className="shrink-0 mt-0.5" />{say(i)}</div>)}
     </div>
   )
 }
@@ -40,10 +69,28 @@ export function ItemInspector({ item }: { item: DesignItem }) {
     s[k] = cm / 100 / e.size[k]
     updateItem(item.id, { scale: s })
   }
+  // the other pieces of its kind: step through them where it stands, its back kept where it was
+  const kin = e ? CATALOG_LIST.filter((x) => x.category === e.category) : []
+  const swap = (by: number) => {
+    const next = kin[(kin.indexOf(e) + by + kin.length) % kin.length]
+    const shift = (next.size[2] - e.size[2] * item.scale[2]) / 2 // local +z is the front
+    updateItem(item.id, {
+      catalog: next.id, scale: [1, 1, 1], name: undefined, color: undefined,
+      position: [item.position[0] + Math.sin(item.rotationY) * shift, item.position[1], item.position[2] + Math.cos(item.rotationY) * shift],
+    })
+  }
   return (
     <div className="space-y-3">
       <input className="input" aria-label={t('Nom')} value={nameOf(item)} onChange={(ev) => updateItem(item.id, { name: ev.target.value })} />
       <Issues list={issues} />
+      {e?.light && <BulbEditor label={t('Ampoule')} bulb={item.light} onChange={(light) => updateItem(item.id, { light })} />}
+      {kin.length > 1 && kin.includes(e) && (
+        <div className="flex items-center gap-1 text-xs">
+          <button className="btn !px-1.5" title={t('Modèle précédent')} aria-label={t('Modèle précédent')} onClick={() => swap(-1)}><ChevronLeft size={14} /></button>
+          <span className="flex-1 truncate text-center text-[var(--muted)]">{t('Remplacer')} · {kin.indexOf(e) + 1}/{kin.length} · {t(e.name)}</span>
+          <button className="btn !px-1.5" title={t('Modèle suivant')} aria-label={t('Modèle suivant')} onClick={() => swap(1)}><ChevronRight size={14} /></button>
+        </div>
+      )}
       <div className="flex gap-1">{(['translate', 'rotate', 'scale'] as const).map((x) => <button key={x} className={`btn flex-1 text-xs ${tool === x ? 'btn-active' : ''}`} onClick={() => setTool(x)}>{x === 'translate' ? t('Déplacer') : x === 'rotate' ? t('Tourner') : t('Échelle')}</button>)}</div>
       <div className="grid grid-cols-3 gap-1 text-xs">
         {(['x', 'y', 'z'] as const).map((ax, i) => (
@@ -76,9 +123,33 @@ export function ItemInspector({ item }: { item: DesignItem }) {
       </div>
       <button className="btn w-full text-xs" onClick={() => useStore.getState().alignToWall(item.id)}>{t('Aligner contre le mur le plus proche')}</button>
       <div className="flex gap-1">
+        <button className={`btn flex-1 flex items-center justify-center gap-1 text-xs ${item.locked ? 'btn-active' : ''}`} title={t('Verrouillé : un clic dans la vue le traverse')}
+          onClick={() => updateItem(item.id, { locked: !item.locked || undefined })}>{item.locked ? <Lock size={14} /> : <LockOpen size={14} />}{item.locked ? t('Verrouillé') : t('Verrouiller')}</button>
+        <button className={`btn flex-1 flex items-center justify-center gap-1 text-xs ${item.hidden ? 'btn-active' : ''}`} title={t('Masqué : gardé dans le projet et le budget, pas dessiné')}
+          onClick={() => updateItem(item.id, { hidden: !item.hidden || undefined })}>{item.hidden ? <EyeOff size={14} /> : <Eye size={14} />}{item.hidden ? t('Masqué') : t('Masquer')}</button>
+      </div>
+      <div className="flex gap-1">
         <button className="btn flex-1 flex items-center justify-center gap-1" onClick={() => duplicateItem(item.id)}><Copy size={14} />{t('Dupliquer')}</button>
         <button className="btn flex-1 flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeItem(item.id)}><Trash2 size={14} />{t('Supprimer')}</button>
       </div>
+    </div>
+  )
+}
+
+/** Pieces a click cannot reach any more: the locked and the hidden, each one click from the inspector. */
+export function Tucked() {
+  const levelId = useStore((s) => s.levelId)
+  const items = useStore(useShallow((s) => s.design.items.filter((i) => i.level === levelId && (i.locked || i.hidden))))
+  const select = useStore((s) => s.select)
+  if (!items.length) return null
+  return (
+    <div className="space-y-1">
+      <div className="label">{t('Verrouillés et masqués')}</div>
+      {items.map((i) => (
+        <button key={i.id} className="btn w-full flex items-center gap-2 text-xs text-left" onClick={() => select(i.id)}>
+          {i.hidden ? <EyeOff size={13} /> : <Lock size={13} />}<span className="truncate">{nameOf(i)}</span>
+        </button>
+      ))}
     </div>
   )
 }

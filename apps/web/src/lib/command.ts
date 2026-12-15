@@ -38,6 +38,8 @@ const KINDS: [RegExp, string[]][] = [
   [/ (tapi|rug|carpet) /, ['rug', 'rug_round']],
   [/ (tele|tv|television) /, ['tv_unit']],
   [/ (frigo|fridge) /, ['fridge']],
+  [/ (suspension|pendant) /, ['pendant']], [/ (lustre|chandelier) /, ['chandelier']], [/ (applique|sconce) /, ['wall_sconce']], [/ (spot|spotlight) /, ['ceiling_spot']],
+  [/ (ruban led|led strip|led) /, ['led_strip']], [/ (néon|neon) /, ['neon_sign']], [/ (lampe de bureau|desk lamp) /, ['desk_lamp']], [/ (lampe à poser|lampe de chevet|table lamp|bedside lamp) /, ['table_lamp']],
   [/ (lampe|lamp|lampadaire) /, ['floor_lamp']],
   [/ (bureau|desk) /, ['desk']],
   [/ (etagere|shelf|shelve|bibliotheque|bookcase) /, ['bookshelf', 'shelving']],

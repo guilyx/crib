@@ -101,6 +101,12 @@ export interface DesignItem {
   price?: number
   /** where to buy it */
   link?: string
+  /** a lamp's bulb: its colour, its strength (1 = as sold), and whether it ignores the day (true = always on, false = off) */
+  light?: Bulb
+  /** stays where it is: a click goes through it */
+  locked?: boolean
+  /** kept in the project and the budget, not drawn and not checked */
+  hidden?: boolean
 }
 
 /** Structural edits live in the design layer: the plan stays the surveyed truth, the design says
@@ -110,7 +116,11 @@ export interface OpeningEdit { removed?: boolean; width?: number; height?: numbe
 export interface AddedWall extends Wall { level: string }
 export interface AddedOpening extends Opening { level: string }
 
+export interface Bulb { color?: string; power?: number; on?: boolean }
+
 export interface RoomOverride {
+  /** the ceiling fitting's bulb; power 0 takes the fitting away */
+  light?: Bulb
   floor?: FloorMaterialId
   wallColor?: string
   ceiling?: boolean

@@ -1,3 +1,4 @@
+import { useSun } from './Rendering'
 import { lazy, memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Gizmo } from './Gizmo'
@@ -116,11 +117,31 @@ export function CatalogModel({ entry, color }: { entry: CatalogEntry; color?: st
 
 /** Memoised: an item re-renders only when its own record changes (the store shares unchanged
  *  items between edits), not when any other item on the floor moves. */
-const Item = memo(function Item({ item }: { item: DesignItem }) {
+/** Lamps that get a real light each; past this they still glow, the frame rate matters more. */
+const MAX_LAMPS = 10
+const BULB = '#ffd9a8'
+
+/** The part of a lamp that shines, and the light it gives the room. */
+function Glow({ entry, bulb, lit, real }: { entry: CatalogEntry; bulb: DesignItem['light']; lit: boolean; real: boolean }) {
+  const g = entry.light!.glow
+  const color = bulb?.color ?? BULB
+  const power = entry.light!.power * (bulb?.power ?? 1)
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f7f3ea', roughness: 0.6, emissive: new THREE.Color(color), emissiveIntensity: lit ? 1.2 + 2.2 * power : 0 }), [color, power, lit])
+  useEffect(() => () => material.dispose(), [material])
+  return (
+    <group position={g.pos}>
+      <mesh material={material}>{g.kind === 'box' ? <boxGeometry args={g.size} /> : <cylinderGeometry args={[g.size[0], g.size[2], g.size[1], 24]} />}</mesh>
+      {lit && real && <pointLight color={color} intensity={2.6 * power} distance={8} decay={2} />}
+    </group>
+  )
+}
+
+const Item = memo(function Item({ item, lit = false, real = false }: { item: DesignItem; lit?: boolean; real?: boolean }) {
   // cheap per item: no lookup over the whole design, the item is here so it exists
   const selected = useStore((s) => s.selectedId === item.id || (s.multi.includes(item.id) && s.multi.includes(s.selectedId ?? '')))
   const primary = useStore((s) => s.selectedId === item.id)
-  const bad = useStore((s) => issuesOf(s).has(item.id))
+  // 2 = it does not fit, 1 = it fits but the room works less well
+  const bad = useStore((s) => { const l = issuesOf(s).get(item.id); return l ? (l.some((i) => !i.soft) ? 2 : 1) : 0 })
   const mode = useStore((s) => s.mode)
   const tool = useStore((s) => s.tool)
   const select = useStore((s) => s.select)
@@ -130,10 +151,11 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
   const ref = useRef<THREE.Group>(null)
   const outline = useMemo(() => new THREE.MeshBasicMaterial({ color: '#f5b942', wireframe: true }), [])
   const warn = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ef4444', wireframe: true }), [])
+  const advice = useMemo(() => new THREE.MeshBasicMaterial({ color: '#f59e0b', wireframe: true }), [])
   if (!entry) return null
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (mode === 'tour') return
+    if (mode === 'tour' || item.locked) return // a locked piece lets the click through
     e.stopPropagation()
     if (e.shiftKey || e.ctrlKey || e.metaKey) useStore.getState().toggleSelect(item.id)
     else select(item.id)
@@ -152,8 +174,9 @@ const Item = memo(function Item({ item }: { item: DesignItem }) {
         {entry.glb && houseId
           ? <Suspense fallback={<CatalogModel entry={entry} color={item.color} />}><ImportedModel url={dataUrl(houseId, entry.glb)} size={entry.size} fallback={<CatalogModel entry={entry} color={item.color} />} /></Suspense>
           : <CatalogModel entry={entry} color={item.color} />}
+        {entry.light && <Glow entry={entry} bulb={item.light} lit={lit} real={real} />}
         {(selected || (bad && mode !== 'tour')) && (
-          <mesh position={[0, entry.size[1] / 2, 0]} material={bad ? warn : outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
+          <mesh position={[0, entry.size[1] / 2, 0]} material={bad === 2 ? warn : bad ? advice : outline}><boxGeometry args={[entry.size[0] + 0.05, entry.size[1] + 0.05, entry.size[2] + 0.05]} /></mesh>
         )}
       </group>
       {gizmo && <Gizmo object={ref.current} mode={tool} onCommit={commit} showY={tool !== 'translate'} />}
@@ -169,14 +192,23 @@ export function Furniture() {
   const levelId = useStore((s) => s.levelId)
   const mode = useStore((s) => s.mode)
   const showModel = useStore((s) => s.showModel)
+  const lights = useStore((s) => s.lights)
+  const { day } = useSun()
   if (!plan || !showModel) return null
   const curIdx = plan.levels.findIndex((l) => l.id === levelId)
   const visible = items.filter((it) => {
+    if (it.hidden) return false
     if (mode === 'tour') return true
     const idx = plan.levels.findIndex((l) => l.id === it.level)
     return idx <= curIdx
   })
-  return <>{visible.map((it) => <Item key={it.id} item={it} />)}</>
+  // a lamp is lit when its own switch says so, else when the home's lights are (on, or auto at dusk)
+  let lamps = 0
+  return <>{visible.map((it) => {
+    if (!CATALOG[it.catalog]?.light) return <Item key={it.id} item={it} />
+    const lit = it.light?.on === false || lights === 'off' ? false : it.light?.on === true || lights === 'on' || day < 0.35
+    return <Item key={it.id} item={it} lit={lit} real={lit && lamps++ < MAX_LAMPS} />
+  })}</>
 }
 
 /** Furniture dragged from the catalogue lands where it is dropped, on the current level's floor,

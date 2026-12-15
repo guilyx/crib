@@ -50,14 +50,16 @@ export function Fixtures() {
           .filter((r) => r.type !== 'outdoor' && (roomOverrides[r.id]?.ceiling ?? r.ceiling))
           .map((r) => {
             const c = centroid(r.polygon)
+            const bulb = roomOverrides[r.id]?.light
+            if (bulb?.power === 0) return null
             // a bigger room gets a brighter fitting, the way a real one would
             const area = Math.abs(r.polygon.reduce((s, _, i, q) => {
               const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % q.length]
               return s + (x1 * y2 - x2 * y1)
             }, 0) / 2)
             return (
-              <RoomLight key={`${level.id}:${r.id}`} on={on} warm="#ffd9a8"
-                power={THREE.MathUtils.clamp(4 + area * 0.7, 4, 16)}
+              <RoomLight key={`${level.id}:${r.id}`} on={on && bulb?.on !== false || bulb?.on === true} warm={bulb?.color ?? '#ffd9a8'}
+                power={THREE.MathUtils.clamp(4 + area * 0.7, 4, 16) * (bulb?.power ?? 1)}
                 pos={[c[0], level.elevation + level.height - 0.22, c[1]]} />
             )
           }),

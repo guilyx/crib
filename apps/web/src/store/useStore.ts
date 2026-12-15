@@ -13,6 +13,7 @@ import { t } from '../lib/i18n'
 import { decodeShare, sharedIn } from '../lib/share'
 import { drawStair, stairwell } from '../lib/stairs'
 import { checkLevel, type Issue } from '../lib/clearance'
+import { adviseLevel } from '../lib/comfort'
 import { pointInPoly } from '../lib/geometry'
 import { blankPlan } from '../lib/blank'
 import { nameRooms } from '../lib/styles'
@@ -408,7 +409,8 @@ export const useStore = create<State>((set, get) => {
       commit((d) => {
         // no name stored: the catalog name is shown (and translated) at render, and the user can
         // still override it per item
-        d.items.push({ id, catalog: catalogId, level: get().levelId, position: pos, rotationY, scale: [1, 1, 1] })
+        const h = entry?.hang ? get().plan?.levels.find((l) => l.id === get().levelId)?.height : undefined
+        d.items.push({ id, catalog: catalogId, level: get().levelId, position: pos, rotationY, scale: [1, h ? h / entry.size[1] : 1, 1] })
       })
       set({ selectedId: id, panelTab: 'inspector' })
       return id
@@ -958,7 +960,7 @@ export function issuesOf(s: Pick<State, 'plan' | 'design' | 'levelId'>): Map<str
   if (!s.plan) return NO_ISSUES
   if (issueMemo && issueMemo.plan === s.plan && issueMemo.design === s.design && issueMemo.levelId === s.levelId) return issueMemo.out
   const out = new Map<string, Issue[]>()
-  for (const i of checkLevel(s.plan, s.design, s.levelId)) out.set(i.item, [...(out.get(i.item) ?? []), i])
+  for (const i of [...checkLevel(s.plan, s.design, s.levelId), ...adviseLevel(s.plan, s.design, s.levelId)]) out.set(i.item, [...(out.get(i.item) ?? []), i])
   issueMemo = { plan: s.plan, design: s.design, levelId: s.levelId, out }
   return out
 }

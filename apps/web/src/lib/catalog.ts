@@ -13,7 +13,7 @@ export type Part = {
   tint?: boolean // takes the item colour
   rough?: number
 }
-export type Category = 'Chambre' | 'Salon' | 'Salle à manger' | 'Cuisine' | 'Salle de bain' | 'Rangement' | 'Bureau' | 'Déco' | 'Extérieur' | 'Technique' | 'Mes modèles'
+export type Category = 'Chambre' | 'Salon' | 'Salle à manger' | 'Cuisine' | 'Salle de bain' | 'Rangement' | 'Bureau' | 'Déco' | 'Luminaires' | 'Extérieur' | 'Technique' | 'Mes modèles'
 export interface CatalogEntry {
   id: string
   name: string
@@ -21,6 +21,10 @@ export interface CatalogEntry {
   size: [number, number, number] // w,h,d footprint for placement/snapping
   color: string
   parts: Part[]
+  /** a lamp: the part that glows (its shade, tube or bulb), and how strong it is next to a floor lamp (1) */
+  light?: { glow: Part; power: number }
+  /** hangs from the ceiling: drawn for a 2.5 m room and stretched to the room it is put in */
+  hang?: boolean
   /** an imported model (project-relative .glb), drawn instead of the parts once it has loaded */
   glb?: string
 }
@@ -126,8 +130,79 @@ export const CATALOG_LIST: CatalogEntry[] = [
     }).flat(),
     cyl([0, 1.33, 0], [0.05, 0.012, 0.035], { tint: true, mat: 'plant', rough: 1 }),
   ] },
-  { id: 'floor_lamp', name: 'Lampadaire', category: 'Déco', size: [0.4, 1.7, 0.4], color: '#f1e3c0', parts: [cyl([0, 0.02, 0], [0.15, 0.03, 0.15], { color: '#222' }), cyl([0, 0.8, 0], [0.015, 1.5, 0.015], { color: '#222' }), cyl([0, 1.55, 0], [0.2, 0.3, 0.2], { tint: true, mat: 'metal' })] },
   { id: 'mirror', name: 'Miroir sur pied', category: 'Déco', size: [0.5, 1.6, 0.05], color: '#c9d9e6', parts: [box([0, 0.8, 0], [0.5, 1.6, 0.03], { color: '#3a2a1a' }), box([0, 0.8, 0.017], [0.44, 1.5, 0.005], { tint: true, mat: 'metal', rough: 0.05 })] },
+  // Luminaires: `light.glow` is the part that shines; everything else is the fitting
+  { id: 'floor_lamp', name: 'Lampadaire', category: 'Luminaires', size: [0.4, 1.7, 0.4], color: '#2a2a2a', parts: [cyl([0, 0.015, 0], [0.15, 0.03, 0.15], { tint: true, mat: 'metal' }), cyl([0, 0.72, 0], [0.015, 1.38, 0.015], { tint: true, mat: 'metal' })],
+    light: { glow: cyl([0, 1.55, 0], [0.2, 0.3, 0.2]), power: 1 } },
+  { id: 'arc_lamp', name: 'Lampadaire arc', category: 'Luminaires', size: [0.4, 1.9, 1.3], color: '#b9b9b9', parts: [
+    cyl([0, 0.03, -0.45], [0.18, 0.06, 0.18], { color: '#2a2a2a', mat: 'gloss' }), cyl([0, 0.95, -0.45], [0.015, 1.8, 0.015], { tint: true, mat: 'metal' }),
+    box([0, 1.86, 0], [0.03, 0.03, 0.93], { tint: true, mat: 'metal' }), cyl([0, 1.76, 0.45], [0.008, 0.18, 0.008], { tint: true, mat: 'metal' })],
+    light: { glow: cyl([0, 1.58, 0.45], [0.19, 0.2, 0.19]), power: 1.2 } },
+  { id: 'table_lamp', name: 'Lampe à poser', category: 'Luminaires', size: [0.28, 0.48, 0.28], color: '#c9b79a', parts: [cyl([0, 0.11, 0], [0.07, 0.22, 0.07], { tint: true, mat: 'ceramic' }), cyl([0, 0.26, 0], [0.01, 0.08, 0.01], { color: '#888', mat: 'metal' })],
+    light: { glow: cyl([0, 0.38, 0], [0.14, 0.2, 0.14]), power: 0.6 } },
+  { id: 'desk_lamp', name: 'Lampe de bureau', category: 'Luminaires', size: [0.18, 0.45, 0.4], color: '#2a2a2a', parts: [
+    cyl([0, 0.01, -0.12], [0.08, 0.02, 0.08], { tint: true, mat: 'metal' }), cyl([0, 0.21, -0.12], [0.01, 0.4, 0.01], { tint: true, mat: 'metal' }),
+    box([0, 0.42, 0.02], [0.02, 0.02, 0.3], { tint: true, mat: 'metal' }), box([0, 0.415, 0.12], [0.07, 0.03, 0.14], { tint: true, mat: 'metal' })],
+    light: { glow: box([0, 0.395, 0.12], [0.05, 0.012, 0.12]), power: 0.45 } },
+  { id: 'lantern', name: 'Lanterne en papier', category: 'Luminaires', size: [0.4, 0.6, 0.4], color: '#2a2a2a', parts: [cyl([0, 0.02, 0], [0.12, 0.04, 0.12], { tint: true, mat: 'wood' })],
+    light: { glow: cyl([0, 0.32, 0], [0.2, 0.56, 0.2]), power: 0.7 } },
+  { id: 'light_bar', name: 'Barre lumineuse d’angle', category: 'Luminaires', size: [0.14, 1.5, 0.14], color: '#2a2a2a', parts: [cyl([0, 0.01, 0], [0.07, 0.02, 0.07], { tint: true, mat: 'metal' }), box([0, 0.76, -0.012], [0.03, 1.48, 0.012], { tint: true, mat: 'metal' })],
+    light: { glow: box([0, 0.76, 0.004], [0.022, 1.46, 0.02]), power: 0.8 } },
+  { id: 'led_strip', name: 'Ruban LED 1 m', category: 'Luminaires', size: [1.0, 0.015, 0.02], color: '#dddddd', parts: [box([0, 0.003, 0], [1.0, 0.006, 0.02], { tint: true })],
+    light: { glow: box([0, 0.01, 0], [1.0, 0.009, 0.014]), power: 0.5 } },
+  { id: 'wall_sconce', name: 'Applique murale', category: 'Luminaires', size: [0.16, 1.85, 0.14], color: '#b08d57', parts: [box([0, 1.7, -0.06], [0.1, 0.16, 0.02], { tint: true, mat: 'metal' }), box([0, 1.7, -0.02], [0.02, 0.02, 0.07], { tint: true, mat: 'metal' })],
+    light: { glow: cyl([0, 1.72, 0.03], [0.07, 0.2, 0.04]), power: 0.6 } },
+  { id: 'neon_sign', name: 'Néon mural', category: 'Luminaires', size: [0.8, 1.75, 0.05], color: '#1a1a1a', parts: [box([0, 1.5, -0.015], [0.8, 0.4, 0.01], { tint: true })],
+    light: { glow: box([0, 1.5, 0.005], [0.66, 0.05, 0.03]), power: 0.5 } },
+  { id: 'pendant', name: 'Suspension', category: 'Luminaires', size: [0.4, 2.5, 0.4], color: '#2a2a2a', hang: true, parts: [cyl([0, 2.49, 0], [0.05, 0.02, 0.05], { tint: true, mat: 'metal' }), cyl([0, 2.27, 0], [0.004, 0.44, 0.004], { tint: true })],
+    light: { glow: cyl([0, 1.95, 0], [0.2, 0.22, 0.2]), power: 1.1 } },
+  { id: 'chandelier', name: 'Lustre', category: 'Luminaires', size: [0.8, 2.5, 0.8], color: '#b08d57', hang: true, parts: [
+    cyl([0, 2.49, 0], [0.06, 0.02, 0.06], { tint: true, mat: 'metal' }), cyl([0, 2.2, 0], [0.008, 0.58, 0.008], { tint: true, mat: 'metal' }),
+    box([0, 1.9, 0], [0.7, 0.02, 0.02], { tint: true, mat: 'metal' }), box([0, 1.9, 0], [0.02, 0.02, 0.7], { tint: true, mat: 'metal' }),
+    ...[[-0.34, 0], [0.34, 0], [0, -0.34], [0, 0.34]].map(([x, z]) => cyl([x, 1.94, z], [0.035, 0.08, 0.035], { color: '#f3efe6', mat: 'ceramic' }))],
+    light: { glow: cyl([0, 1.82, 0], [0.09, 0.14, 0.09]), power: 1.8 } },
+  { id: 'ceiling_spot', name: 'Spot de plafond', category: 'Luminaires', size: [0.12, 2.5, 0.12], color: '#f2f2f2', hang: true, parts: [cyl([0, 2.47, 0], [0.06, 0.06, 0.06], { tint: true, mat: 'metal' })],
+    light: { glow: cyl([0, 2.435, 0], [0.045, 0.012, 0.045]), power: 0.7 } },
+  { id: 'track_spots', name: 'Rail de spots', category: 'Luminaires', size: [1.2, 2.5, 0.1], color: '#1f1f1f', hang: true, parts: [
+    box([0, 2.48, 0], [1.2, 0.03, 0.04], { tint: true, mat: 'metal' }), ...[-0.42, 0, 0.42].map((x) => cyl([x, 2.41, 0], [0.04, 0.1, 0.04], { tint: true, mat: 'metal' }))],
+    light: { glow: box([0, 2.355, 0], [0.92, 0.012, 0.06]), power: 1.4 } },
+  // things that make a room lived in
+  { id: 'monitor', name: 'Écran 27"', category: 'Bureau', size: [0.62, 0.46, 0.2], color: '#1c1c1c', parts: [box([0, 0.01, 0], [0.24, 0.02, 0.18], { tint: true, mat: 'metal' }), box([0, 0.08, -0.03], [0.04, 0.14, 0.03], { tint: true, mat: 'metal' }), box([0, 0.28, 0], [0.62, 0.36, 0.025], { mat: 'screen' })] },
+  { id: 'laptop', name: 'Ordinateur portable', category: 'Bureau', size: [0.33, 0.22, 0.23], color: '#b9bcc2', parts: [box([0, 0.008, 0], [0.33, 0.016, 0.23], { tint: true, mat: 'metal' }), box([0, 0.12, -0.11], [0.33, 0.21, 0.008], { mat: 'screen' })] },
+  { id: 'pc_tower', name: 'Tour PC', category: 'Bureau', size: [0.22, 0.46, 0.45], color: '#17181c', parts: [box([0, 0.23, 0], [0.22, 0.46, 0.45], { tint: true, mat: 'metal' }), box([0.111, 0.23, 0], [0.004, 0.4, 0.39], { color: '#9fb4c8', mat: 'glass' })] },
+  { id: 'printer', name: 'Imprimante', category: 'Bureau', size: [0.42, 0.2, 0.36], color: '#e7e7e7', parts: [box([0, 0.1, 0], [0.42, 0.2, 0.36], { tint: true }), box([0, 0.06, 0.185], [0.3, 0.02, 0.02], { color: '#222' })] },
+  { id: 'pegboard', name: 'Panneau perforé', category: 'Bureau', size: [0.76, 1.75, 0.04], color: '#f0ece2', parts: [box([0, 1.45, -0.01], [0.76, 0.56, 0.012], { tint: true, mat: 'wood' }), box([-0.2, 1.36, 0.008], [0.25, 0.015, 0.1], { tint: true, mat: 'wood' }), box([0.2, 1.56, 0.008], [0.2, 0.015, 0.1], { tint: true, mat: 'wood' })] },
+  { id: 'server_rack', name: 'Baie informatique', category: 'Bureau', size: [0.6, 1.2, 0.8], color: '#1b1d22', parts: [box([0, 0.6, 0], [0.6, 1.2, 0.8], { tint: true, mat: 'metal' }),
+    ...Array.from({ length: 6 }, (_, i) => box([0, 0.2 + i * 0.16, 0.403], [0.5, 0.1, 0.006], { color: '#2e3138', mat: 'metal' }))] },
+  { id: 'speaker', name: 'Enceinte', category: 'Salon', size: [0.24, 0.95, 0.3], color: '#22201e', parts: [box([0, 0.475, 0], [0.24, 0.95, 0.3], { tint: true, mat: 'wood' }), cyl([0, 0.72, 0.151], [0.07, 0.004, 0.07], { color: '#0c0c0c' }), cyl([0, 0.4, 0.151], [0.09, 0.004, 0.09], { color: '#0c0c0c' })] },
+  { id: 'bean_bag', name: 'Pouf poire', category: 'Salon', size: [0.9, 0.7, 0.9], color: '#8a5a44', parts: [cyl([0, 0.2, 0], [0.45, 0.4, 0.45], { tint: true, mat: 'fabric' }), cyl([0, 0.5, -0.1], [0.32, 0.3, 0.3], { tint: true, mat: 'fabric' })] },
+  { id: 'fireplace', name: 'Cheminée', category: 'Salon', size: [1.3, 1.15, 0.4], color: '#e9e4da', parts: [
+    box([-0.52, 0.5, 0], [0.26, 1.0, 0.4], { tint: true }), box([0.52, 0.5, 0], [0.26, 1.0, 0.4], { tint: true }), box([0, 0.85, 0], [0.78, 0.3, 0.4], { tint: true }),
+    box([0, 1.075, 0.02], [1.3, 0.15, 0.44], { tint: true }), box([0, 0.35, -0.15], [0.78, 0.7, 0.1], { color: '#1a1a1a' }), box([0, 0.06, 0.02], [0.6, 0.12, 0.2], { color: '#3a2a1a', mat: 'wood' })] },
+  { id: 'piano', name: 'Piano droit', category: 'Salon', size: [1.5, 1.2, 0.6], color: '#141414', parts: [box([0, 0.6, -0.1], [1.5, 1.2, 0.4], { tint: true, mat: 'gloss' }), box([0, 0.68, 0.19], [1.4, 0.06, 0.22], { tint: true, mat: 'gloss' }), box([0, 0.715, 0.2], [1.24, 0.012, 0.15], { color: '#f6f3ea', mat: 'gloss' })] },
+  { id: 'guitar', name: 'Guitare sur pied', category: 'Salon', size: [0.4, 1.05, 0.35], color: '#b9773f', parts: [
+    cyl([0, 0.3, 0], [0.19, 0.5, 0.05], { tint: true, mat: 'gloss' }), box([0, 0.78, 0], [0.05, 0.5, 0.025], { color: '#3a2a1a', mat: 'wood' }), box([0, 0.03, -0.08], [0.36, 0.02, 0.3], { color: '#222', mat: 'metal' })] },
+  { id: 'aquarium', name: 'Aquarium', category: 'Déco', size: [1.0, 1.25, 0.4], color: '#2b2b2b', parts: [box([0, 0.35, 0], [1.0, 0.7, 0.4], { tint: true, mat: 'wood' }), box([0, 0.95, 0], [1.0, 0.5, 0.4], { color: '#7fc4d8', mat: 'glass' }), box([0, 1.225, 0], [1.0, 0.05, 0.4], { tint: true })] },
+  { id: 'wall_art', name: 'Tableau', category: 'Déco', size: [0.8, 1.9, 0.04], color: '#c98f6b', parts: [box([0, 1.55, -0.008], [0.8, 0.6, 0.02], { color: '#1e1e1e', mat: 'wood' }), box([0, 1.55, 0.004], [0.72, 0.52, 0.006], { tint: true })] },
+  { id: 'wall_clock', name: 'Horloge murale', category: 'Déco', size: [0.35, 1.95, 0.05], color: '#f4f1ea', parts: [cyl([0, 1.75, 0], [0.175, 0.03, 0.02], { color: '#222' }), box([0, 1.75, 0.012], [0.25, 0.25, 0.004], { tint: true })] },
+  { id: 'curtain', name: 'Rideau', category: 'Déco', size: [1.4, 2.4, 0.12], color: '#d8d2c4', parts: [cyl([0, 2.36, 0], [0.7, 0.03, 0.015], { color: '#333', mat: 'metal' }),
+    ...Array.from({ length: 7 }, (_, i) => cyl([-0.6 + i * 0.2, 1.18, 0], [0.1, 2.34, 0.05], { tint: true, mat: 'fabric' }))] },
+  { id: 'wall_shelf', name: 'Étagère murale', category: 'Rangement', size: [0.9, 1.55, 0.22], color: '#b98a5a', parts: [box([0, 1.5, 0], [0.9, 0.03, 0.22], { tint: true, mat: 'wood' })] },
+  { id: 'vase', name: 'Vase', category: 'Déco', size: [0.18, 0.55, 0.18], color: '#d7c9b0', parts: [cyl([0, 0.15, 0], [0.09, 0.3, 0.09], { tint: true, mat: 'ceramic' }), cyl([0, 0.42, 0], [0.012, 0.26, 0.012], { color: '#4a6b3a', mat: 'plant' }), cyl([0, 0.52, 0], [0.07, 0.06, 0.07], { color: '#5d8748', mat: 'plant' })] },
+  { id: 'books', name: 'Pile de livres', category: 'Déco', size: [0.24, 0.16, 0.18], color: '#7a4b3a', parts: [box([0, 0.02, 0], [0.24, 0.04, 0.17], { tint: true }), box([0.01, 0.06, 0], [0.22, 0.04, 0.16], { color: '#3d5a73' }), box([-0.01, 0.1, 0.005], [0.2, 0.04, 0.15], { color: '#d8cfbd' }), box([0, 0.14, 0], [0.19, 0.04, 0.14], { color: '#5b6b4a' })] },
+  { id: 'cat_tree', name: 'Arbre à chat', category: 'Déco', size: [0.6, 1.4, 0.5], color: '#c8b79a', parts: [box([0, 0.02, 0], [0.6, 0.04, 0.5], { tint: true, mat: 'fabric' }), cyl([-0.15, 0.7, 0], [0.045, 1.32, 0.045], { color: '#b79c73', mat: 'fabric' }),
+    box([-0.05, 0.75, 0], [0.4, 0.04, 0.4], { tint: true, mat: 'fabric' }), box([-0.15, 1.38, 0], [0.35, 0.04, 0.35], { tint: true, mat: 'fabric' }), box([0.15, 0.2, 0], [0.3, 0.3, 0.35], { tint: true, mat: 'fabric' })] },
+  { id: 'treadmill', name: 'Tapis de course', category: 'Technique', size: [0.8, 1.35, 1.7], color: '#26282d', parts: [box([0, 0.1, 0.1], [0.8, 0.2, 1.5], { tint: true }), box([0, 0.205, 0.15], [0.55, 0.01, 1.3], { color: '#0e0e0e' }),
+    cyl([-0.36, 0.7, -0.65], [0.025, 1.2, 0.025], { color: '#888', mat: 'metal' }), cyl([0.36, 0.7, -0.65], [0.025, 1.2, 0.025], { color: '#888', mat: 'metal' }), box([0, 1.28, -0.65], [0.78, 0.14, 0.1], { tint: true })] },
+  { id: 'exercise_bike', name: 'Vélo d’appartement', category: 'Technique', size: [0.55, 1.3, 1.1], color: '#26282d', parts: [box([0, 0.03, 0], [0.5, 0.06, 1.1], { tint: true, mat: 'metal' }), cyl([0, 0.4, -0.3], [0.04, 0.5, 0.28], { tint: true }),
+    box([0, 0.6, 0.1], [0.06, 0.9, 0.08], { tint: true, mat: 'metal' }), box([0, 1.02, 0.28], [0.22, 0.06, 0.28], { color: '#111', mat: 'fabric' }), box([0, 1.22, -0.35], [0.5, 0.04, 0.06], { color: '#111' }), box([0, 0.9, -0.35], [0.05, 0.7, 0.05], { tint: true, mat: 'metal' })] },
+  { id: 'bicycle', name: 'Vélo', category: 'Extérieur', size: [0.55, 1.05, 1.75], color: '#b5402f', parts: [cyl([0, 0.34, -0.55], [0.02, 0.68, 0.34], { color: '#151515' }), cyl([0, 0.34, 0.55], [0.02, 0.68, 0.34], { color: '#151515' }),
+    box([0, 0.62, 0], [0.04, 0.05, 1.0], { tint: true, mat: 'metal' }), box([0, 0.8, 0.2], [0.04, 0.4, 0.04], { tint: true, mat: 'metal' }), box([0, 0.98, 0.22], [0.14, 0.05, 0.26], { color: '#111', mat: 'fabric' }), box([0, 1.0, -0.45], [0.55, 0.03, 0.03], { color: '#222', mat: 'metal' }), box([0, 0.8, -0.5], [0.04, 0.45, 0.04], { tint: true, mat: 'metal' })] },
+  { id: 'laundry_basket', name: 'Panier à linge', category: 'Salle de bain', size: [0.42, 0.6, 0.42], color: '#c9b48f', parts: [cyl([0, 0.3, 0], [0.21, 0.6, 0.21], { tint: true, mat: 'fabric' }), cyl([0, 0.6, 0], [0.19, 0.01, 0.19], { color: '#f1ede4', mat: 'fabric' })] },
+  { id: 'trash_bin', name: 'Poubelle', category: 'Cuisine', size: [0.3, 0.65, 0.3], color: '#b9bcc2', parts: [cyl([0, 0.31, 0], [0.15, 0.62, 0.15], { tint: true, mat: 'metal' }), cyl([0, 0.635, 0], [0.155, 0.03, 0.155], { color: '#2a2a2a' })] },
+  { id: 'microwave', name: 'Micro-ondes', category: 'Cuisine', size: [0.5, 0.3, 0.38], color: '#2a2a2a', parts: [box([0, 0.15, 0], [0.5, 0.3, 0.38], { tint: true, mat: 'metal' }), box([-0.06, 0.15, 0.191], [0.32, 0.22, 0.004], { mat: 'screen' })] },
+  { id: 'coffee_machine', name: 'Machine à café', category: 'Cuisine', size: [0.22, 0.34, 0.36], color: '#8a1f1f', parts: [box([0, 0.17, -0.06], [0.22, 0.34, 0.24], { tint: true, mat: 'gloss' }), box([0, 0.02, 0.1], [0.2, 0.04, 0.14], { color: '#222', mat: 'metal' }), cyl([0, 0.27, 0.08], [0.03, 0.06, 0.03], { color: '#c0c0c0', mat: 'metal' })] },
+  { id: 'high_chair', name: 'Chaise haute', category: 'Salle à manger', size: [0.55, 0.95, 0.6], color: '#e9e4d8', parts: [...legs(0.55, 0.6, 0.55, 0.018, '#c9b48f'), box([0, 0.57, 0], [0.38, 0.04, 0.36], { tint: true }), box([0, 0.78, -0.17], [0.38, 0.4, 0.03], { tint: true }), box([0, 0.72, 0.24], [0.46, 0.02, 0.24], { tint: true })] },
   // an open room divider: square wooden slats between a floor rail and a top rail
   { id: 'slat_partition', name: 'Claustra bois', category: 'Déco', size: [1.0, 2.4, 0.08], color: '#b98a5a', parts: [
     box([0, 0.03, 0], [1.0, 0.06, 0.08], { tint: true, mat: 'wood' }), box([0, 2.37, 0], [1.0, 0.06, 0.08], { tint: true, mat: 'wood' }),

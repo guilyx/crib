@@ -1,7 +1,7 @@
 import { useMemo, useState, lazy, Suspense } from 'react'
 import { Box, BrickWall, DoorOpen, Image as ImageIcon, Layers, LayoutGrid, Settings2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
 import { useStore, centroid, selectedItems, type PanelTab, useStorePick } from '../store/useStore'
-import { GroupInspector, ItemInspector, StairInspector } from './Inspect'
+import { BulbEditor, GroupInspector, ItemInspector, StairInspector, Tucked } from './Inspect'
 import { CATALOG, CATALOG_LIST, CATEGORIES, DRAG_TYPE } from '../lib/catalog'
 import { api, dataUrl } from '../lib/api'
 import { polyArea } from '../lib/geometry'
@@ -460,6 +460,7 @@ function RoomInspector({ roomId }: { roomId: string }) {
           onChange={(e) => setRoom(roomId, { wallColor: e.target.value })} />
         <label className="flex items-center gap-1 ml-2"><input type="checkbox" checked={ov.ceiling ?? room.ceiling}
           onChange={(e) => setRoom(roomId, { ceiling: e.target.checked })} />{t('Plafond')}</label></div>
+      <BulbEditor label={t('Plafonnier')} bulb={ov.light} onChange={(light) => setRoom(roomId, { light })} />
       <Furnish key={roomId} roomId={roomId} />
       <button className="btn w-full text-xs" onClick={() => teleport(level.id, [c[0], level.elevation + 1.62, c[1]])}>{t('Visiter cette pièce')}</button>
       <button className="btn w-full flex items-center justify-center gap-1 !border-red-900 text-red-300" onClick={() => removeRoom(roomId)}>
@@ -503,6 +504,7 @@ function Inspector() {
   return (
     <div className="text-[var(--muted)] text-xs space-y-3">
       <div>{t('Sélectionnez un meuble, un mur ou une ouverture dans la vue 3D.')}</div>
+      <Tucked />
       <button className="btn text-xs" onClick={() => useStore.setState({ shortcutsOpen: true })}>{t('Raccourcis clavier')} <kbd className="ml-1 text-[10px]">?</kbd></button>
     </div>
   )

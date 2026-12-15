@@ -1,6 +1,7 @@
 // What the tools share: argument schemas, finding things by id or name, describing them in words.
 import { CATALOG, CATALOG_LIST } from '../lib/catalog'
 import { checkLevel } from '../lib/clearance'
+import { adviseLevel } from '../lib/comfort'
 import { pointInPoly } from '../lib/geometry'
 import { t } from '../lib/i18n'
 import type { DesignItem, HousePlan, Level, Room } from '../lib/types'
@@ -86,8 +87,12 @@ export const describe = (it: Pick<DesignItem, 'id' | 'catalog' | 'name' | 'posit
 /** What is wrong on a level (pieces overlapping, blocking a door, through a wall), in words. */
 export function issues(d: Docs, level: Level) {
   const name = (id?: string) => { const it = d.design.items.find((i) => i.id === id); return it ? `${it.name ?? nameOf(it.catalog)} (${it.id})` : id }
-  return checkLevel(d.plan, d.design, level.id).map((i) =>
-    i.kind === 'overlap' ? `${name(i.item)} overlaps ${name(i.other)}` : i.kind === 'door' ? `${name(i.item)} blocks a door` : `${name(i.item)} goes through a wall`)
+  const cm = (v?: number) => `${Math.round((v ?? 0) * 100)} cm`
+  return [...checkLevel(d.plan, d.design, level.id), ...adviseLevel(d.plan, d.design, level.id)].map((i) =>
+    i.kind === 'walkway' ? `advice: ${name(i.item)} leaves a walkway only ${cm(i.value)} wide (60 cm minimum, 75 comfortable)`
+    : i.kind === 'front' ? `advice: ${name(i.item)} cannot open fully, ${i.other?.startsWith('wall:') ? 'a wall' : name(i.other)} is less than 50 cm in front of it`
+    : i.kind === 'tv' ? `advice: ${name(i.other)} is ${cm(i.value)} from ${name(i.item)}, ${(i.value ?? 0) < 1.5 ? 'too close' : 'too far'} for its screen`
+    : i.kind === 'overlap' ? `${name(i.item)} overlaps ${name(i.other)}` : i.kind === 'door' ? `${name(i.item)} blocks a door` : `${name(i.item)} goes through a wall`)
 }
 
 // ---- files -------------------------------------------------------------------------------------

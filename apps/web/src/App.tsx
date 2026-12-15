@@ -68,7 +68,7 @@ export default function App() {
       if (mod && key === 'd' && sel.length) { e.preventDefault(); s.duplicateItems(sel) }
       if (mod && key === 'c' && sel.length) { e.preventDefault(); s.copyItems(sel) }
       if (mod && key === 'v' && s.mode !== 'capture') { if (s.pasteItem()) e.preventDefault() }
-      if (mod && key === 'a' && editing) { e.preventDefault(); s.selectMany(s.design.items.filter((i) => i.level === s.levelId).map((i) => i.id)) }
+      if (mod && key === 'a' && editing) { e.preventDefault(); s.selectMany(s.design.items.filter((i) => i.level === s.levelId && !i.locked && !i.hidden).map((i) => i.id)) }
       if (editing) {
         if (e.key === 'Delete' || e.key === 'Backspace') {
           const id = s.selectedId ?? ''

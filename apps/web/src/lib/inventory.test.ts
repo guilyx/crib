@@ -34,8 +34,13 @@ describe('furniture list', () => {
   it('writes CSV that spreadsheets open: BOM, header, quoted cells', () => {
     const csv = inventoryCSV([{ level: 'RDC', room: 'Salon, "grand"', item: 'Chaise', qty: 2, width: 0.45, depth: 0.5, height: 0.9, color: '#aaa', price: 80, link: '' }])
     expect(csv.startsWith('﻿')).toBe(true)
-    expect(csv.split('\r\n')[1]).toBe('RDC,"Salon, ""grand""",Chaise,2,0.45,0.5,0.9,#aaa,80,160,')
-    expect(csv.split('\r\n')[2]).toBe(',,Total,2,,,,,,160,')
+    expect(csv.split('\r\n')[1]).toBe('RDC,"Salon, ""grand""",Chaise,2,0.45,0.5,0.9,#aaa,80,160,,')
+    expect(csv.split('\r\n')[2]).toBe(',,Total,2,,,,,,160,,')
+  })
+  it('groups the list by shop, pieces without a link last', () => {
+    const row = (item: string, price: number, link: string) => ({ level: 'RDC', room: 'Salon', item, qty: 1, width: 1, depth: 1, height: 1, color: '#aaa', price, link })
+    const got = budget([row('a', 10, ''), row('b', 20, 'https://www.ikea.com/x'), row('c', 30, 'https://ikea.com/y'), row('d', 5, 'https://shop.example/z')]).shops
+    expect(got.map((s) => [s.shop, s.total])).toEqual([['ikea.com', 50], ['shop.example', 5], ['', 10]])
   })
 
   it('prices pieces from the catalogue unless the user knows better, and adds them up per room', () => {
